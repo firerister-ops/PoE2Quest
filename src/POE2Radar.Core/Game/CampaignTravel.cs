@@ -1,0 +1,452 @@
+using Vec = System.Numerics.Vector2;
+
+namespace POE2Radar.Core.Game;
+
+public sealed partial class CampaignGuide
+{
+    // These local legs only fill gaps after the regular story and reward selectors.
+    private const int TravelStage = -1;
+    private readonly record struct Anchor(uint Id, string Name, Vec Grid);
+    private readonly Dictionary<uint, Anchor> _anchors = [];
+    private readonly HashSet<string> _legs = [];
+    private string[] _travelNames = [];
+    private string _origin = "";
+
+    private void ConfigureTravel()
+    {
+        _travelNames = _area switch
+        {
+            "G1_5" => ["CheckpointBoss_Rustking", "QuestChestBase", "TheRustKingBoss"],
+            "G1_11" or "G5_10" or "G5_15" or "G6_1" => ["AreaTransition_Animate"],
+            "G3_2_2" => ["AreaTransition_Animate", "WaterLevelLeverA1", "WaterLevelLeverA3", "WaterLevelLeverA4",
+                "WaterLevelLeverL4", "WaterLevelLeverL6", "WaterLevelLeverL1", "WaterLevelLeverF3",
+                "WaterLevelLever_FinalLever"],
+            "G5_7" => ["CedrusPantheon", "InnocenceTemple"],
+            "G5_4" => ["DwarvenPipeBoss"],
+            "G5_8_2" => ["PrimordialBlightBoss"],
+            "G5_11" => ["AreaTransition_Animate", "Checkpoint_DominusBusts", "KeyBustDispenser1", "KeyBustDispenser2",
+                "KeyBustDispenser3", "KeyBustDispenser4"],
+            "G5_12" => ["AreaTransition_Animate", "AreaTransition_Animate_Toggleable"],
+            "G1_town" => ["AreaTransition_Animate", "Renly", "Una", "Waypoint", "MultiplexPortal"],
+            "G2_town" => ["MarakethMatriarchWalk", "MarakethMatriarchCouncil", "RisuCouncil",
+                "MarakethMystic", "HoodedMentorReveal", "ExitTransition", "Waypoint", "MultiplexPortal"],
+            "G2_3" => ["MultiplexPortal", "AreaTransition_Animate", "MarakethMatriarchGate"],
+            "G2_6" => ["MedallionUI"],
+            "G3_4" => ["SnakeLadyPotionChest"],
+            "G4_5_1" => ["JusticeDoorLocked", "GoddessOfJusticeUI"],
+            "G2_3a" => ["AreaTransition_Animate"],
+            "G2_13" => ["SanctumRelicDevice", "SanctumEntranceTransition", "MultiplexPortal"],
+            "G2_7" => ["TitanBoss"],
+            "G3_town" => ["TimePortal", "TimePortalPast", "AreaTransition_Animate",
+                "WaypointTimePresent", "MultiplexPortal", "LowerDoorTransition", "SunkenCityEntrance",
+                "AlvaZigguratEncampmentZigguratKeyHeld", "DoryaniZigguratEndgameSequence", "DoryaniZigguratEncampment"],
+            "G3_5" => ["ChaosTempleTransition"],
+            "G3_10_Airlock" => ["AreaTransition_Animate", "DoorUltimatum", "Waypoint"],
+            "G3_10" => ["DoorUltimatum", "UltimatumRewardChest"],
+            "G4_town" => ["BoatCaptainFemale", "LilyRothsCrewBrawnTownCaptain", "MultiplexPortal", "Dannig", "Waypoint"],
+            "G4_2_2" => ["CaptainRothBoss", "TujenJourneysEndSummon", "ArenaQuestPortal", "JourneyEndAfflictionDemonBoss"],
+            "G4_1_1" => ["ArenaBeastBoss", "AreaTransition_Animate"],
+            "G4_1_2" => ["GoblinGiantBoss"],
+            "G4_4_3" => ["NavaliHallsOfTheDead"],
+            "G4_4_1" => ["BoatCaptainFemale"],
+            "G4_8a" => ["ClericArastas", "ChurchFrontDoor"],
+            "G5_town" => ["Waypoint", "MultiplexPortal"],
+            "G6_town" => ["HoodedMentorAct6TownStart", "AreaTransition_Animate", "Waypoint", "MultiplexPortal"],
+            "G6_6_2" => ["DoryaniEndgameTransition", "AreaTransitionEndgameTown"],
+            _ => []
+        };
+        switch (_area)
+        {
+            case "G3_4": _tileNames.Add("Machinarium_Entrance_01"); break;
+            case "G3_2_2": _tileNames.Add("EntranceBog_02"); break;
+            case "G3_10": _tileNames.UnionWith(["UltimatumDoor_Entrance","ChaosTreasurePlatform_01"]); break;
+            case "G5_11": _tileNames.UnionWith(["GrandStaircase_Lower_01", "GrandStaircase_Upper_01"]); break;
+            case "G5_4": _tileNames.Add("Den_PleasureDaddy_02"); break;
+            case "G5_8_2": _tileNames.Add("BlightCore01"); break;
+            case "G6_town": _tileNames.Add("G6_Town_Main_01"); break;
+            case "G1_town": _tileNames.Add("Encampment_01"); break;
+            case "G2_town": _tileNames.Add("caravan_front_01"); break;
+            case "G2_13": _tileNames.UnionWith(["pedestal_02","GrandEntrance"]); break;
+            case "G3_town": _tileNames.UnionWith(["jungle_town","UtzaalCity_Transition_Past_01"]); break;
+            case "G4_town": _tileNames.Add("KalguurShip_Town_01_ghost"); break;
+            case "G4_2_2": _tileNames.Add("BossArena_02"); break;
+            case "G4_1_1": _tileNames.UnionWith(["GoblinTownArena_01","GoblinMinesEntrance_01"]); break;
+            case "G4_1_2": _tileNames.Add("GoblinCaveArena_01"); break;
+        }
+    }
+
+    private void ObserveTravel(Vec player, IReadOnlyList<Poe2Live.EntityDot> entities)
+    {
+        if (_travelNames.Length == 0) return;
+        foreach (var e in entities)
+        {
+            if (e.Grid == Vec.Zero) continue;
+            foreach (var name in _travelNames)
+            {
+                if (!NameMatches(e.Metadata, name)) continue;
+                if (name is "CaptainRothBoss" or "ArenaBeastBoss" or "GoblinGiantBoss" or "JourneyEndAfflictionDemonBoss")
+                {
+                    if (e.HasLife && !e.IsAlive) _passed.Add(name);
+                    break;
+                }
+                if (name is "DwarvenPipeBoss" or "PrimordialBlightBoss")
+                {
+                    if (e.HasLife && !e.IsAlive) _legs.Add("local/bossDown");
+                    break;
+                }
+                if (name is "TitanBoss" or "TheRustKingBoss" && (!e.HasLife || !e.IsAlive)) break;
+                if (name == "MarakethMatriarchGate" && _passed.Contains("tower") &&
+                    Vec.Distance(player, e.Grid) <= 92) _legs.Add("local/across");
+                _anchors[e.Id] = new(e.Id, name, e.Grid);
+                break;
+            }
+        }
+        // Only a unique portal at the arrival point is evidence of a possible return.
+        if (_area.EndsWith("_town", StringComparison.Ordinal) && _legs.Add("arrived") &&
+            _anchors.Values.Count(a => a.Name == "MultiplexPortal") == 1 &&
+            _anchors.Values.Any(a => a.Name == "MultiplexPortal" && Vec.Distance(player, a.Grid) <= Near))
+            _legs.Add("viaPortal");
+    }
+
+    private Goal? Travel(Vec player, IReadOnlyList<Poe2Live.Landmark> marks, IReadOnlyList<Poe2Live.EntityDot> entities)
+    {
+        Anchor? Find(string name, Vec? near = null, float limit = float.PositiveInfinity)
+        {
+            Anchor? best = null;
+            foreach (var a in _anchors.Values)
+            {
+                if (a.Name != name) continue;
+                float distance = Vec.Distance(near ?? player, a.Grid);
+                if (distance > limit || (distance == limit && best.HasValue)) continue;
+                best = a;
+                limit = distance;
+            }
+            return best;
+        }
+
+        Poe2Live.Landmark? Tile(string name)
+        {
+            foreach (var m in marks)
+                if (string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(Path.GetFileNameWithoutExtension(m.Path), name, StringComparison.OrdinalIgnoreCase))
+                    return m;
+            return null;
+        }
+
+        Goal? Point(Anchor? a, string key, string? hint = null, float stop = 0)
+        {
+            if (a is not { } target || _legs.Contains(key)) return null;
+            if (stop > 0 && Vec.Distance(player, target.Grid) <= stop)
+            {
+                _legs.Add(key);
+                return null;
+            }
+            return new(new(_area, _area, TravelStage, [], key, "entity", target.Name, hint),
+                "e:" + target.Id, target.Grid, target.Id);
+        }
+
+        Goal? Mark(string name, string key, string? hint = null)
+        {
+            if (Tile(name) is not { } m) return null;
+            return new(new(_area, _area, TravelStage, [], key, "tile", name, hint), "t:" + m.Key, m.Center);
+        }
+
+        Goal? Portal(string destination)
+        {
+            if (!_legs.Contains("viaPortal") || _anchors.Values.Count(a => a.Name == "MultiplexPortal") != 1)
+                return null;
+            var portal = Find("MultiplexPortal");
+            if (portal is not { } p) return null;
+            if (Vec.Distance(player, p.Grid) > 23) _legs.Add("returning");
+            return _legs.Contains("returning")
+                ? Point(p, "returnPortal", "Проверить портал → " + destination) : null;
+        }
+
+        Goal? SouthExit(string tile)
+        {
+            if (Tile(tile) is not { } town) return null;
+            var south = _anchors.Values.Where(a => a.Name == "AreaTransition_Animate" && a.Grid.Y > town.Center.Y)
+                .OrderByDescending(a => a.Grid.Y).FirstOrDefault();
+            return south.Id == 0 ? null : Point(south, "southExit");
+        }
+
+        switch (_area)
+        {
+            case "G1_5":
+                if (Known("rust")) return null;
+                if (Find("TheRustKingBoss") is { } rust) return Point(rust, "rustBoss");
+                // The three quest chests are distinct from their checkpoints. Approaching
+                // one only retires that direction, never completes the encounter.
+                foreach (var rustChest in _anchors.Values.Where(a => a.Name == "QuestChestBase")
+                    .OrderBy(a => Vec.DistanceSquared(a.Grid, player)))
+                {
+                    var visited = "local/rust/" + rustChest.Id;
+                    float distance = Vec.Distance(rustChest.Grid, player);
+                    if (distance <= 12) _legs.Add(visited);
+                    var departed = visited + "/left";
+                    if (_legs.Contains(visited) && distance > 92) _legs.Add(departed);
+                    if (!_legs.Contains(departed))
+                        return Point(rustChest, "rustChest", "Ржавый король · квестовый объект");
+                }
+                var checkpoint = Find("CheckpointBoss_Rustking");
+                if (checkpoint is { } marker && Find("QuestChestBase", marker.Grid, 8 * 23) != null) return null;
+                return Point(checkpoint, "rust", "Ржавый король · отмеченная точка");
+
+            case "G1_town":
+                if (Known("count") || Known("G1_15")) return null;
+                if (Known("rust") && !Known("tree"))
+                    return Point(Find("Renly"), "spikeSmith", "Ренли → шипы", 23)
+                        ?? Point(Find("Una"), "spikeUna", "Уна → дерево в Грелвуде", 23)
+                        ?? Point(Find("Waypoint"), "grelwood", "Путевая точка → Грелвуд");
+                if (_origin is "G1_8" or "G1_9" && _legs.Contains("viaPortal"))
+                    return Portal(_origin == "G1_9" && !Known("asinia") ? "гробница Азинии" : "кладбище");
+                if (Known("G1_11"))
+                    return Point(Find("Waypoint"), "hunting");
+                if (_origin == "G1_4" && !Known("rust"))
+                    return _legs.Contains("viaPortal") ? Portal("Грелвуд") : Point(Find("Waypoint"), "grelwood");
+                return !Known("tree") ? SouthExit("Encampment_01") : null;
+
+            case "G2_town":
+                if (Known("jamanra"))
+                {
+                    if (!_legs.Contains("caravanMentor") && Find("HoodedMentorReveal") == null)
+                        return null;
+                    return Point(Find("HoodedMentorReveal"), "caravanMentor", "Незнакомец → Асала", 23)
+                        ?? Point(Find("MarakethMatriarchCouncil"), "actThree");
+                }
+                if (_origin == "G2_5_2" && !Known("MastodonTusks") && _legs.Contains("viaPortal"))
+                    return Portal("Костяные ямы");
+                if (_origin == "G2_3" && _legs.Contains("returnGate") && _legs.Contains("viaPortal"))
+                    return Portal("ворота Халани");
+                if (_origin == "G2_5_2" && Known("G2_4_1") && !Known("water"))
+                    return Point(Find("Waypoint"), "backKeth", "Путевая точка → Кет");
+                if (!_legs.Contains("zarka") && (_held.Contains("EssenceOfTheWaterGod") || _held.Contains("MastodonTusks"))
+                    && Point(Find("MarakethMystic"), "zarka", "Зарка → карта каравана", 23) is { } mystic)
+                    return mystic;
+                if (_origin == "G2_10_2" && Known("rudja") &&
+                    Point(Find("RisuCouncil"), "risu", "Рису → Путь предателя", 23) is { } risu)
+                    return risu;
+                if (_origin == "G2_1" &&
+                    Point(Find("MarakethMatriarchWalk") ?? Find("MarakethMatriarchCouncil"), "asalaCamp", "Асала → карта каравана", 23) is { } asala)
+                    return asala;
+                if (Tile("caravan_front_01") is not { } front) return null;
+                // Multiple destinations share an exit position. This is the departure
+                // point, not evidence for the location of a map control.
+                var exits = _anchors.Values.Where(a => a.Name == "ExitTransition" &&
+                    Vec.Distance(a.Grid, front.Center) <= 92).DistinctBy(a => a.Grid).Take(2).ToArray();
+                return exits.Length == 1
+                    ? Point(exits[0], "caravanMap", "Выход каравана · карта → " + CaravanDestination().Name)
+                    : null;
+
+            case "G2_3a": return Point(Find("AreaTransition_Animate"), "caravanReturn");
+            case "G2_13":
+                if (Find("MultiplexPortal") != null || _origin == "Sanctum_1_Foyer_3") return null;
+                if (_legs.Add("trialArrival") && _origin.StartsWith("Sanctum_", StringComparison.Ordinal) &&
+                    Find("SanctumEntranceTransition", player, 92) != null)
+                    _legs.Add("altar");
+                if (!_legs.Contains("altar"))
+                {
+                    if (Find("SanctumRelicDevice") is { } device)
+                    {
+                        if (Point(device, "altar", "Алтарь реликвий → вход", 23) is { } altar) return altar;
+                    }
+                    else if (Tile("pedestal_02") is { } pedestal)
+                    {
+                        if (Vec.Distance(player, pedestal.Center) > 23)
+                            return Mark("pedestal_02", "relicAltar", "Алтарь реликвий → вход");
+                        _legs.Add("altar");
+                    }
+                }
+                return Point(Find("SanctumEntranceTransition"), "sekhemaEntry") ?? Mark("GrandEntrance", "sekhemaDoor");
+            case "G2_7":
+                if (_passed.Contains("ruby") || marks.Count != 0) return null;
+                return Point(Find("TitanBoss"), "zalmarath", entities.Any(e => NameMatches(e.Metadata, "TitanBoss") && e.IsAlive)
+                    ? "Залмарат → огненный рубин" : "Залмарат · последняя позиция");
+
+            case "G2_3":
+                if (Tile("boss_arena") is { } tower && Vec.Distance(player, tower.Center) < 184)
+                    _legs.Add("atTower");
+                else _legs.Remove("atTower");
+                return null;
+
+            case "G3_town":
+                if (Known("doryani"))
+                {
+                    if (Find("DoryaniZigguratEndgameSequence") is { } past && Vec.Distance(player, past.Grid) < 800)
+                        return Point(past, "pastDoryani", "Дориани → портал времени", 26)
+                            ?? Point(Find("TimePortalPast"), "presentPortal");
+                    return Point(Find("DoryaniZigguratEncampment"), "presentDoryani");
+                }
+                if (Known("kopec"))
+                {
+                    if (Tile("UtzaalCity_Transition_Past_01") is { } city && Vec.Distance(player, city.Center) < 1100)
+                        return Point(Find("AreaTransition_Animate", city.Center, 138), "utzaal", "Выход в Утзаал")
+                            ?? Mark("UtzaalCity_Transition_Past_01", "utzaalDoor", "Выход в Утзаал");
+                    return Point(Find("TimePortal"), "timePortal");
+                }
+                if (Known("ZigguratDoorKey") || Known("queen"))
+                {
+                    if (!_legs.Contains("idolAlva") && Known("ZigguratDoorKey") && Find("AlvaZigguratEncampmentZigguratKeyHeld") == null)
+                        return null;
+                    return Point(Find("AlvaZigguratEncampmentZigguratKeyHeld"), "idolAlva", "Альва → храм Копек", 23)
+                        ?? Point(Find("LowerDoorTransition"), "kopecDoor", "Вход в храм Копек");
+                }
+                if (Known("drain"))
+                    return Point(Find("LowerDoorTransition"), "lowerDoor", "Спуск к Затопленному городу", 23)
+                        ?? Point(Find("SunkenCityEntrance"), "cityEntrance");
+                if (_origin == "G3_2_1" && _legs.Contains("viaPortal") && !Known("sanctum"))
+                    return Portal("Заражённые пустоши");
+                if (_origin == "G3_4" && !Known("SnakeLadyPotion")) return Portal("склепы");
+                if (_origin == "G3_6_1" && !Known("sanctum")) return Portal("Машинариум Джиквани");
+                if (Known("G3_2_2")) return Point(Find("WaypointTimePresent"), "canalWaypoint", "Путевая точка → каналы Матлана");
+                return SouthExit("jungle_town");
+
+            case "G3_10_Airlock":
+                if (_origin == "G3_10") return Point(Find("Waypoint"), "chaosReturn", "Путевая точка → Зиккурат");
+                if (Find("DoorUltimatum") is { } trial) return Point(trial, "chaosEntry");
+                return _origin == "G3_5" && !Known("VaalSoulGem")
+                    ? Point(Find("AreaTransition_Animate"), "wetlandsReturn", "Назад в болота · испытание позже") : null;
+            case "G3_10":
+                if (Find("UltimatumRewardChest") is { } chest)
+                {
+                    if (Point(chest, "chaosChest", "Награда испытания", 23) is { } reward) return reward;
+                    // Both portals can be available. The player chooses whether to continue.
+                    return null;
+                }
+                var doors = marks.Where(m => Path.GetFileNameWithoutExtension(m.Path) == "UltimatumDoor_Entrance")
+                    .OrderBy(m => m.Center.X).ThenBy(m => m.Center.Y).ToArray();
+                var treasure = Tile("ChaosTreasurePlatform_01");
+                if (treasure is { } platform && doors.Length != 0)
+                {
+                    // Door clusters and the treasure platform belong to the current layout.
+                    // Progress toward the platform, refining each entrance with its live door.
+                    var stages = doors.OrderByDescending(m => Vec.DistanceSquared(m.Center, platform.Center)).ToArray();
+                    for (int i = 0; i < stages.Length; i++)
+                    {
+                        var mark = stages[i];
+                        string step = "local/trial/" + i;
+                        if (_legs.Contains(step)) continue;
+                        if (Find("DoorUltimatum", mark.Center, 69) is { } observed)
+                        {
+                            if (Vec.Distance(player, observed.Grid) <= Near || _legs.Contains("door/" + observed.Id))
+                            {
+                                _legs.Add(step);
+                                continue;
+                            }
+                            return Point(observed, "trialDoor", "Следующая дверь испытания");
+                        }
+                        if (Vec.Distance(player, mark.Center) <= Near) { _legs.Add(step); continue; }
+                        return new(new(_area, _area, TravelStage, [], "trialEntrance", "tile", mark.Name,
+                            "Вход в следующий зал испытания"), "t:" + mark.Key, mark.Center);
+                    }
+                    return Mark("ChaosTreasurePlatform_01", "trialTreasure", "Площадка наград");
+                }
+                foreach (var door in _anchors.Values.Where(a => a.Name == "DoorUltimatum").OrderBy(a => Vec.Distance(player, a.Grid)))
+                {
+                    var step = "door/" + door.Id;
+                    if (_legs.Contains(step)) continue;
+                    if (Vec.Distance(player, door.Grid) <= Near) { _legs.Add(step); continue; }
+                    return Point(door, "trialDoor", "Следующая дверь испытания");
+                }
+                return null;
+
+            case "G4_town":
+                if (Known("G_Endgame_Town") || Known("tribe")) return null;
+                if (_origin == "G4_7" && _legs.Contains("viaPortal") && !Known("shrike"))
+                    return Portal("остров Шрайк");
+                if (DarkMistsPending)
+                {
+                    if (Known("VerisiumSpikes"))
+                        return Portal("Dark Mists") ?? Point(Find("Waypoint"), "journeyWaypoint", "Путевая точка → Journey’s End");
+                    if (Known("Verisium")) return Point(Find("Dannig"), "verisium", "Данниг → шипы из веризия");
+                    return Portal("Dark Mists");
+                }
+                if (Tile("KalguurShip_Town_01_ghost") is not { } ship) return null;
+                var captain = Find("LilyRothsCrewBrawnTownCaptain", ship.Center, 138)
+                    ?? Find("BoatCaptainFemale", ship.Center, 138);
+                return Point(captain, "captain", "Капитан · " + Kingsmarch())
+                    ?? Mark("KalguurShip_Town_01_ghost", "ship", "К причалу · " + Kingsmarch());
+            case "G4_2_2":
+                if (Known("JourneyEndAfflictionDemonBoss") || Known("darkMists") || Known("BlindBeastSkillBook")) return null;
+                if (Find("TujenJourneysEndSummon") is { } tujen && Vec.Distance(player, tujen.Grid) < 184 &&
+                    Point(tujen, "tujenSummon", "Туджен · Dark Mists", 17) is { } summon) return summon;
+                if (Known("CaptainRothBoss")) return null;
+                return Point(Find("ArenaQuestPortal"), "captainArena", "Арена капитана")
+                    ?? Mark("BossArena_02", "captainRoom", "Арена капитана");
+            case "G4_1_1":
+                // These detours are local to an island the player has already chosen.
+                if (!Known("ArenaBeastBoss")) return Mark("GoblinTownArena_01", "kinArena", "Остров · необязательная арена");
+                if (Tile("GoblinMinesEntrance_01") is not { } mine) return null;
+                return Point(Find("AreaTransition_Animate", mine.Center, 92), "warrens", "Вулканические норы · по желанию")
+                    ?? Mark("GoblinMinesEntrance_01", "warrensDoor", "Вулканические норы · по желанию");
+            case "G4_1_2":
+                return Known("GoblinGiantBoss") ? null : Mark("GoblinCaveArena_01", "goblinArena", "Норы · необязательная арена");
+            case "G4_4_3":
+                return Point(Find("NavaliHallsOfTheDead"), "navaliTrial", "Навали → применить книгу +2");
+            case "G4_4_1":
+                return Known("G4_4_3") ? Point(Find("BoatCaptainFemale"), "islandCaptain", "Капитан · " + Kingsmarch()) : null;
+            case "G4_8a":
+                return Point(Find("ClericArastas"), "arastasCleric", "Служитель Арастаса · проверить три компонента", 23)
+                    ?? Point(Find("ChurchFrontDoor"), "churchDoor", "Передняя дверь Арастаса");
+
+            case "G5_4" when !RewardObserved("armando") && !Known("armando") && !Known("DwarvenPipeBossSkillBook") && !_legs.Contains("local/bossDown"):
+                return Mark("Den_PleasureDaddy_02", "armandoRoom", "Арена Армандо → книга +2");
+            case "G5_8_2" when !Known("blight") && !Known("SpiritDraught3") && !_legs.Contains("local/bossDown"):
+                return Mark("BlightCore01", "blightCore", "Сердце склепа → босс");
+            case "G5_11":
+                // The recording crosses levels via two separate transitions.
+                // Use a nearby observed transition at the grand staircase during a floor change.
+                if (Tile("GrandStaircase_Lower_01") is { } lower && Tile("GrandStaircase_Upper_01") is { } upper)
+                {
+                    bool returning = Known("bust1") && Known("bust2") && !Known("bust3") && !Known("bust4");
+                    var from = returning ? upper : lower;
+                    var to = returning ? lower : upper;
+                    var leg = returning ? "local/downstairs" : "local/upstairs";
+                    if (Vec.Distance(player, to.Center) < 92) _legs.Add(leg);
+                    if ((returning || !(Known("bust1") || Known("bust2") || Known("bust3") || Known("bust4"))) &&
+                        Vec.Distance(player, from.Center) < 184 &&
+                        Point(Find("AreaTransition_Animate", from.Center, 46), leg, "Лестница к следующей паре бюстов") is { } stairs)
+                        return stairs;
+                }
+                foreach (var cp in _anchors.Values.Where(a => a.Name == "Checkpoint_DominusBusts")
+                    .OrderBy(a => Vec.DistanceSquared(a.Grid, player)))
+                {
+                    if (_anchors.Values.Any(a => a.Name.StartsWith("KeyBustDispenser", StringComparison.Ordinal) &&
+                        Vec.Distance(a.Grid, cp.Grid) <= 46)) continue;
+                    if (Point(cp, "local/bust/" + cp.Id, "Контрольная точка у бюста", Near) is { } leg) return leg;
+                }
+                return null;
+            case "G5_town":
+                // Reward legs have priority in NextGoal, and still require their own evidence.
+                if (_origin is "G5_13" or "G5_16")
+                {
+                    var back = Portal(_origin == "G5_13" ? "Колыбель девяти" : "площадь Спасителя");
+                    return back == null || Hideaway() is not { } reminder ? back
+                        : back with { Rule = back.Rule with { Hint = reminder + " · " + back.Rule.Hint } };
+                }
+                return _origin == "G5_8_2" && Known("G5_8_1") ? Point(Find("Waypoint"), "tombsWaypoint") : null;
+            case "G6_town":
+                if (Known("G6_6_1"))
+                    return _origin == "G6_6_1" && _legs.Contains("viaPortal")
+                        ? Portal("владения Зверя") : Point(Find("Waypoint"), "beastWaypoint");
+                var mentor = Find("HoodedMentorAct6TownStart");
+                var expanse = Point(mentor, "dreamMentor", "Незнакомец → Corrupted Expanse", 17)
+                    ?? Point(Find("AreaTransition_Animate"), "expanse");
+                if (expanse != null || !_legs.Contains("dreamMentor") || mentor == null ||
+                    Tile("G6_Town_Main_01") is not { } center) return expanse;
+                if (Vec.Dot(center.Center - player, center.Center - mentor.Value.Grid) <= 0 ||
+                    Vec.Distance(center.Center, player) <= Near)
+                    _legs.Add("local/townCenter");
+                return _legs.Contains("local/townCenter") ? null
+                    : Mark("G6_Town_Main_01", "townCenter", "Через центр к выходу в Corrupted Expanse");
+            case "G6_6_2" when _passed.Contains("beast"):
+                return Point(Find("DoryaniEndgameTransition"), "epilogueDoryani", "Дориани → убежище Зиккурата", 17)
+                    ?? Point(Find("AreaTransitionEndgameTown"), "epilogueExit", "Убежище Зиккурата → книга +2");
+            default: return null;
+        }
+    }
+
+    private bool DarkMistsPending => _origin == "G4_2_2" &&
+        (Known("CaptainRothBoss") || Known("Verisium") || Known("VerisiumSpikes")) &&
+        !Known("JourneyEndAfflictionDemonBoss") && !Known("darkMists") && !Known("BlindBeastSkillBook");
+}

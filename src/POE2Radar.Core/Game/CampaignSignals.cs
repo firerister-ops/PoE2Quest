@@ -1,0 +1,163 @@
+using Vec = System.Numerics.Vector2;
+using Dot = POE2Radar.Core.Game.Poe2Live.EntityDot;
+using Mark = POE2Radar.Core.Game.Poe2Live.Landmark;
+
+namespace POE2Radar.Core.Game;
+
+public sealed partial class CampaignGuide
+{
+    internal const string WorldItem = "Metadata/MiscellaneousObjects/WorldItem";
+    private const string QuestPrefix = "Metadata/Items/QuestItems/";
+    // The Barya sits outside Gallows. The act in the asset path can also differ
+    // from the act in which the item actually drops (both later spirit rewards).
+    public static bool IsCampaignItem(string path) =>
+        path.StartsWith(QuestPrefix + "Gallows/", StringComparison.Ordinal) ||
+        path == QuestPrefix + "Sanctum/SanctumKeyQuest";
+
+    private static readonly Dictionary<string, Dictionary<string, string>> Drops = new()
+    {
+        ["G1_2"] = new() { ["CroneDrop"] = "голову волка · +10% холода" },
+        ["G1_5"] = new() { ["RunedArtifact1"] = "артефакт", ["RunedArtifact2"] = "артефакт", ["RunedArtifact3"] = "артефакт" },
+        ["G1_8"] = new() { ["GraveyardKey2"] = "ключ Дрейвена" },
+        ["G1_9"] = new() { ["GraveyardKey1"] = "ключ Азинии" },
+        ["G1_11"] = new() { ["CrowbellSkillBook"] = "книгу Crowbell · +2" },
+        ["G1_12"] = new() { ["SpiritDraught1"] = "череп · +30 духа" },
+        ["G1_13_1"] = new() { ["Lute"] = "лютню Уны" },
+        ["G1_13_2"] = new() { ["CraftingBenchTools"] = "инструменты Ренли" },
+        ["G1_15"] = new() { ["ManorGargoyleDrop"] = "награду · +20 HP" },
+        ["G2_2"] = new() { ["SanctumKeyQuest"] = "барью Балбалы" },
+        ["G2_5_2"] = new() { ["MastodonTusks"] = "бивни", ["MedallionHyenaClan"] = "реликвию солнечного клана" },
+        ["G2_4_1"] = new() { ["SerpentClanCasterBossDrop"] = "награду Кабалы · +2", ["MedallionSerpentClan"] = "реликвию змеиного клана" },
+        ["G2_4_3"] = new() { ["EssenceOfTheWaterGod"] = "эссенцию бога воды" },
+        ["G3_3"] = new() { ["QuadrillaSkillBook"] = "книгу Silverfist · +2" },
+        ["G3_6_1"] = new() { ["SoulCoreConsumable"] = "награду Blackjaw · +10% огня" },
+        ["G3_6_2"] = new() { ["VaalSoulGem"] = "большое ядро" },
+        ["G3_7"] = new() { ["SpiritDraught2"] = "череп · +30 духа" },
+        ["G3_11"] = new() { ["ZigguratDoorKey"] = "ключ Зиккурата" },
+        ["G3_14"] = new() { ["SacrificialHeart"] = "жертвенное сердце" },
+        ["G3_16"] = new() { ["AggoratDagger"] = "жертвенный кинжал" },
+        ["G4_2_2"] = new() { ["Verisium"] = "веризий для Даннига" },
+        ["G4_3_1"] = new() { ["GreatWhiteOneDrop"] = "плавник для Кайманы" },
+        ["G4_5_1"] = new() { ["PrisonKey"] = "ключ от часовни" },
+        ["G5_8_2"] = new() { ["SpiritDraught3"] = "череп · +40 духа" },
+        ["G5_4"] = new() { ["DwarvenPipeBossSkillBook"] = "книгу Армандо · +2" }
+    };
+
+    private Dictionary<string, string>? _drops;
+    private Goal Signal(Dot e, string key, string hint) =>
+        new(new(_area, _area, TravelStage, [], key, "live", e.Metadata, hint), "e:" + e.Id, e.Grid, e.Id);
+
+    // Re-evaluate visible drops and moving bosses on every frame. In particular,
+    // a ground item's position must never enter the fixed-object cache.
+    private Goal? VisibleGoal(Vec player, IReadOnlyList<Dot> entities)
+    {
+        if (_drops != null)
+        {
+            Goal? drop = null;
+            float best = float.PositiveInfinity;
+            foreach (var e in entities)
+            {
+                if (e.Grid == Vec.Zero || !IsCampaignItem(e.Metadata)) continue;
+                var item = Path.GetFileName(e.Metadata);
+                if (!_drops.TryGetValue(item, out var label) || _held.Contains(item)) continue;
+                if (BookSource is { } source && source.Item == item && RewardObserved(source.Key)) continue;
+                float distance = Vec.DistanceSquared(e.Grid, player);
+                if (distance >= best) continue;
+                best = distance;
+                drop = Signal(e, "pickup/" + item, "Подобрать " + label);
+            }
+            // Kabala's last recorded health sample is positive. Her unique drop
+            // retires only the arena direction, including the gap before the bag poll.
+            if (drop?.Rule.Key == "pickup/SerpentClanCasterBossDrop") _reached.Add("kabala");
+            if (drop != null) return drop;
+        }
+        if (_fighting && Boss is { } boss)
+        {
+            string? hint = boss.Key switch
+            {
+                "crowbell" => "Crowbell → книга +2",
+                "balbala" => "Балбала → забрать барью",
+                "kabala" => "Кабала → награда +2",
+                "silver" => "Silverfist → книга +2",
+                "shark" => "Белая акула → плавник",
+                "fractured" => "Ориана → проверить награду +2",
+                _ => null
+            };
+            if (hint != null)
+                foreach (var e in entities)
+                    // Full-life bosses may be streamed a thousand cells away,
+                    // well before the player takes their branch.
+                    if (e.HasLife && e.IsAlive && e.Grid != Vec.Zero && NameMatches(e.Metadata, boss.Name) &&
+                        (e.HpCur < e.HpMax || Vec.DistanceSquared(e.Grid, player) <= 184 * 184))
+                        return Signal(e, boss.Key, hint);
+        }
+        return null;
+    }
+
+    private static Mark? UniqueTile(IReadOnlyList<Mark> marks, string name)
+    {
+        Mark? result = null;
+        foreach (var m in marks)
+            if (Path.GetFileNameWithoutExtension(m.Path).Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                if (result != null) return null;
+                result = m;
+            }
+        return result;
+    }
+
+    private Goal? LocalGoal(Vec player, IReadOnlyList<Mark> marks)
+    {
+        Goal Fixed(Anchor a, string key, string hint) =>
+            new(new(_area, _area, TravelStage, [], key, "entity", a.Name, hint), "e:" + a.Id, a.Grid, a.Id);
+        Goal Sector(Mark m, string key, string hint) =>
+            new(new(_area, _area, TravelStage, [], key, "tile", m.Name, hint), "t:" + m.Key, m.Center);
+
+        switch (_area)
+        {
+            case "G2_3" when _passed.Contains("tower") && UniqueTile(marks, "boss_arena") is { } tower:
+                if (Vec.Distance(player, tower.Center) > 184 || _legs.Contains("local/across")) break;
+                _legs.Add("atTower");
+                var exits = _anchors.Values.Where(a => a.Name == "AreaTransition_Animate" &&
+                    Vec.Distance(a.Grid, tower.Center) <= 92).Take(2).ToArray();
+                if (exits.Length == 1) return Fixed(exits[0], "towerExit", "Через ворота → к буре");
+                break;
+            case "G2_6" when Known("MedallionHyenaClan") && Known("MedallionSerpentClan") &&
+                (_held.Contains("MedallionHyenaClan") || _held.Contains("MedallionSerpentClan")):
+                const string insert = "Вставить реликвии → выбрать бонус";
+                if (_anchors.Values.FirstOrDefault(a => a.Name == "MedallionUI") is { Id: > 0 } altar)
+                    return Fixed(altar, "relics", insert);
+                foreach (var m in marks)
+                    if (m.CuratedName == "Medallion") return Sector(m, "relics", insert);
+                break;
+            case "G3_4" when !Known("SnakeLadyPotion") && !Known("venom"):
+                if (_anchors.Values.FirstOrDefault(a => a.Name == "SnakeLadyPotionChest") is { Id: > 0 } chest)
+                    return Fixed(chest, "venom", "Забрать яд из сундука для Серви");
+                if (UniqueTile(marks, "Machinarium_Entrance_01") is { } sector && Vec.Distance(player, sector.Center) > Near)
+                    return Sector(sector, "venomSector", "Возможный сектор сундука · искать яд для Серви");
+                break;
+            case "G3_2_2" when !Known("G3_7") && UniqueTile(marks, "EntranceBog_02") is { } bog &&
+                Vec.Distance(player, bog.Center) <= 138:
+                const string detour = "Болото · Игнагдук и череп +30 духа";
+                var gate = _anchors.Values.FirstOrDefault(a => a.Name == "AreaTransition_Animate" &&
+                    Vec.Distance(a.Grid, bog.Center) <= 46);
+                return gate.Id > 0 ? Fixed(gate, "bog", detour) : Sector(bog, "bog", detour);
+            case "G4_5_1" when _held.Contains("PrisonKey"):
+                const string unlock = "Открыть дверь часовни → Богиня правосудия";
+                if (_anchors.Values.FirstOrDefault(a => a.Name == "JusticeDoorLocked") is { Id: > 0 } door)
+                    return Fixed(door, "chapelDoor", unlock);
+                foreach (var m in marks)
+                    if (m.CuratedName == "Flask buff - Need key") return Sector(m, "chapel", unlock);
+                break;
+            case "G4_5_1" when _legs.Contains("local/unlocked") && !_legs.Contains("local/statue"):
+                if (_anchors.Values.FirstOrDefault(a => a.Name == "GoddessOfJusticeUI") is { Id: > 0 } statue)
+                {
+                    if (Vec.Distance(player, statue.Grid) > Near)
+                        return Fixed(statue, "justice", "Богиня правосудия · выбрать бонус +30%");
+                    _legs.Add("local/statue");
+                }
+                break;
+        }
+        return null;
+    }
+}

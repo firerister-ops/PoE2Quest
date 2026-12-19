@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>PoE2Quest</AssemblyName>
+    <Product>PoE2Quest</Product>
+    <Description>PoE2 Quest — бета квест-хелпера на основе POE2Radar от Sikaka</Description>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Optimize>true</Optimize>
+    <DefineConstants>$(DefineConstants);QUEST_MINI</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\POE2Radar.Core\POE2Radar.Core.csproj" />
+    <PackageReference Include="Vortice.Direct2D1" Version="3.9.0" />
+    <Using Include="System.IO" />
+    <None Update="Quest\Send-QuestBugReport.ps1" Link="Send-QuestBugReport.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

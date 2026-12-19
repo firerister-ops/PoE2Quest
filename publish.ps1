@@ -1,0 +1,31 @@
+#Requires -Version 7.0
+# Run from the repository root on Windows x64.
+$ErrorActionPreference = 'Stop'
+$version = ([xml](Get-Content -Raw Directory.Build.props)).Project.PropertyGroup.Version
+$project = 'src/POE2Radar.Overlay'
+$publish = "$project/bin/x64/Quest/net10.0-windows/win-x64/publish"
+$archive = "artifacts/PoE2Quest-v$version-win-x64.zip"
+
+dotnet publish "$project/POE2Radar.Overlay.csproj" -c Quest -r win-x64 --self-contained true `
+    -p:Platform=x64 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false `
+    -p:RuntimeFrameworkVersion=10.0.15 -p:ContinuousIntegrationBuild=true `
+    --disable-build-servers -o $publish
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+$assets = Get-Content -Raw "$project/obj/project.assets.json" | ConvertFrom-Json -AsHashtable
+$packages = $assets.project.restore.packagesPath
+foreach ($id in 'microsoft.netcore.app.runtime.win-x64', 'microsoft.windowsdesktop.app.runtime.win-x64') {
+    $folder = Join-Path $packages $id '10.0.15'
+    Get-ChildItem -LiteralPath $folder -File |
+        Where-Object { $_.Name -like 'LICENSE*' -or $_.Name -like 'THIRD-PARTY-NOTICES*' } |
+        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination "$publish/$id-$($_.Name)" }
+}
+Copy-Item -LiteralPath 'README.md','LICENSE','THIRD-PARTY-NOTICES.md' -Destination $publish
+$files = @('PoE2Quest.exe','Send-QuestBugReport.ps1','README.md','LICENSE','THIRD-PARTY-NOTICES.md',
+    'microsoft.netcore.app.runtime.win-x64-LICENSE.TXT',
+    'microsoft.netcore.app.runtime.win-x64-THIRD-PARTY-NOTICES.TXT',
+    'microsoft.windowsdesktop.app.runtime.win-x64-LICENSE')
+[void](New-Item -ItemType Directory -Force artifacts)
+Compress-Archive -LiteralPath ($files | ForEach-Object { Join-Path $publish $_ }) -DestinationPath $archive
+Get-FileHash -Algorithm SHA256 -LiteralPath $archive

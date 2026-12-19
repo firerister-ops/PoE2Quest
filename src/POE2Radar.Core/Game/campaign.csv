@@ -1,0 +1,94 @@
+area,destination,stage,requires,key,selector,match
+G1_1,G1_town,1,,river,tile,EncampmentFront_01
+G1_2,G1_4,1,,woods,label,The Grelwood
+G1_4,G1_5,1,,spikes,tile,redvale_transition_02_oldforest
+G1_4,G1_4,2,spikes,tree,tile,GrimtangleTransitionDown_02
+G1_4,G1_6,3,spikes tree,roots,tile,OldForestToGrimTangle_02_metatile
+G1_5,G1_5,1,,rust,entity,CheckpointBoss_Rustking
+G1_6,G1_7,1,,cemetery,label,Cemetery of the Eternals
+G1_7,G1_8,1,,draven,tile,mausoleum_01
+G1_7,G1_9,1,,asinia,tile,tomb_01
+G1_7,G1_11,2,draven asinia,gate,tile,GraveyardArena
+G1_8,G1_7,1,,mausoleum,label,MausoleumBoss_ArenaFloor
+G1_9,G1_7,1,,tomb,label,Asinia
+G1_11,G1_13_1,1,,farm,tile,Bramble_Cnr_transition_01
+G1_13_1,G1_13_2,1,,village,label,Ogham Village
+G1_13_2,G1_14,1,,block,label,Executioner's Block
+G1_14,G1_15,1,,manor,label,Oghams Manor
+G1_15,G1_15,1,,count,label,Throne of the Wolf
+G2_1,G2_town,1,,rath,label,Raiders Cliffs
+G2_10_1,G2_10_2,1,,mine,label,Mawdun Mine
+G2_10_2,G2_10_2,1,,rudja,label,Munitions Bunker
+G2_2,G2_3,1,,gates,label,The Halani Gates
+G2_3,G2_3,1,,tower,tile,boss_arena
+G2_5_1,G2_5_2,1,,pits,label,The Bone Pits
+G2_5_2,G2_5_2,1,,tusks,label,Blackrib Pit
+G2_4_1,G2_4_2,1,,lost,tile,Keth_Stairs_RuinEntrance
+G2_4_2,G2_4_3,1,,shrines,label,Buried Shrines
+G2_4_3,G2_4_3,1,,keth,label,The Heart of Keth
+G2_4_3,G2_4_3,2,keth,water,label,The Water Goddess
+G2_6,G2_6,1,,seal1,tile,TitanQuest01
+G2_6,G2_6,1,,seal2,tile,TitanQuest02
+G2_6,G2_6,1,,seal3,tile,TitanQuest03
+G2_6,G2_7,2,seal1 seal2 seal3,grotto,tile,CentreTile_Larger
+G2_7,G2_7,1,,ruby,label,Dais of Reckoning
+G2_8,G2_9_1,1,,mourning,label,Path of Mourning
+G2_9_1,G2_9_2,1,,spires,label,The Spires of Deshar
+G2_9_2,G2_9_2,1,,torgul,label,Arena
+G2_12,G2_12,1,,jamanra,tile,DreadnoughtArena
+G3_1,G3_town,1,,ziggurat,label,Ziggurat Encampment
+G3_3,G3_2_1,1,,barrens,label,Infested Barrens
+G3_3,G3_2_2,2,barrens sanctum,waterways,tile,Jungle_Waterway_Ramp_02
+G3_2_1,G3_5,1,,wetlands,label,Chimeral Wetlands
+G3_5,G3_6_1,1,,machine,tile,Observatory_Entrance_01
+G3_6_1,G3_6_2,1,,sanctum,label,Jiquani's Sanctum
+G3_6_2,G3_6_2,1,,core,label,Boss
+G3_2_2,G3_2_2,1,,drain,label,Waterways Lever
+G3_8,G3_11,1,,apex,label,Apex of Filth
+G3_11,G3_11,1,,queen,label,Queen of Filth
+G3_12,G3_12,1,,kopec,tile,ZigguratArena_Flip
+G3_14,G3_16,1,,aggorat,label,Aggorat
+G3_16,G3_17,1,,chambers,label,The Black Chambers
+G3_17,G3_17,1,,doryani,label,Arena
+G4_3_1,G4_3_2,1,,caverns,label,Singing Caverns
+G4_3_2,G4_3_2,1,,siren,tile,SirenDonut_01
+G4_5_1,G4_5_2,1,,prison,label,Dungeon entrance down
+G4_5_2,G4_5_2,1,,prisoner,tile,PrisonerArena01
+G4_7,G4_7,1,,shrike,label,Arena
+G4_8b,G4_8b,1,,arastas,label,Boss
+G4_8b,G4_10,2,arastas,excavation,tile,TwilightExit_03
+G4_10,G4_10,1,,benedictus,label,Boss
+G4_11_1b,G4_11_2,1,,heart,label,Heart of the Tribe
+G4_11_2,G4_11_2,1,,tribe,label,Boss
+G5_1,G5_1,1,,odyg,tile,Boss_Arena_01
+G5_7,G5_7,1,,phanos,tile,Boss_room_01
+G5_7,G5_8_1,2,phanos,hallowed,tile,Temples_Exit_01
+G5_8_1,G5_9,1,,gardens,tile,GardenEntrance_01
+G5_9,G5_10,1,,estates,tile,EstatesEntrance_01
+G5_10,G5_11,1,,templar,tile,EstatesDominusEntrance_01
+G5_11,G5_11,1,,bust1,entity,KeyBustDispenser1
+G5_11,G5_11,1,,bust2,entity,KeyBustDispenser2
+G5_11,G5_11,1,,bust3,entity,KeyBustDispenser3
+G5_11,G5_11,1,,bust4,entity,KeyBustDispenser4
+G5_11,G5_12,2,bust1 bust2 bust3 bust4,dining,tile,DiningArena
+G5_12,G5_13,1,,cradle,tile,Tunnels_CradleTransition_02
+G5_13,G5_14,1,,procession,tile,ThickWall_BossEntrance_01
+G5_14,G5_14,1,,nero,tile,AbyssWalkway_Boss_01
+G5_14,G5_15,2,nero,terraces,tile,Procession_Exit_01
+G5_15,G5_15,1,,sicarius,tile,DomesOverlook_Arena
+G5_15,G5_16,2,sicarius,square,tile,AltGT_DomesLookoutTower_01
+G5_16,G5_16,1,,lumerius,tile,OriathSquare_Arena
+G6_1,G6_2,1,,asala,tile,Transition_FromTrailOfWorship_01
+G6_1,G6_3,1,,thaumaturge,tile,Transition_FromRedRealm_01
+G6_1,G6_4,1,,tavakai,tile,Transition_FromJadePalace_01
+G6_1,G6_5,2,asala thaumaturge tavakai,oriana,tile,CathedralHeart_01
+G6_2,G6_2,1,,sekhema,tile,Arena_01
+G6_2,G6_1,2,sekhema,cocoon1,tile,MeatChamber_01
+G6_3,G6_3,1,,dream,tile,RedRealm_Boss
+G6_3,G6_1,2,dream,cocoon2,tile,Area_End_Transition
+G6_4,G6_4,1,,chieftain,tile,TavakaisDream_BossTransition_01
+G6_4,G6_1,2,chieftain,cocoon3,tile,TavakaisDream_MeatChamber_01
+G6_5,G6_5,1,,fractured,tile,CountessTempleArena_03
+G6_5,G6_6_1,2,fractured,domain,tile,CountessTempleArenaExit_01
+G6_6_1,G6_6_2,1,,nexus,tile,Maelstrom_Abyss_Exit_03
+G6_6_2,G6_6_2,1,,beast,tile,Nexus_BeastArena_01

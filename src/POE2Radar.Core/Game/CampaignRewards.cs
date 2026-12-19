@@ -1,0 +1,113 @@
+namespace POE2Radar.Core.Game;
+
+public sealed partial class CampaignGuide
+{
+    internal bool NeedsTrackedReturns => IsCampaign && _area switch
+    {
+        "G1_town" => !RequirementKnown("Lute") || !RequirementKnown("CraftingBenchTools"),
+        "G4_town" or "G4_11_1b" => !RequirementKnown("GreatWhiteOneDrop") && !Known("KaomTotem"),
+        _ => false
+    };
+
+    // Only the recorded English objectives that directly identify a return item.
+    // These are directions, never inventory entries or proof of a hand-in.
+    public void ObserveQuestStep(string quest, string objective)
+    {
+        if (!IsCampaign) return;
+        var item = (quest, objective) switch
+        {
+            ("The Lost Lute", "Return Una's Lute to her") => "Lute",
+            ("Finding the Forge", "Bring the tools back to Renly") => "CraftingBenchTools",
+            ("Tribal Medicine", "Find a use for the Shark Fin") => "GreatWhiteOneDrop",
+            _ => null
+        };
+        if (item == null || Known(item) || !_reached.Add("tracker/" + item)) return;
+        SaveProgress();
+    }
+
+    private bool RequirementKnown(string key) => Known(key) ||
+        (key is "Lute" or "CraftingBenchTools" or "GreatWhiteOneDrop" && _reached.Contains("tracker/" + key));
+
+    private (string Key, string Item)? BookSource => _area switch
+    {
+        "G1_11" => ("crowbell", "CrowbellSkillBook"),
+        "G1_town" => ("una", "Lute"),
+        "G2_4_1" => ("kabala", "SerpentClanCasterBossDrop"),
+        "G3_3" => ("silver", "QuadrillaSkillBook"),
+        "G3_16" when Known("SacrificialHeart") => ("sacrifice", "AggoratDagger"),
+        "G4_town" => ("tujen", "BlindBeastSkillBook"),
+        "G5_4" => ("armando", "DwarvenPipeBossSkillBook"),
+        _ => null
+    };
+
+    internal bool TracksGrants => IsCampaign && (BookSource != null || _area is "G3_16" or "G5_town" or "G_Endgame_Town");
+
+    private long? _itemLeftAt, _grantAt;
+    private string? _dialogueReward;
+    private DateTime _dialogueAt;
+
+    // Transient evidence must never cross a login, character or area boundary.
+    internal void ResetRewardEvidence()
+    {
+        _grantAt = _itemLeftAt = null;
+        _dialogueReward = null;
+    }
+
+    public bool RewardObserved(string key) => _passed.Contains("reward/" + key);
+
+    private void ObserveItemChange(string? removed)
+    {
+        if (removed == null || BookSource is not { } source || source.Item != removed) return;
+        _itemLeftAt = Environment.TickCount64;
+        CorrelateBook();
+    }
+
+    private void CorrelateBook()
+    {
+        // Inventory polling and log writes may arrive in either order. The
+        // longest separation in the paired recordings is under three seconds.
+        if (_itemLeftAt is not long left || _grantAt is not long grant ||
+            Math.Abs(left - grant) > 3000 || BookSource is not { } source) return;
+        _itemLeftAt = _grantAt = null;
+        RecordReward(source.Key);
+    }
+
+    internal void ObserveDialogue(string message, DateTime at)
+    {
+        var key = (_area, message) switch
+        {
+            ("G5_town", "Cedrus: Oh, how I've missed you, Veronica...") when Known("G5_6") => "veronica",
+            ("G_Endgame_Town", "Doryani: Let us speak. There is no time to waste.") when Known("G6_6_2") => "finalBook",
+            _ => null
+        };
+        if (key == null) return;
+        _dialogueReward = key;
+        _dialogueAt = at;
+    }
+
+    internal void ObservePointGrant(DateTime at)
+    {
+        if (!IsCampaign) return;
+        if (_dialogueReward is { } key && (at - _dialogueAt).TotalSeconds is >= 0 and <= 30)
+        {
+            _dialogueReward = null;
+            RecordReward(key);
+            SaveProgress();
+        }
+        else if (BookSource != null)
+        {
+            _grantAt = Environment.TickCount64;
+            CorrelateBook();
+            SaveProgress();
+        }
+    }
+
+    private void RecordReward(string key)
+    {
+        // The pair proves the grant. The adjacent item or named dialogue
+        // identifies the likely source, independently of encounter flags.
+        _passed.Add("reward/" + key);
+        if (_current?.Rule.Key == key) _current = null;
+        if (_nearby?.Rule.Key == key) _nearby = null;
+    }
+}

@@ -1,0 +1,48 @@
+area,destination,key,requires,selector,match,hint
+G1_2,G1_2,beira,,label,Beira of the Rotten (10% Cold Res),Beira · голова волка · +10% холода
+G1_8,G1_8,mausoleumExit,,entity,ExitTransition_Mausoleum,Выход из мавзолея → кладбище
+G1_9,G1_9,tombExit,,entity,ExitTransition_Tomb,Выход из гробницы → кладбище
+G1_11,G1_11,crowbell,,label,Crowbell Arena (+2 Passive),Crowbell · использовать книгу +2
+G1_11,G1_12,freythorn,!mists,label,Freythorn,Freythorn · три ритуала и босс
+G1_12,G1_12,mists,,label,The King in the Mists (30 Spirit + Spirit Gem Level 4),Три ритуала → Король → череп +30 духа
+G1_13_1,G1_13_1,lute,!Lute,label,Una's Lute (+2 Passive),Забрать лютню Уны
+G1_13_2,G1_13_2,tools,!CraftingBenchTools,label,Renly's Tools (Salvaging Bench),Инструменты Ренли · разбор вещей
+G1_15,G1_15,candlemass,!ManorGargoyleDrop,label,Candlemass (+20 Max Life),Candlemass · применить награду +20 HP
+G1_town,G1_town,renly,CraftingBenchTools,entity,Renly|RenlyAfterIronCount,Ренли · отдать инструменты
+G1_town,G1_town,una,Lute,entity,Una|UnaAfterIronCount|UnaAfterHealHoodedMentor,Уна · отдать лютню и использовать книгу +2
+G2_2,G2_2,balbala,!SanctumKeyQuest,label,Prison of the Disgraced (Djinn Barya),Балбала · забрать барью
+G2_4_1,G2_4_1,kabala,!SerpentClanCasterBossDrop,label,Kabala (+2 Passive),Кабала · книга +2 и реликвия клана
+G2_6,G2_6,relics,MedallionHyenaClan MedallionSerpentClan,label,Medallion,Вставить обе реликвии · слот талисмана
+G2_8,G2_8,letter,,label,Forgotten Corpses,Найти последнее письмо для Шамбрин
+G2_9_2,G2_9_2,sisters,,label,Sisters of Garukhan (10% Lightning Res),Сёстры Гарухан · +10% молнии
+G3_3,G3_3,waterControl,sanctum !G3_2_2,entity,WaterwaysUnlockControl,Вставить большое ядро → каналы Матлана
+G3_3,G3_3,silver,!QuadrillaSkillBook,entity,QuadrillaBoss,Silverfist · использовать книгу +2
+G3_3,G3_4,venomDoor,!G3_4,label,The Venom Crypts,Склепы · взять яд для Серви
+G3_4,G3_4,venom,!SnakeLadyPotion,entity,SnakeLadyPotionChest,Найти яд змеи для Серви
+G3_town,G3_town,servi,SnakeLadyPotion !SnakeLadyPotionConsumable,entity,ServiZigguratEncampment|ServiZigguratEncampmentNearTimePortal,Серви · выбрать и выпить снадобье
+G3_2_1,G3_3,backToRuins,sanctum,label,Jungle Ruins,Вернуться в руины к каналам Матлана
+G3_2_1,G3_7,bog,!G3_7,label,The Azak Bog,Болото · Игнагдук и череп +30 духа
+G3_7,G3_7,witch,!SpiritDraught2,tile,BurningWitchArena,Игнагдук · использовать череп +30 духа
+G3_6_1,G3_6_1,blackjaw,,label,The Oubliette (10% Fire Res),Лишнее ядро → Blackjaw · +10% огня
+G3_16,G3_16,dagger,!AggoratDagger,label,Sacrificial Dagger (+2 Passive),Жертвенный кинжал и сердце → алтарь +2
+G3_16,G3_16,sacrifice,AggoratDagger SacrificialHeart,label,Altar,Принести сердце в жертву · +2
+G4_2_1,G4_2_2,journey,!G4_2_2,label,Journey's end,Journey’s End · Dark Mists
+G4_2_2,G4_2_2,darkMists,,entity,JourneyEndAfflictionDemonBoss,Dark Mists · победить Омнифобию
+G4_town,G4_town,tujen,G4_2_2 !BlindBeastSkillBook,entity,Tujen,Туджен · забрать и применить книгу +2
+G4_3_1,G4_3_1,shark,!GreatWhiteOneDrop,label,Boss - Shark,Белая акула · забрать плавник
+G4_11_1b,G4_11_1b,kaimana,GreatWhiteOneDrop !KaomTotem,entity,KaruiMedicineWomanLiving,Каймана · обменять плавник на урок
+G4_town,G4_town,kaimana,GreatWhiteOneDrop !KaomTotem,entity,KaruiMedicineWomanKingsmarch,Каймана · обменять плавник на урок
+G4_4_1,G4_4_1,navali,,entity,NavaliCorpse,Дар Навали · +5% максимума маны
+G4_4_1,G4_4_2,halls,!G4_4_2,label,Hall of the dead,Залы мёртвых · три испытания
+G4_4_2,G4_4_2,totems,,label,3 Test Areas,Пройти три испытания · выбрать татуировки
+G4_4_2,G4_4_2,yama,totems,label,Boss - Yama,Яма → испытание предков · книга +2
+G4_5_1,G4_5_1,chapel,PrisonKey,label,Flask buff - Need key,Богиня правосудия · восстановление +30%
+G4_5_2,G4_5_2,chapel,PrisonKey,label,Flask buff - Need key,Богиня правосудия · восстановление +30%
+G5_town,G5_town,vial,G5_3_1,entity,Elwynian|ElwynianTownIntro,Elwynian → выпить Mysterious Vial · +5% HP
+G5_town,G5_town,veronica,G5_6,entity,CedrusTown|CedrusTownIntro,Cedrus → отдать Веронику → книга +2
+G5_8_1,G5_8_2,crypt,!G5_8_2,tile,Crypt_Transition_01,Склеп · сердце и череп +40 духа
+G5_8_2,G5_8_2,blight,!SpiritDraught3,entity,PrimordialBlightBoss,Победить босса → разбить череп +40 духа
+G5_12,G5_4,den,!G5_4 !DwarvenPipeBossSkillBook,tile,Tunnel_to_Den_Transition_01,Den of Pleasure · Армандо
+G5_4,G5_4,armando,!DwarvenPipeBossSkillBook,entity,DwarvenPipeBoss,Армандо · использовать книгу +2
+G6_1,G6_1,mentor,asala thaumaturge tavakai !G6_5,entity,HoodedMentorPathOfExileSummon,Поговорить с Незнакомцем → Ориана
+G_Endgame_Town,G_Endgame_Town,finalBook,G6_6_2,entity,DoryaniZigguratEntrance|DoryaniEndgameStabiliseSun|DoryaniEndgamePlayerWakeup,Дориани · взять и использовать книгу +2

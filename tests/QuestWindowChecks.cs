@@ -1,0 +1,243 @@
+using POE2Radar.Overlay;
+using POE2Radar.Core.Game;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Vec = System.Numerics.Vector2;
+
+internal static class QuestWindowChecks
+{
+    private sealed class TestSession : IQuestSession
+    {
+        public QuestSettings Settings { get; set; } = new();
+        public string? Manual { get; set; }
+        public Action<QuestView>? Publish;
+        public bool Fail;
+        public QuestClient[] Available = [];
+        public QuestClient? LastClient;
+        public QuestClient[] Clients() => Available;
+        public void Run(QuestClient client, CancellationToken stop, Action<QuestView> update)
+        {
+            LastClient = client;
+            if (client != QuestClient.Automatic)
+                client.VerifyStart(Available.FirstOrDefault(c => c.Pid == client.Pid)?.Started);
+            if (Fail) throw new InvalidOperationException("Игра Path of Exile 2 не найдена.");
+            Publish = update;
+            update(new("Тестовый герой", "Cemetery of the Eternals", "Asinia",
+                [Choice.Automatic, new("t:one", "Asinia"), new("t:two", "Mausoleum")]));
+            stop.WaitHandle.WaitOne();
+        }
+    }
+
+    private static void Check(bool success, string label)
+    {
+        if (!success) throw new Exception(label);
+        Console.WriteLine("OK " + label);
+    }
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        var temp = Directory.CreateTempSubdirectory("quest-ui-");
+        try
+        {
+            if (args is ["--replay", ..])
+            {
+                if (args.Length != 3) throw new ArgumentException("Expected --replay <telemetry-root-or-run> <report.csv>");
+                using var output = new StreamWriter(args[2]);
+                new CampaignReplay(output, temp.FullName).Run(CampaignReplay.Runs(args[1]));
+                return 0;
+            }
+            var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            app.Startup += async (_, _) =>
+            {
+                try { await Run(temp.FullName, args.FirstOrDefault()); app.Shutdown(0); }
+                catch (Exception ex) { Console.Error.WriteLine(ex); app.Shutdown(1); }
+            };
+            return app.Run();
+        }
+        finally { temp.Delete(true); }
+    }
+
+    private static async Task Run(string directory, string? output)
+    {
+        var diagnostic = new QuestDiagnostics(directory);
+        diagnostic.Start();
+        diagnostic.Enter("G5_7");
+        diagnostic.Goal("phanos");
+        diagnostic.Goal("phanos");
+        diagnostic.Enter("G5_8_1");
+        diagnostic.Error("load", new IOException("private-character-name"));
+        diagnostic.Stop();
+        var report = File.ReadAllText(Path.Combine(directory, "quest-summary.json"));
+        using var json = System.Text.Json.JsonDocument.Parse(report);
+        var summary = json.RootElement;
+        Check(summary.GetProperty("visits").GetInt32() == 2 && summary.GetProperty("goalChanges").GetInt32() == 1
+              && summary.GetProperty("events").GetArrayLength() == 6, "quest summary tracks transitions, deduplicates goals");
+        Check(summary.GetProperty("errors").GetInt32() == 1 && report.Contains("IOException") &&
+              !report.Contains("private-character-name"), "diagnostic error excludes private exception text");
+        var fake = new TestSession();
+        var window = new QuestWindow(directory, fake) { ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        T Control<T>(string name) where T : FrameworkElement => (T)window.FindName(name);
+        void Shot(string name)
+        {
+            window.UpdateLayout();
+            Check(window.ActualWidth == 350 && window.ActualHeight <= 540, "fits 800x600 and 1600x900: " + name);
+            if (output == null) return;
+            Directory.CreateDirectory(output);
+            var shot = new RenderTargetBitmap(350,(int)Math.Ceiling(window.ActualHeight),96,96,PixelFormats.Pbgra32);
+            shot.Render(window);
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(shot));
+            using var stream = File.Create(Path.Combine(output,name+".png"));
+            png.Save(stream);
+        }
+        static async Task Until(Func<bool> done)
+        {
+            using var timeout = new CancellationTokenSource(4000);
+            while (!done()) await Task.Delay(20, timeout.Token);
+        }
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Shot("idle");
+        var firstClient = new QuestClient(12840, "PathOfExile", DateTime.UnixEpoch);
+        var secondClient = new QuestClient(55214, "PathOfExileSteam", DateTime.UnixEpoch);
+        var clients = Control<ComboBox>("Client");
+        clients.IsDropDownOpen = true;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check(clients.Items.Count == 1 && clients.SelectedItem as QuestClient == QuestClient.Automatic,
+            "no game keeps automatic mode available");
+        clients.IsDropDownOpen = false;
+        fake.Available = [firstClient, secondClient];
+        clients.IsDropDownOpen = true;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check(clients.Items.Count == 3 && ((FrameworkElement)clients.ItemContainerGenerator.ContainerFromIndex(2)).IsVisible &&
+            ((QuestClient)clients.Items[2]).Label == "PID 55214 · PathOfExileSteam", "client list refreshes when opened");
+        clients.SelectedIndex = 2;
+        clients.IsDropDownOpen = false;
+        var flags = new[] { "Quests", "Route", "Tiles", "Reveal" };
+        Check(flags.All(n => Control<CheckBox>(n).IsChecked == true), "all four settings on by default");
+        void Toggle(string name) => ((IToggleProvider)new CheckBoxAutomationPeer(Control<CheckBox>(name))).Toggle();
+        foreach (var name in flags) Toggle(name);
+        Check(fake.Settings == new QuestSettings(false,false,false,false), "toggles apply without a game");
+        window.Close();
+        window = new QuestWindow(directory, fake) { ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        Check(flags.All(n => Control<CheckBox>(n).IsChecked == false), "all four settings survive restart");
+        Toggle("Route");
+        Toggle("Quests");
+        Toggle("Reveal");
+        clients = Control<ComboBox>("Client");
+        Check(clients.SelectedItem as QuestClient == QuestClient.Automatic, "a panel restart never restores a PID");
+        var start = Control<Button>("Start");
+        void Click() => ((IInvokeProvider)new ButtonAutomationPeer(start)).Invoke();
+        fake.Fail = true;
+        Click();
+        await Until(() => Control<TextBlock>("Error").IsVisible);
+        Shot("unavailable");
+        Check(start.Content.ToString() == "Старт" && Control<TextBlock>("Error").Text.Contains("не найдена"), "failed start displays the session error");
+        Check(fake.LastClient == QuestClient.Automatic && clients.IsEnabled, "automatic failed start unlocks client selection");
+        fake.Fail = false;
+        clients.IsDropDownOpen = true;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        clients.SelectedIndex = 2;
+        clients.IsDropDownOpen = false;
+        Click();
+        var target = Control<ComboBox>("Target");
+        await Until(() => target.Items.Count == 3);
+        Check(start.Content.ToString() == "Стоп" && Control<TextBlock>("Objective").Text == "Asinia", "connected quest view");
+        Check(fake.LastClient == secondClient && !clients.IsEnabled, "start binds only the selected PID until stop");
+        target.IsDropDownOpen = true;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check(((FrameworkElement)target.ItemContainerGenerator.ContainerFromIndex(2)).IsVisible, "manual target dropdown opens");
+        target.SelectedIndex = 2;
+        target.IsDropDownOpen = false;
+        Check(fake.Manual == "t:two", "manual target passed to session");
+        fake.Publish!(new("Тестовый герой","Cemetery of the Eternals","Mausoleum", (Choice[])target.ItemsSource));
+        await Until(() => Control<TextBlock>("Objective").Text == "Mausoleum");
+        Shot("active");
+        fake.Publish!(new("Тестовый герой", "The Grelwood", "The Red Vale", [Choice.Automatic]));
+        await Until(() => target.Items.Count == 1);
+        Check(fake.Manual is null && target.SelectedIndex == 0, "new zone releases manual target");
+        Click();
+        await Until(() => start.Content.ToString() == "Старт");
+        Check(Control<TextBlock>("Character").Text == "—", "stop clears session");
+        Check(clients.IsEnabled && clients.SelectedItem as QuestClient == secondClient, "stop retains client selection");
+        fake.Available = [firstClient];
+        Click();
+        await Until(() => Control<TextBlock>("Error").IsVisible);
+        Check(fake.LastClient == secondClient && clients.IsEnabled && Control<TextBlock>("Error").Text.Contains("55214"),
+            "missing PID does not start the remaining game");
+        fake.Available = [firstClient, secondClient with { Started = DateTime.UnixEpoch.AddDays(1) }];
+        Click();
+        await Until(() => Control<TextBlock>("Error").IsVisible);
+        Check(fake.LastClient == secondClient && clients.IsEnabled && Control<TextBlock>("Error").Text.Contains("55214"),
+            "exited client cannot fall back to another client or a reused PID");
+        clients.IsDropDownOpen = true;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check(clients.SelectedIndex == -1, "refresh removes the closed selection without selecting a neighbor");
+        clients.SelectedIndex = 1;
+        clients.IsDropDownOpen = false;
+        Click();
+        await Until(() => target.Items.Count == 3);
+        window.Close();
+        await Until(() => !window.IsVisible);
+        Check(true, "closing cancels active session");
+
+        var tile = new Poe2Live.Landmark("Arena","Area/Arena.tdt",new Vec(52,42),1,"Arena");
+        var objective = QuestSession.Resolve("t:"+tile.Key, [tile], []);
+        Check(objective?.Grid == tile.Center && QuestSession.Resolve("t:stale",[tile],[]) is null, "zone-local landmark identity");
+        using var route = new QuestRoute();
+        var grid = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,64*64).ToArray(),64,64);
+        PlannerRegressionChecks.Run(Check);
+        ReplayChecks.Run(directory, Check);
+        var player = new Vec(8,9);
+        await Until(() => route.Advance(player,objective,grid).Count > 0);
+        Check(route.Advance(player,null,grid).Count == 0, "route switch clears planned points");
+        var guide = new CampaignGuide();
+        guide.Enter("G5_11", 1);
+        Check(guide.UsesEntities && guide.WantsEntity("Metadata/Objects/KeyBustDispenser4") &&
+            !guide.WantsEntity("Metadata/Items/WorldItem"), "only campaign objects enter guidance");
+        // Exercise the real layered window on a dedicated thread per start, like the WPF host.
+        // Keep the synthetic map away from other windows and never attach to a game.
+        var anchor = new Window
+        {
+            WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false,
+            Width = 350, Height = 300, Left = -5000, Top = -5000
+        };
+        anchor.Show();
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(anchor).Handle;
+        try
+        {
+            for (int pass = 1; pass <= 2; pass++)
+            {
+                await Task.Factory.StartNew(() =>
+                {
+                    using var overlay = OverlayWindow.Create();
+                    using var renderer = new OverlayRenderer(overlay);
+                    Check(overlay.TrackGameWindow(hwnd) && overlay.PumpMessages(), "native overlay start " + pass);
+                    renderer.Draw(player, new Poe2Live.MapUi(true,0,0,1), 1, grid, [tile],
+                        [(8,9), (52,42)], null, null);
+                    renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [],
+                        [(8,9), (52,42)], new POE2Radar.Core.Game.Vector3(),
+                        [.001f,0,0,0, 0,.001f,0,0, 0,0,1,0, 0,0,0,1]);
+                    foreach (var caption in new[] { "В город · Ренли", "Сюда · Грелвуд" })
+                        renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [], null, null,
+                            new Poe2Live.TravelHighlight(new Vec(120,100), new Vec(36,24), caption));
+                    Check(overlay.PumpMessages(), "portal and waypoint captions rendered " + pass);
+                    renderer.Clear();
+                    Check(overlay.PumpMessages(), "terrain, tile, map and world lines rendered " + pass);
+                }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            }
+        }
+        finally { anchor.Close(); }
+        var types = typeof(QuestWindow).Assembly.GetTypes();
+        Check(!types.Any(t => t.Name is "RadarApp" or "ApiServer" or "SendInputNative" or "PriceBook"
+            or "AtlasIconCache" or "DashboardHtml"), "quest assembly excludes the full application modules");
+    }
+}

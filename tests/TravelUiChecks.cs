@@ -1,0 +1,101 @@
+using POE2Radar.Core;
+using POE2Radar.Core.Game;
+using System.Runtime.InteropServices;
+using V = System.Numerics.Vector2;
+
+// Only the test process and the synthetic widget tree below participate in these checks.
+internal static class TravelUiChecks
+{
+    public static void Run(Action<bool,string> check)
+    {
+        using var self = ProcessHandle.AttachToProcess(Environment.ProcessId);
+        var live = new Poe2Live(new MemoryReader(self), 0);
+        var blocks = new List<nint>();
+        nint Block()
+        {
+            var p = Marshal.AllocHGlobal(1024);
+            blocks.Add(p);
+            Marshal.Copy(new byte[1024], 0, p, 1024);
+            return p;
+        }
+        static void Float(nint p, int offset, float f) => Marshal.WriteInt32(p, offset, BitConverter.SingleToInt32Bits(f));
+        nint StringData(string name)
+        {
+            var ptr = Block();
+            var bytes = System.Text.Encoding.Unicode.GetBytes(name);
+            Marshal.Copy(bytes, 0, ptr, bytes.Length);
+            return ptr;
+        }
+        nint Widget(string name, int x, int y, int type = 0)
+        {
+            var p = Block();
+            Marshal.WriteIntPtr(p, 0, self.MainModuleBase + type);
+            Marshal.WriteIntPtr(p, 8, p);
+            if (name.Length < 8)
+                Marshal.Copy(System.Text.Encoding.Unicode.GetBytes(name), 0, p+0x98, name.Length*2);
+            else Marshal.WriteIntPtr(p, 0x98, StringData(name));
+            Marshal.WriteInt64(p, 0xA8, name.Length);
+            Marshal.WriteInt64(p, 0xB0, Math.Max(7,name.Length));
+            Marshal.WriteInt32(p, 0x168, 0x40800);
+            Float(p,0xF8,0.5f);
+            Float(p,0x100,x); Float(p,0x104,y);
+            Float(p,0x270,60); Float(p,0x274,40);
+            return p;
+        }
+        void Link(nint parent, params nint[] children)
+        {
+            var entries = Block();
+            Marshal.WriteIntPtr(parent,0x10,entries);
+            Marshal.WriteIntPtr(parent,0x18,entries+8*children.Length);
+            for (int i=0;i<children.Length;i++)
+            {
+                Marshal.WriteIntPtr(entries,i*8,children[i]);
+                Marshal.WriteIntPtr(children[i],0xB8,parent);
+            }
+        }
+        try
+        {
+            var state=Block();
+            var root=Block();
+            Marshal.WriteIntPtr(state,0x308,root);
+            var hud=Widget("HUD",200,100);
+            var right=Widget("HUDRight",400,80);
+            var button=Widget("create_portal_button",10,20,0x3444D58);
+            var world=Widget("WorldScreen",0,0);
+            Link(root,hud,world);
+            Link(hud,right);
+            Link(right,button);
+            var map=Widget("map_control",50,50);
+            var canvas=Widget("canvas",80,80,0x35E1D98);
+            var layer=Widget("icons",20,10);
+            var marker=Widget("marker",600,400,0x35DB600);
+            Link(world,map);
+            Link(map,canvas);
+            Link(canvas,layer);
+            Link(layer,marker);
+            var row=Block();
+            Marshal.WriteIntPtr(marker,744,row);
+            Marshal.WriteIntPtr(row,0,StringData("G2_6"));
+            var portal=new CampaignCue(null,"В город · Зарка");
+            var valley=new CampaignCue("G2_6","Сюда · Долина титанов");
+            Poe2Live.TravelHighlight? Read(CampaignCue cue) => live.ReadTravelHighlight(state,cue,800,600);
+            check(Read(portal)==null,"HUD hidden behind WorldScreen");
+            check(Read(valley)==null,"locked waypoint ignored");
+            Marshal.WriteByte(marker,814,1);
+            check(Read(valley) is { } w && w.TopLeft==new V(300,200) && w.Size==new V(30,20)
+                && w.Label==valley.Label,"waypoint uses absolute marker coordinates and area code");
+            check(Read(new("G2_7","other"))==null,"different area ignored");
+            Float(marker,0x100,1800);
+            check(Read(valley)==null,"offscreen marker ignored");
+            Float(marker,0x100,600);
+            Marshal.WriteInt32(layer,0x168,0);
+            check(Read(valley)==null,"hidden ancestor ignored");
+            Marshal.WriteInt32(world,0x168,0);
+            check(Read(portal) is { } p && p.TopLeft==new V(305,100) && p.Size==new V(30,20)
+                && p.Label==portal.Label,"portal uses HUD parent positions and inherited scale");
+            Marshal.WriteInt32(button,0x168,0);
+            check(Read(portal)==null,"hidden portal button ignored");
+        }
+        finally { foreach (var address in blocks) Marshal.FreeHGlobal(address); }
+    }
+}

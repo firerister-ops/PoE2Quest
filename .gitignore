@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+artifacts/
+config/
+*.user
+*.log
+*.jsonl
+*.sqlite
+*.pdb

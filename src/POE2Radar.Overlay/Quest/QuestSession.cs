@@ -1,0 +1,230 @@
+using POE2Radar.Core;
+using POE2Radar.Core.Game;
+using POE2Radar.Overlay.Native;
+using POE2Radar.Overlay.Navigation;
+using Vec = System.Numerics.Vector2;
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("CampaignGuide.Tests")]
+
+namespace POE2Radar.Overlay;
+
+internal sealed class QuestSession(string config) : IQuestSession
+{
+    private volatile QuestSettings _settings = new();
+    private volatile string? _manual;
+    public QuestSettings Settings { set => _settings = value; }
+    public string? Manual { set => _manual = value; }
+
+    public QuestClient[] Clients()
+    {
+        var clients = new List<QuestClient>();
+        foreach (var name in ProcessHandle.ClientNames)
+        {
+            var processes = System.Diagnostics.Process.GetProcessesByName(name);
+            try
+            {
+                foreach (var p in processes)
+                {
+                    try { clients.Add(new(p.Id, name, p.StartTime.ToUniversalTime())); }
+                    catch (InvalidOperationException) { } // Closed while opening the list.
+                }
+            }
+            finally { foreach (var p in processes) p.Dispose(); }
+        }
+        return clients.OrderBy(c => c.Pid).ToArray();
+    }
+
+    public void Run(QuestClient client, CancellationToken stop, Action<QuestView> update)
+    {
+        var log = new QuestDiagnostics(config);
+        log.Start();
+        try { RunCore(client, stop, update, log); }
+        catch (Exception ex) { log.Error("session", ex); throw; }
+        finally { log.Stop(); }
+    }
+
+    private static ProcessHandle Attach(QuestClient client)
+    {
+        if (client == QuestClient.Automatic)
+            return ProcessHandle.AttachToPoE() ?? throw new InvalidOperationException("Игра Path of Exile 2 не найдена.");
+        try { return ProcessHandle.AttachToProcess(client.Pid, client.Name); }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 87)
+        {
+            throw new InvalidOperationException($"Клиент PID {client.Pid} закрыт. Выберите другой клиент.", ex);
+        }
+    }
+
+    private void RunCore(QuestClient client, CancellationToken stop, Action<QuestView> update, QuestDiagnostics log)
+    {
+        using var process = Attach(client);
+        using var game = System.Diagnostics.Process.GetProcessById(process.ProcessId);
+        if (client != QuestClient.Automatic) client.VerifyStart(game.StartTime.ToUniversalTime());
+        var grants = new CampaignGrantLog(Path.Combine(Path.GetDirectoryName(process.ModulePath)!, "logs", "Client.txt"),
+            process.ProcessId);
+        var reader = new MemoryReader(process);
+        string? error = null;
+        var slot = Bootstrap.ResolveGameStateSlot(process, reader, message => error = message);
+        if (stop.IsCancellationRequested) return;
+        if (slot == 0) throw new InvalidOperationException(error);
+        var live = new Poe2Live(reader, slot);
+        var guide = new CampaignGuide(Path.Combine(config, "campaign")) { ProgressError = log.Error };
+        live.CustomLandmarkMatch = path => guide.WantsTile(path) ? "" : null;
+        using var window = OverlayWindow.Create();
+        using var renderer = new OverlayRenderer(window);
+        using var route = new QuestRoute();
+        nint hwnd = 0;
+        (nint Address, uint Hash, string Code, string Character, string League) zone = default;
+        Poe2Live.TerrainData? terrain = null;
+        IReadOnlyList<Poe2Live.Landmark>? previousMarks = null;
+        Choice[] choices = [Choice.Automatic];
+        QuestView? previous = null;
+        void Publish(QuestView view)
+        {
+            if (previous == view) return;
+            previous = view;
+            update(view);
+        }
+
+        while (!stop.IsCancellationRequested && window.PumpMessages())
+        {
+            if (game.HasExited) throw new InvalidOperationException("Игра закрыта.");
+            if (hwnd == 0) hwnd = OverlayNative.FindWindowForProcess(process.ProcessId);
+            if (!window.TrackGameWindow(hwnd))
+            {
+                hwnd = 0;
+                renderer.Clear();
+            }
+            else if (!live.TryResolve(out var state, out var area, out var player))
+            {
+                grants.Reset(guide);
+                guide.Enter("", 0);
+                renderer.Clear();
+                Publish(QuestView.Empty);
+                previousMarks = null;
+            }
+            else
+            {
+                var settings = _settings;
+                var hash = live.AreaHash(area);
+                var code = live.AreaCode(area);
+                var character = live.PlayerName(player);
+                var league = live.LeagueName(area);
+                var identity = (area, hash, code, character, league);
+                var changed = identity != zone;
+                if (changed)
+                {
+                    zone = identity;
+                    terrain = null;
+                    _manual = null;
+                    previousMarks = null;
+                    live.InvalidateLandmarks();
+                    route.Reset();
+                }
+
+                bool identified = guide.SelectCharacter(character, league);
+                if (identified) guide.Enter(code, hash);
+                if (changed && identified && code.Length > 0) log.Enter(guide.IsCampaign ? code : "other");
+                var grid = live.PlayerGrid(player) ?? Vec.Zero;
+                terrain ??= live.Terrain(area);
+                var marks = live.Landmarks(area);
+                if (!ReferenceEquals(previousMarks, marks))
+                {
+                    previousMarks = marks;
+                    choices = [Choice.Automatic, .. marks.Select(m => new Choice("t:" + m.Key, m.CuratedName ?? m.Name))
+                        .OrderBy(c => c.Label)];
+                }
+                var manual = _manual;
+                IReadOnlyList<Poe2Live.EntityDot> entities = settings.Quests && manual is null && guide.UsesEntities
+                    ? live.Entities(area, player, guide.WantsEntity) : [];
+                bool automatic = manual is null && settings.Quests && identified;
+                if (changed || !automatic || !guide.IsCampaign) grants.Reset(guide);
+                if (automatic && guide.IsCampaign)
+                {
+                    live.ObserveQuestItems(area, guide);
+                    grants.Poll(guide, Environment.TickCount64);
+                    live.ObserveTrackedReturns(state, guide);
+                }
+                var id = manual ?? (automatic ? guide.Next(grid, marks, entities) : null);
+                var goal = Resolve(id, marks, entities);
+                if (goal == null && automatic && id != null && guide.StaticTarget(id) is Vec anchor)
+                    goal = new(id, guide.ObjectiveKey!, anchor);
+                log.Goal(manual != null ? "manual" : automatic ? guide.ObjectiveKey : null);
+                var points = route.Advance(grid, settings.Route ? goal : null, terrain);
+                Publish(new QuestView(character.Length == 0 ? "—" : character, live.AreaName(area),
+                    (automatic ? guide.ObjectiveText : null) ?? goal?.Label ?? "—", choices));
+                if (!OverlayNative.IsForeground(hwnd) || grid == Vec.Zero || code.Length == 0)
+                    renderer.Clear();
+                else
+                {
+                    var map = live.ReadMap(state, area);
+                    var world = !map.IsVisible && points.Count != 0;
+                    var highlight = automatic && settings.Route && guide.TravelCue() is { } cue
+                        ? live.ReadTravelHighlight(state, cue, window.Width, window.Height) : null;
+                    renderer.Draw(grid, map, hash, settings.Reveal ? terrain : null,
+                        settings.Tiles ? marks : [], points, world ? live.PlayerWorld(player) : null,
+                        world ? live.CameraMatrix(state) : null, highlight);
+                }
+            }
+            if (stop.WaitHandle.WaitOne(25)) return;
+        }
+    }
+
+    internal static Objective? Resolve(string? id, IReadOnlyList<Poe2Live.Landmark> marks,
+        IReadOnlyList<Poe2Live.EntityDot> entities)
+    {
+        if (id is null) return null;
+        if (id.StartsWith("t:", StringComparison.Ordinal))
+        {
+            foreach (var m in marks)
+                if (id.AsSpan(2).SequenceEqual(m.Key)) return new(id, m.CuratedName ?? m.Name, m.Center);
+        }
+        else if (id.StartsWith("e:", StringComparison.Ordinal) && uint.TryParse(id.AsSpan(2), out uint number))
+        {
+            foreach (var entity in entities)
+                if (entity.Id == number) return new(id, Path.GetFileName(entity.Metadata), entity.Grid);
+        }
+        return null;
+    }
+}
+
+internal sealed record Objective(string Id, string Label, Vec Grid);
+
+internal sealed class QuestRoute : IDisposable
+{
+    private readonly BackgroundReplanner _planner = new();
+    private RouteTracker _tracker = new();
+    private string? _target;
+    private int _revision;
+
+    public void Reset()
+    {
+        _target = null;
+        _revision++;
+        _tracker = new();
+    }
+
+    public IReadOnlyList<(int x, int y)> Advance(Vec player, Objective? goal, Poe2Live.TerrainData? terrain)
+    {
+        if (_target != goal?.Id)
+        {
+            Reset();
+            _target = goal?.Id;
+        }
+        if (goal is null || terrain is null || player == Vec.Zero) return [];
+        var request = _revision.ToString();
+        if (_planner.TryDrainResults(out var results))
+            foreach (var result in results)
+                if (result.TargetId == request)
+                    _tracker.ApplyResult(result.Waypoints, new Vec(result.Goal.x, result.Goal.y));
+        var cells = new POE2Radar.Core.Pathfinding.TerrainCellReader(terrain);
+        _tracker.Maintain(player, cells);
+        if (!_tracker.ReplanInFlight && _tracker.ShouldReplan(player, goal.Grid))
+        {
+            _tracker.MarkReplanRequested(player);
+            _planner.Enqueue(new(request, terrain, ((int)player.X, (int)player.Y), ((int)goal.Grid.X, (int)goal.Grid.Y)));
+        }
+        return _tracker.CurrentPoints;
+    }
+
+    public void Dispose() => _planner.Dispose();
+}

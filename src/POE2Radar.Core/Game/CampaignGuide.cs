@@ -1,0 +1,664 @@
+using Vec = System.Numerics.Vector2;
+
+namespace POE2Radar.Core.Game;
+
+/// <summary>Provisional directions. Reaching a waypoint is not proof of quest completion.</summary>
+public sealed partial class CampaignGuide
+{
+    private sealed record Rule(string Area, string Destination, int Stage, string[] Needs,
+        string Key, string Selector, string Match, string? Hint = null);
+    private sealed record Goal(Rule Rule, string Id, Vec Grid, uint EntityId = 0);
+    private readonly Dictionary<string, Rule[]> _areas;
+    private readonly HashSet<string> _passed = new();
+    private readonly HashSet<string> _reached = new();
+    private readonly HashSet<string> _visited = new();
+    private readonly HashSet<string> _items = new();
+    private bool Known(string key) => _passed.Contains(key) || _reached.Contains(key)
+        || _visited.Contains(key) || _items.Contains(key);
+    private readonly HashSet<string> _tileNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<Goal> _choices = new();
+    private string _area = "";
+    private uint _instance;
+    private bool _inArea;
+    private Rule[] _rules = [];
+    private Goal? _current;
+    private Goal? _nearby;
+    private Rule? _pendingTransition;
+    private readonly string? _progressDirectory;
+    private string _character = "", _league = "";
+    private CampaignProgressFile? _progressFile;
+    private volatile bool _suppressed;
+    private const float Near = 17; // half diagonal of a 23x23 tile, in grid cells
+
+    public string? ObjectiveKey => (_current ?? _nearby)?.Rule.Key;
+    public Action<string, Exception>? ProgressError { get; set; }
+
+    // Only fixed objects already located in this visit can survive gaps in entity snapshots.
+    public Vec? StaticTarget(string id) =>
+        _inArea && !_suppressed && _current is { } g && g.Id == id && g.Rule.Selector == "entity"
+        && (g.Rule.Stage == TravelStage || g.Rule.Key is "mausoleumExit" or "tombExit" or "una" or "renly" or "navali"
+            or "bust1" or "bust2" or "bust3" or "bust4" or "vial" or "veronica" or "tujen" or "finalBook"
+            or "waterControl" or "venom" or "servi" or "kaimana" or "mentor")
+        ? g.Grid : null;
+
+    // Distance to the centre of a landmark, not an interaction or reward flag.
+    private static bool Arrived(Goal g, Vec player)
+    {
+        float radius = g.Rule.Key switch
+        {
+            "tree" or "lute" or "tribe" or "navali" or "vial" or "veronica" => 23,
+            "mausoleumExit" or "tombExit" or "keth" => 33,
+            "siren" or "beast" => 46,
+            _ => Near
+        };
+        return Vec.DistanceSquared(g.Grid, player) <= radius * radius;
+    }
+
+    public CampaignGuide(string? progressDirectory = null)
+    {
+        _progressDirectory = progressDirectory;
+        var asm = typeof(CampaignGuide).Assembly;
+        using var stream = asm.GetManifestResourceStream(asm.GetManifestResourceNames()
+            .Single(s => s.EndsWith(".campaign.csv", StringComparison.Ordinal)))!;
+        using var reader = new StreamReader(stream);
+        var rules = new List<Rule>();
+        reader.ReadLine();
+        while (reader.ReadLine() is { } line)
+        {
+            // Generated simple table. No commas or quotes in the seven tokens.
+            var f = line.Split(',');
+            if (f.Length != 7 || line.Contains('"')) throw new InvalidDataException(line);
+            rules.Add(new(f[0], f[1], int.Parse(f[2]), f[3].Split(' ', StringSplitOptions.RemoveEmptyEntries),
+                f[4], f[5], f[6]));
+        }
+        using var bonus = new StreamReader(asm.GetManifestResourceStream(asm.GetManifestResourceNames()
+            .Single(s => s.EndsWith(".objectives.csv", StringComparison.Ordinal)))!);
+        bonus.ReadLine();
+        while (bonus.ReadLine() is { } line)
+        {
+            var f = line.Split(',');
+            if (f.Length != 7) throw new InvalidDataException(line);
+            rules.Add(new(f[0], f[1], 0, f[3].Split(' ', StringSplitOptions.RemoveEmptyEntries),
+                f[2], f[4], f[5], f[6]));
+        }
+        _areas = rules.GroupBy(r => r.Area).ToDictionary(g => g.Key, g => g.ToArray());
+    }
+
+    internal string Character => _character;
+    public bool IsCampaign => _inArea && CampaignArea(_area);
+    private static bool CampaignArea(string area) => area is "G_Endgame_Town" or ['G', >= '1' and <= '6', '_', ..];
+
+    public bool Active => _inArea && (_rules.Length > 0 || _travelNames.Length > 0) && (_progressDirectory is null || _character.Length > 0);
+    private string? Rescue => _area switch
+    {
+        "G6_2" => "AsalaDreamRescue", "G6_3" => "DoryaniDreamRescue",
+        "G6_4" => "TavakaiDreamRescue", _ => null
+    };
+    // Final forms observed with positive maximum life in the campaign recordings.
+    private (string Name, string Key)? Boss => _area switch
+    {
+        "G1_5" => ("TheRustKingBoss", "rust"),
+        "G1_8" => ("HusbandMonster", "draven"),
+        "G1_9" => ("WifeMonster", "asinia"),
+        "G1_11" => ("CrowBellBoss_", "crowbell"),
+        "G1_12" => ("VoodooKingBoss3", "mists"),
+        "G1_15" => ("BaronBossCorruptedWolfForm", "count"),
+        "G2_2" => ("Balbala", "balbala"),
+        "G2_3" => ("PerennialKingHumanBoss", "tower"),
+        "G2_4_1" => ("SerpentClanCasterBoss", "kabala"),
+        "G3_3" => ("QuadrillaBoss", "silver"),
+        "G4_3_1" => ("GreatWhiteOne", "shark"),
+        "G6_5" => ("CountessDreamBoss", "fractured"),
+        "G2_10_2" => ("RudjaDreadEngineer", "rudja"),
+        "G2_7" => ("TitanBoss", "ruby"),
+        "G4_3_2" => ("SirenBoss", "siren"),
+        "G4_11_2" => ("KaruiCaptainBoss_3", "tribe"),
+        "G6_6_2" => ("TheBeastPhase3", "beast"),
+        _ => null
+    };
+
+    private bool _fighting;
+    public bool UsesEntities => Active && (_drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
+    public bool WantsEntity(string metadata)
+    {
+        if (metadata == WorldItem) return _drops != null;
+        if (IsCampaignItem(metadata)) return _drops?.ContainsKey(Path.GetFileName(metadata)) == true;
+        foreach (var rule in _rules)
+            if (rule.Selector == "entity" && MetadataMatches(rule, metadata)) return true;
+        foreach (var name in _travelNames)
+            if (NameMatches(metadata, name)) return true;
+        return Rescue is { } rescue && NameMatches(metadata, rescue)
+            || Boss is { } boss && NameMatches(metadata, boss.Name);
+    }
+
+    public void Suppress() => _suppressed = true;
+    public bool WantsTile(string path) => _tileNames.Contains(Path.GetFileNameWithoutExtension(path));
+
+    // Called with the live character identity before entering/advancing a zone.
+    public bool SelectCharacter(string character, string league)
+    {
+        if (string.IsNullOrEmpty(character) || string.IsNullOrEmpty(league))
+        {
+            Enter("", 0);
+            return false;
+        }
+        if (_character == character && _league == league) return true;
+        SaveProgress();
+        _character = character;
+        _league = league;
+        _passed.Clear();
+        _reached.Clear();
+        _visited.Clear();
+        _items.Clear();
+        _origin = "";
+        _legs.Clear();
+        _anchors.Clear();
+        _travelNames = [];
+        _held.Clear();
+        ResetRewardEvidence();
+        ObjectiveText = null;
+        _nearby = null;
+        _area = "";
+        _instance = 0;
+        _inArea = false;
+        _rules = [];
+        _current = null;
+        _pendingTransition = null;
+        _choices.Clear();
+        _tileNames.Clear();
+        _suppressed = false;
+        _progressFile = _progressDirectory is null ? null : new(_progressDirectory, character, league);
+        try
+        {
+            if (_progressFile?.Load() is { } saved)
+            {
+                _passed.UnionWith(saved.Passed);
+                if (saved.Reached is null)
+                {
+                    if (saved.Area is "G3_3" or "G3_2_1" or "G3_6_1" or "G3_6_2" or "G3_town")
+                        _passed.ExceptWith(["core", "sanctum"]);
+                    if (saved.Area is "G1_7" or "G1_8" or "G1_9" or "G1_town" && !_passed.Contains("gate"))
+                        _passed.ExceptWith(["mausoleum", "tomb", "draven", "asinia"]);
+                    // Legacy saves inferred rescues from a selected exit. Recheck ambiguous dreams.
+                    if (saved.Area is not ("G6_5" or "G6_6_1" or "G6_6_2" or "G_Endgame_Town"))
+                        _passed.ExceptWith(["asala", "tavakai", "thaumaturge", "cocoon1", "cocoon2", "cocoon3"]);
+                }
+                _reached.UnionWith(saved.Reached ?? []);
+                // Earlier versions retired this moving boss merely by getting close.
+                _reached.Remove("darkMists");
+                _visited.UnionWith(saved.Visited ?? []);
+                _items.UnionWith(saved.Items ?? []);
+                _area = saved.Area;
+                _instance = saved.Instance;
+                _origin = saved.Origin ?? "";
+                _legs.UnionWith(saved.Legs ?? []);
+                _rules = _areas.GetValueOrDefault(_area) ?? [];
+                if (saved.Reached != null || _area != "G6_1")
+                    _pendingTransition = _rules.FirstOrDefault(r => r.Key == saved.Pending);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            ProgressError?.Invoke("load", ex);
+            Console.Error.WriteLine($"Campaign progress load failed: {ex.Message}");
+        }
+        return true;
+    }
+
+    private void SaveProgress()
+    {
+        if (_progressFile is null) return;
+        try
+        {
+            _progressFile.Save(new CampaignProgress
+            {
+                Character = _character, League = _league, Area = _area,
+                Pending = (_current?.Rule ?? _pendingTransition)?.Key,
+                Instance = _instance, Origin = _origin, Legs = _legs.Order(StringComparer.Ordinal).ToArray(),
+                Passed = _passed.Order(StringComparer.Ordinal).ToArray(),
+                Reached = _reached.Order(StringComparer.Ordinal).ToArray(),
+                Visited = _visited.Order(StringComparer.Ordinal).ToArray(),
+                Items = _items.Order(StringComparer.Ordinal).ToArray()
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ProgressError?.Invoke("save", ex);
+            Console.Error.WriteLine($"Campaign progress save failed: {ex.Message}");
+        }
+    }
+
+    // Explicit objective observations can override the provisional traversal history.
+    public void SetProgress(string key, bool passed)
+    {
+        if (passed) _passed.Add(key);
+        else { _passed.Remove(key); _reached.Remove(key); }
+        _current = null;
+        _pendingTransition = null;
+        SaveProgress();
+    }
+
+    public void Enter(string area, uint instance)
+    {
+        // A loading/login snapshot hides the line but preserves the previous leg until
+        // the next real area establishes whether its intended transition was traversed.
+        if (string.IsNullOrEmpty(area)) { _inArea = false; _tileNames.Clear(); return; }
+        if (_inArea && _area == area && _instance == instance) return;
+        var previous = _current?.Rule ?? _pendingTransition;
+        if (_area == area) _current = null;
+        // An ordinary exit is reusable. Choosing a transition never proves a rescue.
+        // Old saves may still contain permanent flags for these one-way directions.
+        _areas.TryGetValue(area, out var returning);
+        if (returning != null)
+            foreach (var r in returning)
+                if (r.Hint == null && r.Destination != area && !returning.Any(next => next.Needs.Contains(r.Key))
+                    && r.Key is not ("mausoleum" or "tomb" or "cocoon1" or "cocoon2" or "cocoon3" or "sanctum"))
+                    _passed.Remove(r.Key);
+
+        if (CampaignArea(area)) _visited.Add(area);
+        if (area == "G1_town" && Known("rust")) _passed.Add("spikes");
+        if (area == "G1_7")
+        {
+            if (Known("mausoleumExit")) _passed.Add("draven");
+            if (Known("tombExit")) _passed.Add("asinia");
+        }
+        // A re-entry into the same tomb has not taken us back to the cemetery.
+        if (area == "G1_8" && !Known("draven")) _reached.Remove("mausoleumExit");
+        if (area == "G1_9" && !Known("asinia")) _reached.Remove("tombExit");
+        if (area == "G1_8" && !Known("mausoleumExit")) _reached.Remove("mausoleum");
+        if (area == "G1_9" && !Known("tombExit")) _reached.Remove("tomb");
+        if (area == "G3_2_1") _passed.Add("barrens");
+        if (area == "G3_6_2" && !Known("sanctum")) _reached.Remove("core");
+        if (area == "G3_2_2" || Known("VaalSoulGem") || _passed.Contains("core"))
+            _passed.UnionWith(["barrens", "sanctum"]);
+        if (area == "G6_1")
+        {
+            if (Known("cocoon1")) _passed.Add("asala");
+            if (Known("cocoon2")) _passed.Add("thaumaturge");
+            if (Known("cocoon3")) _passed.Add("tavakai");
+        }
+        if (area is "G6_5" or "G6_6_1" or "G6_6_2" or "G_Endgame_Town")
+            _passed.UnionWith(["asala", "thaumaturge", "tavakai"]);
+        _held.Clear();
+        ResetRewardEvidence();
+        _nearby = null;
+        if (area != _area)
+        {
+            _origin = _area;
+            bool atTower = _legs.Contains("atTower");
+            _legs.Clear();
+            if (_origin == "G2_3" && atTower) _legs.Add("returnGate");
+        }
+        else if (_instance != instance)
+        {
+            // Door identities and an arrival portal are only meaningful in their original instance.
+            _legs.RemoveWhere(key => key is "viaPortal" or "arrived" or "returning" or "chaosChest" or "trialArrival"
+                || key.StartsWith("door/", StringComparison.Ordinal) || key.StartsWith("local/", StringComparison.Ordinal));
+        }
+        _anchors.Clear();
+        _area = area;
+        _instance = instance;
+        _inArea = true;
+        _fighting = false;
+        // A retry after death can start outside a previously reached arena.
+        if (area is "G4_3_2" or "G2_10_2" && Boss is { } retry)
+            _reached.Remove(retry.Key);
+        _rules = returning ?? [];
+        _suppressed = false;
+        _current = null;
+        _pendingTransition = previous?.Area == area && !_passed.Contains(previous.Key) ? previous : null;
+        _tileNames.Clear();
+        _drops = Drops.GetValueOrDefault(area);
+        ConfigureTravel();
+        foreach (var r in _rules)
+            if (r.Selector == "tile") _tileNames.Add(r.Match);
+        SaveProgress();
+    }
+
+    private static bool TileMatches(Rule rule, Poe2Live.Landmark mark) => rule.Selector switch
+    {
+        "tile" => string.Equals(Path.GetFileNameWithoutExtension(mark.Path), rule.Match, StringComparison.OrdinalIgnoreCase),
+        "label" => string.Equals(mark.CuratedName, rule.Match, StringComparison.OrdinalIgnoreCase),
+        _ => false
+    };
+
+    public string? Next(Vec player, IReadOnlyList<Poe2Live.Landmark> marks,
+                        IReadOnlyList<Poe2Live.EntityDot> entities)
+    {
+        ObjectiveText = null;
+        if (!IsCampaign || _suppressed || player == Vec.Zero || (_progressDirectory != null && _character.Length == 0))
+            return null;
+        // A missing entity snapshot during combat cannot unlock a cemetery exit.
+        if (Boss is { } boss && !_passed.Contains(boss.Key))
+            foreach (var e in entities)
+            {
+                if (!e.HasLife || !NameMatches(e.Metadata, boss.Name)) continue;
+                _fighting = e.IsAlive;
+                if (!_fighting)
+                {
+                    _passed.Add(boss.Key);
+                    if (boss.Key == "draven") _reached.Add("mausoleum");
+                    if (boss.Key == "asinia") _reached.Add("tomb");
+                }
+                break;
+            }
+        if (_area == "G1_11" && !Known("crowbell"))
+        {
+            var arena = _rules.Single(r => r.Key == "crowbell");
+            foreach (var m in marks)
+            {
+                var distance = Vec.DistanceSquared(player, m.Center);
+                if (TileMatches(arena, m) && distance <= Near * Near) _reached.Add(arena.Key);
+                if (_current?.Rule.Key == "freythorn" && distance <= 46 * 46
+                    && m.CuratedName == "Crowbell Start (+2 Passive)")
+                    _current = marks.Where(mark => TileMatches(arena, mark))
+                        .Select(mark => new Goal(arena, "t:" + mark.Key, mark.Center)).FirstOrDefault() ?? _current;
+            }
+        }
+        if (_area == "G2_6")
+        {
+            // Large seal rooms can be crossed in any order, including on the way to the relic altar.
+            foreach (var mark in marks)
+                if (Vec.DistanceSquared(mark.Center, player) <= 69 * 69)
+                    foreach (var rule in _rules)
+                        if (rule.Key is "seal1" or "seal2" or "seal3" && TileMatches(rule, mark))
+                            _reached.Add(rule.Key);
+        }
+        if (Rescue is { } rescue && entities.Any(e => NameMatches(e.Metadata, rescue)
+                && Vec.DistanceSquared(e.Grid, player) <= Near * Near))
+        {
+            _passed.Add(_rules.Single(r => r.Destination == "G6_1").Key);
+            _reached.Add(_rules.Single(r => r.Destination == _area).Key);
+            _current = null;
+        }
+        if (_current?.Rule.Stage == TravelStage) _current = null;
+        ObserveTravel(player, entities);
+        if ((VisibleGoal(player, entities) ?? LocalGoal(player, marks)) is { } signal)
+        {
+            _current = signal;
+            _nearby = null;
+            _pendingTransition = null;
+            ObjectiveText = Describe(signal.Rule);
+            SaveProgress();
+            return signal.Id;
+        }
+        var result = NextGoal(player, marks, entities);
+        if (_current?.Rule.Key is "freythorn" or "farm" or "templar" or "den" or "cradle" or "square" &&
+            RefineExit(player, _current) is { } precise)
+        {
+            _current = precise;
+            result = precise.Id;
+        }
+        if (_nearby != null && (!Arrived(_nearby, player) ||
+            !_nearby.Rule.Needs.All(Eligible))) _nearby = null;
+        if (result == null && _nearby == null && _travelNames.Length != 0)
+        {
+            _current = Travel(player, marks, entities);
+            result = _current?.Id;
+        }
+        ObjectiveText = Describe(_nearby?.Rule ?? _current?.Rule);
+        SaveProgress();
+        return result;
+    }
+
+    private string? NextGoal(Vec player, IReadOnlyList<Poe2Live.Landmark> marks,
+                             IReadOnlyList<Poe2Live.EntityDot> entities)
+    {
+        if (_rules.Length == 0) return null;
+        // Keep the altar location while the inventory is catching up. Walking away
+        // still allows the onward exit without a confirmed sacrifice.
+        if (_current is { Rule.Key: "dagger" } dagger && Known("SacrificialHeart") &&
+            !Known("AggoratDagger") && (Arrived(dagger, player) ||
+                (_reached.Contains("dagger") && Vec.Distance(player, dagger.Grid) <= 46)))
+        {
+            _reached.Add("dagger");
+            return dagger.Id;
+        }
+        if (_area == "G1_5") return null; // Multiple checkpoints, only the boss confirms completion.
+        if (_area == "G3_2_2" && !Known("drain") && WaterwayLeg(player) is { } lever)
+        {
+            _current = lever;
+            return lever.Id;
+        }
+        if (_area == "G3_5" && _origin != "G3_10_Airlock" && !Known("G3_10_Airlock") &&
+            _anchors.Values.FirstOrDefault(a => a.Name == "ChaosTempleTransition" &&
+                Vec.Distance(player, a.Grid) <= 4 * 23) is { Id: > 0 } chaos)
+        {
+            _current = new(new(_area, "G3_10_Airlock", TravelStage, [], "chaosDetour", "entity",
+                chaos.Name, "Вход в испытание Хаоса · по желанию"), "e:" + chaos.Id, chaos.Grid, chaos.Id);
+            return _current.Id;
+        }
+        if (_area == "G6_1")
+        {
+            // Honour an approach to a different unfinished dream. Do not mark a rescue.
+            var approach = ApproachedDream(player, marks);
+            if (approach != null)
+            {
+                _current = approach;
+                _pendingTransition = null;
+                return approach.Id;
+            }
+        }
+        // A player approaching the actual farm gate can bypass Freythorn without
+        // permanently retiring its spirit reward. A dead-end tile alone is ambiguous.
+        if (_area == "G1_11" && !Known("mists"))
+        {
+            var farm = _rules.Single(r => r.Key == "farm");
+            foreach (var m in marks)
+                if (TileMatches(farm, m) && Vec.Distance(player, m.Center) <= 6 * 23 &&
+                    RefineExit(player, new(farm, "t:" + m.Key, m.Center)) is { } gate &&
+                    Vec.Distance(player, gate.Grid) <= 33)
+                {
+                    _current = gate;
+                    _pendingTransition = null;
+                    return gate.Id;
+                }
+        }
+        // Follow a nearby onward exit if the player bypassed a detour or missed the boss
+        // samples. Do not advance the missing prerequisite in the save.
+        var exitKey = _area switch
+        {
+            "G3_16" => "chambers", "G5_7" => "hallowed", "G5_10" => "templar", "G5_15" => "square",
+            _ => null
+        };
+        if (exitKey != null)
+        {
+            var exit = _rules.Single(r => r.Key == exitKey);
+            // Select in the vicinity of the exit and keep it through small position changes.
+            var radius = _current?.Rule == exit || _pendingTransition == exit ? 8 * 23 : 6 * 23;
+            foreach (var m in marks)
+                if (TileMatches(exit, m) && (Vec.DistanceSquared(player, m.Center) <= radius * radius ||
+                    OnwardEvidence(player, m, marks)))
+                {
+                    if (_current?.Rule != exit || _current.Grid != m.Center)
+                        _current = new(exit, "t:" + m.Key, m.Center);
+                    _pendingTransition = null;
+                    return _current.Id;
+                }
+            if (_current?.Rule == exit && _rules.Any(r => r.Hint != null && !Done(r)
+                    && r.Needs.All(Eligible) && marks.Any(m => TileMatches(r, m))))
+                _current = null;
+        }
+        // Keep a selected leg stable across ticks unless stronger evidence arrives.
+        if (_current is { } selected && (Done(selected.Rule) || !selected.Rule.Needs.All(Eligible)))
+            _current = null;
+        if (_current != null && (_current.Rule.Hint == null || _current.Rule.Key == "halls") && entities.Count != 0 &&
+            _rules.Any(r => r.Hint != null && r.Selector == "entity" && !Done(r)
+                && r.Needs.All(Eligible) && entities.Any(e => Matches(r, e))))
+            _current = null;
+        if (_current is { } current)
+        {
+            if (current.Rule.Selector == "entity")
+            {
+                bool visible = false;
+                foreach (var e in entities)
+                {
+                    if (e.Id != current.EntityId) continue;
+                    if (!Matches(current.Rule, e)) { _current = null; break; }
+                    visible = true;
+                    if (current.Grid != e.Grid) _current = current = current with { Grid = e.Grid };
+                    if (current.Rule.Hint == null && (e.IconComplete || e.Opened)) _passed.Add(current.Rule.Key);
+                    break;
+                }
+                if ((visible || StaticTarget(current.Id) != null) && !Done(current.Rule))
+                {
+                    if (current.Rule.Hint == null || current.Rule.Key == "darkMists" || !Arrived(current, player)) return current.Id;
+                    _reached.Add(current.Rule.Key);
+                    _nearby = current;
+                }
+                _current = null;
+            }
+            else if (current.Rule.Key == "sacrifice" &&
+                     (_held.Contains("SacrificialHeart") || _held.Contains("AggoratDagger")) &&
+                     marks.Any(m => m.Center == current.Grid && TileMatches(current.Rule, m)))
+            {
+                // A tile centre is not an inventory signal. Keep the interaction
+                // until both items leave, even across repeated inventory polls.
+                return current.Id;
+            }
+            else if ((current.Rule.Area == current.Rule.Destination || current.Rule.Key is "mausoleum" or "tomb") &&
+                     Arrived(current, player))
+            {
+                // Local waypoint reached. Quest/reward state remains unknown.
+                _reached.Add(current.Rule.Key);
+                if (current.Rule.Hint != null) _nearby = current;
+                if (current.Rule.Key.StartsWith("totems/") && TrialsVisited()) _reached.Add("totems");
+                _current = null;
+            }
+            else
+            {
+                if (current.Rule.Key == "farm")
+                    foreach (var m in marks)
+                        if (TileMatches(current.Rule, m) && Vec.Distance(player, m.Center) + 23 < Vec.Distance(player, current.Grid))
+                            _current = current = new(current.Rule, "t:" + m.Key, m.Center);
+                foreach (var m in marks)
+                    if (m.Center == current.Grid && TileMatches(current.Rule, m)) return current.Id;
+                _current = null;
+            }
+        }
+
+        // Resolve completed objects first so the final interaction can expose the next stage on this tick.
+        foreach (var r in _rules)
+        {
+            if (r.Hint != null || r.Selector != "entity" || _passed.Contains(r.Key)) continue;
+            foreach (var e in entities)
+                if ((e.Opened || e.IconComplete) && Matches(r, e)) { _passed.Add(r.Key); break; }
+        }
+        _choices.Clear();
+        int stage = int.MaxValue;
+        foreach (var r in _rules)
+        {
+            if (Done(r) || r.Stage > stage || !r.Needs.All(Eligible)) continue;
+            // An unobserved bonus must never mask a real story target.
+            int before = _choices.Count;
+            if (r.Selector == "entity")
+            {
+                foreach (var e in entities)
+                {
+                    if (!Matches(r,e)) continue;
+                    _choices.Add(new(r, "e:" + e.Id, e.Grid, e.Id));
+                }
+            }
+            else
+            {
+                if (r.Key == "sacrifice" && marks.Any(m => m.CuratedName == "Sacrificial Dagger (+2 Passive)"))
+                {
+                    foreach (var m in marks)
+                        if (m.CuratedName == "Sacrificial Dagger (+2 Passive)")
+                            _choices.Add(new(r with { Match = m.CuratedName }, "t:" + m.Key, m.Center));
+                }
+                else if (r.Key == "totems")
+                {
+                    // All three Halls entrances share a label. Rebind by ordinal only within this instance.
+                    var trials = marks.Where(m => TileMatches(r, m)).OrderBy(m => m.Center.X)
+                        .ThenBy(m => m.Center.Y).ToArray();
+                    if (trials.Length == 3)
+                        for (int i = 0; i < trials.Length; i++)
+                        {
+                            var trial = r with { Key = TrialKey(i) };
+                            if (!Done(trial)) _choices.Add(new(trial, "t:" + trials[i].Key, trials[i].Center));
+                        }
+                }
+                else foreach (var m in marks)
+                    if (TileMatches(r,m) && !(r.Key == "sacrifice" &&
+                        Path.GetFileNameWithoutExtension(m.Path) == "Aggorat_AtziriAltar_01")) _choices.Add(new(r, "t:" + m.Key, m.Center));
+            }
+            if (_choices.Count == before)
+            {
+                if (r.Hint == null && r.Stage < stage) { _choices.Clear(); stage = r.Stage; }
+                continue;
+            }
+            if (r.Stage < stage) { _choices.RemoveRange(0, before); stage = r.Stage; }
+        }
+        _current = _choices.Where(g => g.Rule.Key == _pendingTransition?.Key)
+            .MinBy(g => Vec.DistanceSquared(player, g.Grid)) ?? ChooseFirst(player, marks);
+        if (_current is not null) _pendingTransition = null;
+        return _current?.Id;
+    }
+
+    // At most four parallel objectives in the catalog. For a complete local set,
+    // enumerate orders through the remaining goals and on to the next exit.
+    // These are grid distances; only the chosen leg is sent to the native A* worker.
+    private Goal? ChooseFirst(Vec player, IReadOnlyList<Poe2Live.Landmark> marks)
+    {
+        if (_choices.Count == 0) return null;
+        if (_choices.Count == 1) return _choices[0];
+        var keys = _choices.Select(g => g.Rule.Key).ToHashSet();
+        if (keys.Count != _choices.Count || keys.Count > 4)
+            return _choices.MinBy(c => Vec.DistanceSquared(player, c.Grid));
+        var exit = _rules.FirstOrDefault(r => r.Needs.Length > 0 &&
+            r.Needs.Any(keys.Contains) && r.Needs.All(k => keys.Contains(k) || Known(k)));
+        if (exit == null && _choices.All(g => g.Rule.Hint != null))
+            exit = _rules.FirstOrDefault(r => r.Hint == null && !Done(r) && r.Needs.All(Eligible));
+        Vec? end = null;
+        if (exit != null)
+            foreach (var m in marks)
+                if (TileMatches(exit, m)) { end = m.Center; break; }
+        float Cost(Vec from, int remaining)
+        {
+            if (remaining == 0) return end is Vec last ? Vec.Distance(from, last) : 0;
+            var best = float.PositiveInfinity;
+            for (int i = 0; i < _choices.Count; i++)
+            {
+                if ((remaining & (1 << i)) == 0) continue;
+                Vec next = _choices[i].Grid;
+                best = Math.Min(best, Vec.Distance(from, next) + Cost(next, remaining ^ (1 << i)));
+            }
+            return best;
+        }
+        int mask = (1 << _choices.Count) - 1;
+        return _choices[Enumerable.Range(0, _choices.Count).MinBy(i =>
+            (Vec.Distance(player, _choices[i].Grid) + Cost(_choices[i].Grid, mask ^ (1 << i)),
+             Vec.DistanceSquared(player, _choices[i].Grid)))];
+    }
+
+    private static bool Matches(Rule r, Poe2Live.EntityDot e)
+        => MetadataMatches(r, e.Metadata);
+
+    private string TrialKey(int i) => $"totems/{_instance}/{i}";
+    private bool TrialsVisited() => Enumerable.Range(0, 3).All(i => Known(TrialKey(i)));
+
+    private bool Done(Rule rule) => RewardObserved(rule.Key) || rule.Key switch
+    {
+        "mausoleumExit" or "tombExit" when _fighting => true,
+        "tujen" when DarkMistsPending => true,
+        "darkMists" when Known("JourneyEndAfflictionDemonBoss") || Known("BlindBeastSkillBook") => true,
+        "armando" or "blight" when _legs.Contains("local/bossDown") => true,
+        "chapel" when !_held.Contains("PrisonKey") => true,
+        "barrens" or "wetlands" => Known("sanctum"),
+        _ => Known(rule.Key)
+    };
+    private bool Eligible(string key) => key.StartsWith('!') ? !RequirementKnown(key[1..]) : RequirementKnown(key);
+
+    private static bool MetadataMatches(Rule r, string metadata)
+        => r.Match.Contains('|') ? r.Match.Split('|').Any(name => NameMatches(metadata, name))
+            : NameMatches(metadata, r.Match);
+
+    private static bool NameMatches(string metadata, string name)
+    {
+        var stem = Path.GetFileName(metadata.AsSpan());
+        int instance = stem.IndexOf('@');
+        if (instance >= 0) stem = stem[..instance];
+        return stem.Equals(name.AsSpan(), StringComparison.OrdinalIgnoreCase);
+    }
+}
