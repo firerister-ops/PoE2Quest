@@ -129,6 +129,9 @@ internal static class QuestWindowChecks
         session.Route("ready", "world", sampleGoal, 4, 3, 1.25);
         session.Route("ready", "background", sampleGoal, 4, 0, 1.25);
         session.Route("no-path", "world", sampleGoal, reason: "blocked-goal-window");
+        session.Route("hint-only", "world", portal: "caption");
+        session.Route("hint-only", "world", portal: "caption");
+        session.Route("hint-only", "world", portal: "button");
         session.Error("planner", new IOException("private-message"));
         session.Stop();
         var logs = Directory.GetFiles(Path.Combine(directory, "logs"), "*.jsonl");
@@ -142,7 +145,9 @@ internal static class QuestWindowChecks
             entries.All(e => e.GetProperty("pid").GetInt32() == 43210) &&
             entries[4].GetProperty("area").GetString() == "G1_1" &&
             entries[4].GetProperty("goal").GetString() == "river", "session identity and route context");
-        Check(records.Length == 4 && records[1].GetProperty("segments").GetInt32() == 3 &&
+        Check(records.Length == 6 && records[4].GetProperty("portal").GetString() == "caption" &&
+            records[5].GetProperty("portal").GetString() == "button", "portal: log presentation changes only");
+        Check(records.Length == 6 && records[1].GetProperty("segments").GetInt32() == 3 &&
             records[1].GetProperty("endGap").GetDouble() == 1.25 &&
             records[2].GetProperty("view").GetString() == "background" &&
             records[3].GetProperty("state").GetString() == "no-path" &&
@@ -398,6 +403,15 @@ internal static class QuestWindowChecks
                     Check(renderer.DrawnSegments > 0, "world segments counted");
                     renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [(52,42)], null, null);
                     Check(renderer.DrawnSegments == 0, "camera loss clears drawn segment count");
+                    var home = new CampaignCue(null, "В город · Ренли");
+                    var (message, mode) = QuestSession.PortalCaption(home, null);
+                    Check(message == home.Label && mode == "caption" &&
+                        QuestSession.PortalCaption(home, new Poe2Live.TravelHighlight(new(80, 90), new(30, 30), home.Label)) == (null, "button") &&
+                        QuestSession.PortalCaption(new("G1_4", "Сюда · Грелвуд"), null) == (null, null) &&
+                        QuestSession.PortalCaption(null, null) == (null, null), "portal: single cue, never replace waypoint " + pass);
+                    foreach (var onMap in new[] { true, false })
+                        renderer.Draw(player, new Poe2Live.MapUi(onMap,0,0,1), 1, null, [], [], null, null, hint: message);
+                    Check(overlay.PumpMessages() && renderer.DrawnSegments == 0, "portal: HUD fallback without a line " + pass);
                     foreach (var caption in new[] { "В город · Ренли", "Сюда · Грелвуд" })
                         renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [], null, null,
                             new Poe2Live.TravelHighlight(new Vec(120,100), new Vec(36,24), caption));

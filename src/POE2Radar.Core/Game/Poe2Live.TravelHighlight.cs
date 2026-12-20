@@ -7,7 +7,7 @@ public sealed partial class Poe2Live
 {
     // PoE2 1.0.0 HUD and WorldScreen fields, cross-checked against the PoeScope 1.0.0 profile.
     private const int ElementName = 0x98, PixelScale = 0xF8;
-    private const int PortalButtonClass = 0x3444D58, WaypointCanvasClass = 0x35E1D98, WaypointMarkerClass = 0x35DB600;
+    private const int WaypointCanvasClass = 0x35E1D98, WaypointMarkerClass = 0x35DB600;
     private const int AreaRow = 0x2E8, TravelAvailable = 0x32E;
     private const uint Interactive = 0x40000;
 
@@ -70,7 +70,9 @@ public sealed partial class Poe2Live
             var hud = Named(root, "HUD", 103);
             var right = Named(hud, "HUDRight", 10);
             var button = Named(right, "create_portal_button", 8);
-            return button != 0 && Ptr(button) == image + PortalButtonClass ? Bounds(button, false) : null;
+            // The button class changed while the visible, named HUD chain
+            // and its bounds stayed intact. Named checks ownership on each hop.
+            return button != 0 ? Bounds(button, false) : null;
         }
         var control = Named(panel, "map_control", 0);
         if (control == 0) return null;

@@ -20,6 +20,77 @@ static class CampaignPersistenceChecks
             }
             static Poe2Live.EntityDot Dot(string name, uint id, int x) =>
                 new(id, 0, new V(x, 100), default, default, "Metadata/Misc/" + name, 0, 0, true, 0, default, false);
+            foreach (var (areaId, enemy, expected) in new[]
+            {
+                ("G1_2", "UrchinHagBoss", "beira"), ("G2_4_3", "ForsakenSon", "azarian"),
+                ("G3_5", "ChimeraWetlandsBoss", "chimera"), ("G3_6_1", "BlackJaw", "blackjaw"),
+                ("G3_10", "ChaosGodOwlBoss__", "chaos"), ("G3_14", "ViperNapuatzi", "viper"),
+                ("G4_8b", "TwilightOrderGuardBoss", "torvian"), ("G5_13", "EssiePaulius_Paulius", "paulius"),
+                ("G5_14", "TwilightOrderHighPriestBoss", "nero"), ("G5_15", "TwilightOrderTenderizer", "magnus"),
+                ("G6_2", "AsalaDreamBoss", "asala"), ("G6_4", "TavakaiDreamBoss", "tavakai"),
+                ("G6_3", "DreamDoryani", "doryani")
+            })
+            {
+                var encounterGuide = Forest(areaId, 20, enemy);
+                var living = Dot(enemy + "@57", 600, 110) with { HpCur = 50, HpMax = 100 };
+                var later = living with { Id = 601, Grid = new(250, 100) };
+                var corpse = living with { HpCur = 0 };
+                check(encounterGuide.UsesEntities && encounterGuide.WantsEntity(living.Metadata) &&
+                    !encounterGuide.WantsEntity("Metadata/Misc/" + enemy + "Copy@57") &&
+                    encounterGuide.Next(living.Grid, [], [living]) == "e:600" && encounterGuide.ObjectiveKey == "fight/" + expected &&
+                    encounterGuide.Next(here, [], [corpse, later]) == "e:601" &&
+                    encounterGuide.Next(here, [], [later, corpse]) == "e:601" &&
+                    encounterGuide.Next(here, [], [Dot("Checkpoint", 601, 700)]) is { } missing &&
+                    encounterGuide.StaticTarget(missing) == later.Grid, "combat: live target, duplicates and gaps " + enemy);
+                var hint = encounterGuide.ObjectiveText;
+                encounterGuide.Enter("", 0);
+                var reloaded = Forest(areaId, 20, enemy);
+                check(reloaded.Next(here, [], []) == null && reloaded.ObjectiveText == hint &&
+                    reloaded.Next(here, [], [living with { Id = 602 }]) == "e:602" &&
+                    reloaded.Next(here, [], [corpse]) == null && reloaded.ObjectiveText != hint &&
+                    !reloaded.RewardObserved(expected), "combat: restart, new ID and death " + enemy);
+                reloaded.Next(here, [], [living]);
+                var fresh = Forest(areaId, 21, enemy);
+                fresh.Next(here, [], []);
+                check(fresh.ObjectiveText != hint && fresh.Next(here, [], [later]) == "e:601",
+                    "combat: new instance does not inherit the previous fight " + enemy);
+            }
+            var ceremony = Forest("G5_13", 8, "Ceremony");
+            var hall = Tile("ThickWall_BossEntrance_01", 1000);
+            var rector = Dot("HeadmasteroftheNine@59", 42, 110) with { HpCur = 100, HpMax = 100 };
+            check(ceremony.WantsEntity(rector.Metadata) && ceremony.Next(here, [hall], [rector]) == "t:" + hall.Key &&
+                ceremony.Next(here, [hall], [rector with { HpCur = 99 }]) == "e:42" &&
+                ceremony.Next(here, [hall], []) == "t:" + hall.Key &&
+                Forest("G5_13", 8, "Ceremony").Next(here, [hall], [rector]) == "t:" + hall.Key,
+                "combat: rector is conditional on visible damage and never mandatory");
+            var gates = Forest("G5_15", 10, "Gates");
+            var tower = Tile("AltGT_DomesLookoutTower_01", 110);
+            var guard = Dot("TwilightOrderTenderizer", 40, 120) with { HpCur = 100, HpMax = 100 };
+            check(gates.Next(here, [tower], []) == "t:" + tower.Key && gates.ObjectiveKey == "magnusApproach" &&
+                gates.Next(here, [tower], [guard]) == "e:40" &&
+                Forest("G5_15", 10, "Gates").Next(here, [tower], []) == null &&
+                gates.Next(here, [tower], [guard with { HpCur = 0 }]) == "t:" + tower.Key &&
+                gates.ObjectiveKey == "seaGate" &&
+                gates.Next(here, [tower], [Dot("AreaTransition_Animate", 43, 110)]) == "e:43" &&
+                gates.ObjectiveKey == "square", "combat: Magnus, lever and actual exit");
+            var kethFight = Forest("G2_4_3", 9, "Azarian");
+            var azarian = Dot("ForsakenSon", 77, 2000) with { HpCur = 100, HpMax = 100 };
+            var essence = Dot("EssenceOfTheWaterGod", 78, 111) with
+                { Metadata = "Metadata/Items/QuestItems/Gallows/EssenceOfTheWaterGod" };
+            check(kethFight.Next(here, [], [azarian]) == null &&
+                kethFight.Next(here, [], [azarian with { HpCur = 70 }]) == "e:77" &&
+                kethFight.Next(here, [], [essence]) == "e:78" && kethFight.Next(here, [], []) == null &&
+                kethFight.ObjectiveText != "Победите Азариана", "combat: distant spawn and drop without a death frame");
+            var king = Forest("G1_5", 5, "Runes");
+            var rune = Dot("RunedArtifact3", 9, 127) with
+                { Metadata = "Metadata/Items/QuestItems/Gallows/RunedArtifact3" };
+            check(king.Next(here, [], [Dot("TheRustKingBoss", 7, 180) with { HpMax = 100 }, rune]) == "e:9" &&
+                king.TravelCue() == null, "portal: third rune takes precedence over town");
+            king.ObserveItems(["RunedArtifact1", "RunedArtifact2", "RunedArtifact3"]);
+            var restartedKing = Forest("G1_5", 5, "Runes");
+            check(king.Next(here, [], [rune]) == null && king.TravelCue() is { Area: null, Label: "В город · Ренли" } &&
+                restartedKing.Next(here, [], []) == null && restartedKing.TravelCue() == king.TravelCue(),
+                "portal: Renly after pickup and cold restart");
             var woods = Forest("G1_4", 1);
             var tree = Tile("GrimtangleTransitionDown_02", 300);
             var cave = Tile("OldForestToGrimTangle_02_metatile", 650);

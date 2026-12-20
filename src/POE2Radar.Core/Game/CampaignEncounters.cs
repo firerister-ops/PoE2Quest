@@ -1,0 +1,104 @@
+using Vec = System.Numerics.Vector2;
+using Dot = POE2Radar.Core.Game.Poe2Live.EntityDot;
+
+namespace POE2Radar.Core.Game;
+
+public sealed partial class CampaignGuide
+{
+    // Arena proximity is a navigation hint. Only a live, identified enemy can
+    // take over the route, and a fight never awards an item or a rescue.
+    private sealed record Encounter(string Name, string Key, string Hint, string? Arena = null,
+        string? Drop = null, string? After = null);
+
+    private static readonly Dictionary<string, Encounter> Encounters = new()
+    {
+        ["G1_2"] = new("UrchinHagBoss", "fight/beira", "Победите Бейру", "beira", "CroneDrop"),
+        ["G2_4_3"] = new("ForsakenSon", "fight/azarian", "Победите Азариана", "keth", "EssenceOfTheWaterGod"),
+        ["G3_5"] = new("ChimeraWetlandsBoss", "fight/chimera", "Победите Химеру"),
+        ["G3_6_1"] = new("BlackJaw", "fight/blackjaw", "Победите Blackjaw", "blackjaw", "SoulCoreConsumable"),
+        ["G3_10"] = new("ChaosGodOwlBoss__", "fight/chaos", "Победите босса испытания Хаоса", After: "UltimatumRewardChest"),
+        ["G3_14"] = new("ViperNapuatzi", "fight/viper", "Победите Вайпер"),
+        ["G4_8b"] = new("TwilightOrderGuardBoss", "fight/torvian", "Победите Торвиана", "arastas"),
+        ["G5_13"] = new("EssiePaulius_Paulius", "fight/paulius", "Победите Паулиуса"),
+        ["G5_14"] = new("TwilightOrderHighPriestBoss", "fight/nero", "Победите Нерона", "nero"),
+        ["G5_15"] = new("TwilightOrderTenderizer", "fight/magnus", "Победите Магнуса", "sicarius"),
+        ["G6_2"] = new("AsalaDreamBoss", "fight/asala", "Победите Асалу", "sekhema"),
+        ["G6_4"] = new("TavakaiDreamBoss", "fight/tavakai", "Победите Тавакая", "chieftain"),
+        ["G6_3"] = new("DreamDoryani", "fight/doryani", "Победите Дориани", "dream")
+    };
+    private const string Rector = "HeadmasteroftheNine";
+    private const string Fighting = "local/fighting", Defeated = "local/defeated";
+    private Encounter? _encounter;
+
+    private bool WantsEncounter(string metadata) => _encounter is { } fight &&
+        (NameMatches(metadata, fight.Name) || fight.After != null && NameMatches(metadata, fight.After)
+            || _area == "G5_13" && NameMatches(metadata, Rector));
+
+    private void BeginFight()
+    {
+        _legs.Add(Fighting);
+        _legs.Remove(Defeated);
+    }
+
+    // A distant full-life spawn may be behind a door. Keep the door or
+    // arena until the route would otherwise take us past that enemy.
+    private static bool LeadsPastFight(string? key) => key is "water" or "trialTreasure" or "aggorat"
+        or "excavation" or "terraces" or "square" or "cocoon1" or "cocoon2" or "cocoon3";
+
+    private bool FightingGoal(Vec player, IReadOnlyList<Dot> entities, out Goal? goal)
+    {
+        goal = null;
+        if (_encounter is not { } fight) return false;
+        Dot? alive = null, rector = null;
+        bool dead = false, started = _legs.Contains(Fighting);
+        var after = fight.After ?? Rescue;
+        bool advanced = fight.Drop != null && _held.Contains(fight.Drop);
+        foreach (var e in entities)
+        {
+            if (after != null && NameMatches(e.Metadata, after) ||
+                fight.Drop != null && IsCampaignItem(e.Metadata) && NameMatches(e.Metadata, fight.Drop))
+                advanced = true;
+            if (!e.HasLife) continue;
+            if (!NameMatches(e.Metadata, fight.Name))
+            {
+                if (_area == "G5_13" && e.HpCur > 0 && e.HpCur < e.HpMax && e.Grid != Vec.Zero &&
+                    NameMatches(e.Metadata, Rector)) rector = e;
+                continue;
+            }
+            if (e.HpCur == 0) { dead = true; continue; }
+            // The Chimera has three simultaneous bodies. A dead one must
+            // never override a live one, regardless of enumeration order.
+            if (e.HpCur > 0 && e.Grid != Vec.Zero && (alive == null || e.Id < alive.Value.Id)) alive = e;
+        }
+
+        if (alive is { } boss)
+        {
+            // As in VisibleGoal, leave distant, undamaged spawns behind their approach leg.
+            goal = new(new(_area, _area, TravelStage, [], fight.Key, "entity", fight.Name, fight.Hint),
+                "e:" + boss.Id, boss.Grid, boss.Id);
+            if (!started && boss.HpCur == boss.HpMax && Vec.DistanceSquared(player, boss.Grid) > 184 * 184)
+                return false;
+            BeginFight();
+            return true;
+        }
+        if (dead || advanced)
+        {
+            _legs.Remove(Fighting);
+            _legs.Add(Defeated);
+            if (fight.Arena != null) _reached.Add(fight.Arena);
+            return false;
+        }
+        if (started)
+        {
+            // Persist only the pending fight. Coordinates and IDs expire on Enter.
+            // A re-used ID must not redirect the line while the boss is absent.
+            if (_current is { } last && last.Rule.Key == fight.Key)
+                goal = last with { Id = "last/" + fight.Key, EntityId = 0 };
+            return true;
+        }
+        // The ceremony does not prove a separate mandatory kill.
+        if (rector is { } target)
+            goal = Signal(target, "fight/rector", "Победите ректора");
+        return goal != null;
+    }
+}

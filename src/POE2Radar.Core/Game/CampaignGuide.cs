@@ -33,7 +33,7 @@ public sealed partial class CampaignGuide
     public string? ObjectiveKey => (_current ?? _nearby)?.Rule.Key;
     public Action<string, Exception>? ProgressError { get; set; }
 
-    // Fixed objects and the Riverbank encounter's last known point within this visit.
+    // Fixed objects and the last known enemy position within this visit.
     public Vec? StaticTarget(string id) =>
         _inArea && !_suppressed && _current is { } g && g.Id == id && g.Rule.Selector == "entity"
         && (g.Rule.Stage == TravelStage || g.Rule.Key is "mausoleumExit" or "tombExit" or "una" or "renly" or "navali"
@@ -119,10 +119,11 @@ public sealed partial class CampaignGuide
 
     private const string Miller = "SwollenMillerBoss";
     private bool _fighting;
-    public bool UsesEntities => Active && (_area == "G1_1" || _drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
+    public bool UsesEntities => Active && (_area == "G1_1" || _encounter != null || _drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
     public bool WantsEntity(string metadata)
     {
         if (_area == "G1_1") return NameMatches(metadata, Miller);
+        if (WantsEncounter(metadata)) return true;
         if (metadata == WorldItem) return _drops != null;
         if (IsCampaignItem(metadata)) return _drops?.ContainsKey(Path.GetFileName(metadata)) == true;
         foreach (var rule in _rules)
@@ -315,6 +316,7 @@ public sealed partial class CampaignGuide
         _pendingTransition = previous?.Area == area && !_passed.Contains(previous.Key) ? previous : null;
         _tileNames.Clear();
         _drops = Drops.GetValueOrDefault(area);
+        _encounter = Encounters.GetValueOrDefault(area);
         ConfigureTravel();
         foreach (var r in _rules)
             if (r.Selector == "tile") _tileNames.Add(r.Match);
@@ -383,6 +385,16 @@ public sealed partial class CampaignGuide
                         if (rule.Key is "seal1" or "seal2" or "seal3" && TileMatches(rule, mark))
                             _reached.Add(rule.Key);
         }
+        ObserveTravel(player, entities);
+        if (FightingGoal(player, entities, out var combat))
+        {
+            _current = combat;
+            _nearby = null;
+            _pendingTransition = null;
+            ObjectiveText = combat?.Rule.Hint ?? _encounter!.Hint;
+            SaveProgress();
+            return combat?.Id;
+        }
         if (Rescue is { } rescue && entities.Any(e => NameMatches(e.Metadata, rescue)
                 && Vec.DistanceSquared(e.Grid, player) <= Near * Near))
         {
@@ -391,7 +403,6 @@ public sealed partial class CampaignGuide
             _current = null;
         }
         if (_current?.Rule.Stage == TravelStage) _current = null;
-        ObserveTravel(player, entities);
         if ((VisibleGoal(player, entities) ?? LocalGoal(player, marks)) is { } signal)
         {
             _current = signal;
@@ -424,6 +435,23 @@ public sealed partial class CampaignGuide
         {
             _current = Travel(player, marks, entities);
             result = _current?.Id;
+        }
+        if (combat != null && LeadsPastFight(_current?.Rule.Key))
+        {
+            BeginFight();
+            _current = combat;
+            _nearby = null;
+            _pendingTransition = null;
+            result = combat.Id;
+        }
+        else if (_current is { Rule.Key: "square", Rule.Selector: "tile" } lookout)
+        {
+            var down = _legs.Contains(Defeated);
+            _current = lookout with { Rule = lookout.Rule with
+            {
+                Stage = TravelStage, Key = down ? "seaGate" : "magnusApproach",
+                Hint = down ? "Откройте морские ворота рычагом → площадь" : "Найдите Магнуса у морских ворот"
+            }};
         }
         ObjectiveText = Describe(_nearby?.Rule ?? _current?.Rule);
         SaveProgress();

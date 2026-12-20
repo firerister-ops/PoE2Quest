@@ -196,15 +196,17 @@ internal sealed class QuestSession(string config) : IQuestSession
                 {
                     var map = live.ReadMap(state, area);
                     var world = !map.IsVisible && points.Count != 0;
-                    var highlight = automatic && settings.Route && guide.TravelCue() is { } cue
-                        ? live.ReadTravelHighlight(state, cue, window.Width, window.Height) : null;
+                    var cue = automatic && settings.Route ? guide.TravelCue() : null;
+                    var highlight = cue is { } travel
+                        ? live.ReadTravelHighlight(state, travel, window.Width, window.Height) : null;
+                    var (caption, portal) = PortalCaption(cue, highlight);
                     var camera = world ? live.CameraMatrix(state) : null;
                     renderer.Draw(grid, map, hash, settings.Reveal ? terrain : null,
                         settings.Tiles ? marks : [], points, world ? live.PlayerWorld(player) : null,
-                        camera, highlight, automatic && settings.Route ? guide.SearchHint : null);
+                        camera, highlight, caption ?? (automatic && settings.Route ? guide.SearchHint : null));
                     var view = map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
-                    log.Route(stateCode, view, goal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason);
+                    log.Route(stateCode, view, goal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal);
                 }
                 if (route.ConsumeTerrainRefresh() && live.Terrain(area) is { } refreshed)
                 {
@@ -214,6 +216,12 @@ internal sealed class QuestSession(string config) : IQuestSession
             }
             if (stop.WaitHandle.WaitOne(25)) return;
         }
+    }
+
+    internal static (string? Caption, string? Portal) PortalCaption(CampaignCue? cue, Poe2Live.TravelHighlight? highlight)
+    {
+        if (cue is not { Area: null } home) return (null, null);
+        return highlight == null ? (home.Label, "caption") : (null, "button");
     }
 
     internal static Objective? Resolve(string? id, IReadOnlyList<Poe2Live.Landmark> marks,

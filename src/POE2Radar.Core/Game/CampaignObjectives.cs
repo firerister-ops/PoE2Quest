@@ -177,7 +177,7 @@ public sealed partial class CampaignGuide
         "G6_town" when _legs.Contains("dreamMentor") => "Выход в Corrupted Expanse",
         "G6_town" => "Незнакомец → Corrupted Expanse",
         "G6_1" when key == "oriana" => "Незнакомец → сон Орианы",
-        "G6_2" or "G6_3" or "G6_4" when key == null => "Открыть кокон → поговорить → вернуться",
+        "G6_2" or "G6_3" or "G6_4" when key == null || _legs.Contains(Defeated) => "Открыть кокон → поговорить → вернуться",
         "G6_2" or "G6_3" or "G6_4" when key?.StartsWith("cocoon") == true => "Победить босса → открыть кокон → поговорить",
         "G6_5" when _passed.Contains("fractured") => "Ориана · проверить награду +2 перед выходом",
         "G6_5" when Known("fractured") => "Ориана · проверить бой и книгу +2",
