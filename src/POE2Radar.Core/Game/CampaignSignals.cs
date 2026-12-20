@@ -45,6 +45,7 @@ public sealed partial class CampaignGuide
     };
 
     private Dictionary<string, string>? _drops;
+    private Goal? _crowbellPosition;
     private Goal Signal(Dot e, string key, string hint) =>
         new(new(_area, _area, TravelStage, [], key, "live", e.Metadata, hint), "e:" + e.Id, e.Grid, e.Id);
 
@@ -69,10 +70,11 @@ public sealed partial class CampaignGuide
             }
             // A unique drop retires the arena even before the next bag snapshot.
             if (drop?.Rule.Key == "pickup/SerpentClanCasterBossDrop") _reached.Add("kabala");
+            if (drop?.Rule.Key == "pickup/CrowbellSkillBook") _passed.Add("crowbell");
             if (drop?.Rule.Key == "pickup/ManorGargoyleDrop") _reached.Add("candlemass");
             if (drop != null) return drop;
         }
-        if (_fighting && Boss is { } boss)
+        if (_fighting && Boss is { } boss && !_passed.Contains(boss.Key))
         {
             string? hint = boss.Key switch
             {
@@ -90,7 +92,13 @@ public sealed partial class CampaignGuide
                     // well before the player takes their branch.
                     if (e.HasLife && e.IsAlive && e.Grid != Vec.Zero && NameMatches(e.Metadata, boss.Name) &&
                         (e.HpCur < e.HpMax || Vec.DistanceSquared(e.Grid, player) <= 184 * 184))
-                        return Signal(e, boss.Key, hint);
+                    {
+                        var live = Signal(e, boss.Key, hint);
+                        if (boss.Key == "crowbell")
+                            _crowbellPosition = new(live.Rule with { Selector = "entity" }, "crowbell:position", e.Grid);
+                        return live;
+                    }
+            if (boss.Key == "crowbell") return _crowbellPosition;
         }
         return null;
     }

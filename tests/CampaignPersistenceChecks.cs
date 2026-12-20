@@ -531,6 +531,51 @@ static class CampaignPersistenceChecks
             check(hideaway.Next(here, [], []) == null && hideaway.ObjectiveText!.Contains("+5% HP") &&
                 hideaway.ObjectiveText.Contains("Cedrus"), "persistence: both Hideaway reminders survive a restart");
 
+            var bellStart = Tile("CairnBrecon", 1541) with
+                { Center = new(1541, 299), CuratedName = "Crowbell Start (+2 Passive)" };
+            var bellEnd = Tile("DolmenDeAzutan_03", 885) with
+                { Center = new(885.5f, 368), CuratedName = "Crowbell Arena (+2 Passive)" };
+            Poe2Live.Landmark[] bells = [bellEnd, bellStart];
+            var bellGuide = Forest("G1_11", 35, "Crowbell");
+            var idleBell = Dot("CrowBellBoss_@10", 146, 1519) with { Grid = new(1519, 301), HpCur = 4843, HpMax = 4843 };
+            var movingBell = idleBell with { Grid = new(1130, 275), HpCur = 4097 };
+            var lastBell = movingBell with { Grid = new(871, 379), HpCur = 5 };
+            check(bellGuide.Next(bellEnd.Center, bells, [idleBell]) == "t:" + bellStart.Key &&
+                bellGuide.Next(bellStart.Center, bells, []) == "t:" + bellStart.Key &&
+                bellGuide.Next(bellStart.Center, bells, [idleBell]) == "e:146",
+                "Crowbell: guide to the start, proximity to either landmark cannot finish the fight");
+            check(bellGuide.Next(new(1171, 251), bells, [movingBell]) == "e:146" &&
+                bellGuide.Next(new(1171, 251), bells, []) is { } heldBell &&
+                bellGuide.StaticTarget(heldBell) == movingBell.Grid &&
+                bellGuide.Next(bellEnd.Center, bells, [lastBell]) == "e:146",
+                "Crowbell: follow the moving boss and hold its last position across an observation gap");
+            var bellBook = Dot("book", 88, 871) with { Metadata = "Metadata/Items/QuestItems/Gallows/Act1/CrowbellSkillBook" };
+            check(bellGuide.Next(bellEnd.Center, bells, [lastBell with { HpCur = 0 }]) == null &&
+                bellGuide.Next(bellEnd.Center, bells, [bellBook]) == "e:88" &&
+                Forest("G1_11", 36, "Crowbell").Next(bellEnd.Center, bells, []) == null,
+                "Crowbell: keep the dropped book visible and persist the kill");
+            var bookOnly = Forest("G1_11", 35, "BookOnly");
+            bookOnly.ObserveItems(["CrowbellSkillBook"]);
+            check(bookOnly.Next(bellEnd.Center, bells, [lastBell]) == null &&
+                Forest("G1_11", 37, "BookOnly").Next(bellEnd.Center, bells, []) == null &&
+                !bookOnly.RewardObserved("crowbell"), "Crowbell: a book retires the fight without claiming points");
+            var oldBellDir = Path.Combine(temporary, "old-bell");
+            var oldBell = new CampaignGuide(oldBellDir);
+            oldBell.SelectCharacter("Hunter", "League");
+            oldBell.Enter("G1_11", 35);
+            File.WriteAllText(Directory.GetFiles(oldBellDir).Single(), """
+                {"character":"Hunter","league":"League","area":"G1_11","reached":["crowbell"],"passed":[]}
+                """);
+            var resumedBell = new CampaignGuide(oldBellDir);
+            resumedBell.SelectCharacter("Hunter", "League");
+            resumedBell.Enter("G1_11", 35);
+            check(resumedBell.Next(bellEnd.Center, bells, []) == "t:" + bellStart.Key,
+                "Crowbell: dev.16 final arena proximity is not a kill");
+            resumedBell.Next(bellEnd.Center, bells, [movingBell]);
+            resumedBell.Enter("G1_11", 36);
+            check(resumedBell.Next(bellEnd.Center, bells, []) == "t:" + bellStart.Key,
+                "Crowbell: a new zone instance never inherits the last boss position");
+
             var oldIdol = Path.Combine(temporary, "old-idol");
             var oldApex = new CampaignGuide(oldIdol);
             oldApex.SelectCharacter("Explorer", "League");

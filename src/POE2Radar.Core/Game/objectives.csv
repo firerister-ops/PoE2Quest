@@ -2,7 +2,7 @@ area,destination,key,requires,selector,match,hint
 G1_2,G1_2,beira,,label,Beira of the Rotten (10% Cold Res),Beira · голова волка · +10% холода
 G1_8,G1_8,mausoleumExit,,entity,ExitTransition_Mausoleum,Выход из мавзолея → кладбище
 G1_9,G1_9,tombExit,,entity,ExitTransition_Tomb,Выход из гробницы → кладбище
-G1_11,G1_11,crowbell,,label,Crowbell Arena (+2 Passive),Crowbell · использовать книгу +2
+G1_11,G1_11,crowbell,,label,Crowbell Start (+2 Passive),Crowbell Start · начало боя (+2)
 G1_11,G1_12,freythorn,!mists,label,Freythorn,Freythorn · три ритуала и босс
 G1_12,G1_12,mists,,label,The King in the Mists (30 Spirit + Spirit Gem Level 4),Три ритуала → Король → череп +30 духа
 G1_13_1,G1_13_1,lute,!Lute,label,Una's Lute (+2 Passive),Забрать лютню Уны

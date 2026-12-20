@@ -193,6 +193,8 @@ public sealed partial class CampaignGuide
                 _reached.UnionWith(saved.Reached ?? []);
                 // Earlier versions retired this moving boss merely by getting close.
                 _reached.Remove("darkMists");
+                // dev.16 marked Crowbell complete by walking through his final arena.
+                _reached.Remove("crowbell");
                 _visited.UnionWith(saved.Visited ?? []);
                 // Old saves counted the tree tile as a completed interaction.
                 if (_reached.Remove("tree") && _visited.Contains("G1_7")) _passed.Add("tree");
@@ -315,6 +317,7 @@ public sealed partial class CampaignGuide
         _instance = instance;
         _inArea = true;
         _fighting = false;
+        _crowbellPosition = null;
         // A retry after death can start outside a previously reached arena.
         if (area is "G4_3_2" or "G2_10_2" && Boss is { } retry)
             _reached.Remove(retry.Key);
@@ -380,18 +383,15 @@ public sealed partial class CampaignGuide
                 }
                 break;
             }
-        if (_area == "G1_11" && !Known("crowbell"))
+        if (_area == "G1_11" && _current?.Rule.Key == "freythorn" && !Known("crowbell") && !RewardObserved("crowbell"))
         {
-            var arena = _rules.Single(r => r.Key == "crowbell");
+            var start = _rules.Single(r => r.Key == "crowbell");
             foreach (var m in marks)
-            {
-                var distance = Vec.DistanceSquared(player, m.Center);
-                if (TileMatches(arena, m) && distance <= Near * Near) _reached.Add(arena.Key);
-                if (_current?.Rule.Key == "freythorn" && distance <= 46 * 46
-                    && m.CuratedName == "Crowbell Start (+2 Passive)")
-                    _current = marks.Where(mark => TileMatches(arena, mark))
-                        .Select(mark => new Goal(arena, "t:" + mark.Key, mark.Center)).FirstOrDefault() ?? _current;
-            }
+                if (TileMatches(start, m) && Vec.DistanceSquared(player, m.Center) <= 46 * 46)
+                {
+                    _current = new Goal(start, "t:" + m.Key, m.Center);
+                    break;
+                }
         }
         if (_area == "G2_6")
         {
@@ -598,6 +598,11 @@ public sealed partial class CampaignGuide
             {
                 // A tile centre is not an inventory signal. Keep the interaction
                 // until both items leave, even across repeated inventory polls.
+                return current.Id;
+            }
+            else if (current.Rule.Key == "crowbell")
+            {
+                // Starting the encounter does not complete it. Wait for the living boss.
                 return current.Id;
             }
             else if ((current.Rule.Area == current.Rule.Destination || current.Rule.Key is "mausoleum" or "tomb") &&

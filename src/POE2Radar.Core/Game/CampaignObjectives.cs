@@ -12,6 +12,7 @@ public sealed partial class CampaignGuide
     {
         if (_items.Contains("GraveyardKey2")) _passed.Add("draven");
         if (_items.Contains("GraveyardKey1")) _passed.Add("asinia");
+        if (_items.Contains("CrowbellSkillBook")) _passed.Add("crowbell");
         if (_items.Contains("SpiritDraught1")) _passed.Add("mists");
         if (_items.Contains("RunedArtifact1") && _items.Contains("RunedArtifact2") && _items.Contains("RunedArtifact3"))
             _passed.Add("rust");
@@ -79,7 +80,6 @@ public sealed partial class CampaignGuide
         }
         if (_held.Contains("CroneDrop")) _reached.Add("beira");
         if (_held.Contains("SoulCoreConsumable")) _reached.Add("blackjaw");
-        if (_held.Contains("CrowbellSkillBook")) _reached.Add("crowbell");
         if (_held.Contains("MastodonTusks")) _passed.Add("tusks");
         if (_held.Contains("EssenceOfTheWaterGod")) _passed.UnionWith(["keth", "water"]);
         if (_held.Contains("VaalSoulGem")) _passed.UnionWith(["core", "sanctum", "barrens"]);
