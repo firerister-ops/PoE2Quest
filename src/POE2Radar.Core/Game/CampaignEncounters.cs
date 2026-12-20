@@ -28,6 +28,7 @@ public sealed partial class CampaignGuide
         ["G6_3"] = new("DreamDoryani", "fight/doryani", "Победите Дориани", "dream")
     };
     private const string Druid = "FungusBehemoth";
+    private string? _druidArena;
     internal static bool IsDruid(string metadata) => NameMatches(metadata, Druid);
     private const string Rector = "HeadmasteroftheNine";
     private const string Fighting = "local/fighting", Defeated = "local/defeated";
@@ -90,6 +91,7 @@ public sealed partial class CampaignGuide
         }
         if (dead || advanced)
         {
+            _druidArena = null;
             _legs.Remove(Fighting);
             _legs.Add(Defeated);
             if (fight.Arena != null) _reached.Add(fight.Arena);

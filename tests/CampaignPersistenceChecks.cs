@@ -146,6 +146,20 @@ static class CampaignPersistenceChecks
                 battle.Next(playerInArena, tangle, [druid with { Id = 512, HpCur = 0 }]) == "t:" + cemetery.Key &&
                 Forest("G1_6", 42, "Druid").Next(playerInArena, tangle, []) == "t:" + cemetery.Key,
                 "druid: restart in the arena, reacquire, then resume cemetery after death");
+            var retryDruid = Forest("G1_6", 100, "RetryDruid");
+            retryDruid.Next(playerInArena, tangle, [druid]);
+            retryDruid.Enter("G1_6", 101);
+            check(retryDruid.Next(playerInArena, tangle, []) == null &&
+                retryDruid.ObjectiveText == "Победите Гнилого друида" &&
+                retryDruid.Next(playerInArena, tangle, [druid with { Id = 503 }]) == "e:503",
+                "druid: checkpoint reload holds the exit until the boss reappears");
+            retryDruid.Enter("G1_6", 102);
+            check(retryDruid.Next(playerInArena, [arena with { Center = new(420, 670) }, cemetery], []) == "t:" + cemetery.Key,
+                "druid: changed arena cannot inherit a fight");
+            retryDruid.Next(playerInArena, tangle, [druid]);
+            retryDruid.Enter("G1_6", 103);
+            check(retryDruid.Next(here, tangle, []) == "t:" + cemetery.Key,
+                "druid: entry away from the arena does not force an optional fight");
             var back = Forest("G1_6", 4);
             check(back.Next(here, [intro, grave], [wrong]) == "t:" + intro.Key &&
                 back.ObjectiveKey == "backToGrelwood", "grelwood: restart loses stale entity IDs, keeps return leg");

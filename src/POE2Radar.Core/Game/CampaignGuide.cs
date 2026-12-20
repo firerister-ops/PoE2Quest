@@ -149,6 +149,7 @@ public sealed partial class CampaignGuide
         if (_character == character && _league == league) return true;
         SaveProgress();
         _character = character;
+        _druidArena = null;
         _league = league;
         _passed.Clear();
         _reached.Clear();
@@ -252,6 +253,7 @@ public sealed partial class CampaignGuide
         if (_inArea && _area == area && _instance == instance) return;
         var previous = _current?.Rule ?? _pendingTransition;
         if (_area == area) _current = null;
+        else _druidArena = null;
         // An ordinary exit is reusable. Choosing a transition never proves a rescue.
         // Old saves may still contain permanent flags for these one-way directions.
         _areas.TryGetValue(area, out var returning);
@@ -398,8 +400,18 @@ public sealed partial class CampaignGuide
                             _reached.Add(rule.Key);
         }
         ObserveTravel(player, entities);
+        // A checkpoint reload can change InstanceSequence before the druid respawns.
+        // Carry only the arena identity, never a previous entity ID or position.
+        if (_area == "G1_6" && _druidArena != null && !_legs.Contains(Fighting) && marks.Count != 0)
+        {
+            if (UniqueTile(marks, "BossArena_01") is { } arena && arena.Key == _druidArena &&
+                Vec.DistanceSquared(player, arena.Center) <= 184 * 184)
+                BeginFight();
+            _druidArena = null;
+        }
         if (FightingGoal(player, entities, out var combat))
         {
+            if (_area == "G1_6") _druidArena ??= UniqueTile(marks, "BossArena_01")?.Key;
             _current = combat;
             _nearby = null;
             _pendingTransition = null;
