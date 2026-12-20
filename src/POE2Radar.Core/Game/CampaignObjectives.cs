@@ -84,6 +84,7 @@ public sealed partial class CampaignGuide
         "G1_1" => "Войти в Клирфелл",
         "G1_town" when _origin == "G1_9" && _legs.Contains("viaPortal") && !Known("asinia") =>
             "Вернуться через портал в гробницу Азинии",
+        "G1_town" when _origin == "G1_5" && ResumeFromTown => "Вернуться в The Red Vale · соберите 3 руны",
         "G1_town" when Known("count") => "Незнакомец → акт II",
         "G1_town" when RequirementKnown("Lute") && !Known("una") && !RewardObserved("una") => "Уна · отдать лютню → книга +2",
         "G1_town" when Known("rust") && !Known("tree") => "Ренли → Уна → дерево в Грелвуде",
