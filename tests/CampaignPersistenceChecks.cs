@@ -10,13 +10,67 @@ static class CampaignPersistenceChecks
         var errorOutput = Console.Error;
         try
         {
+            var here = new V(99, 100);
+            CampaignGuide Forest(string area, uint instance, string hero = "Runner")
+            {
+                var guide = new CampaignGuide(Path.Combine(temporary, "forest"));
+                guide.SelectCharacter(hero, "League");
+                guide.Enter(area, instance);
+                return guide;
+            }
+            static Poe2Live.EntityDot Dot(string name, uint id, int x) =>
+                new(id, 0, new V(x, 100), default, default, "Metadata/Misc/" + name, 0, 0, true, 0, default, false);
+            var woods = Forest("G1_4", 1);
+            var tree = Tile("GrimtangleTransitionDown_02", 300);
+            var cave = Tile("OldForestToGrimTangle_02_metatile", 650);
+            var red = Tile("redvale_transition_02_oldforest", 140);
+            Poe2Live.Landmark[] forest = [tree, cave, red];
+            var point = Dot("Waypoint_LongActivationRadius", 10, 365);
+            var wrong = Dot("AreaTransition_Animate", 11, 140);
+            check(woods.WantsEntity(point.Metadata) && woods.Next(here, forest, []) == "t:" + tree.Key &&
+                woods.Next(tree.Center, forest, [Dot("Checkpoint", 9, 300)]) == "t:" + tree.Key,
+                "grelwood: tree guides the approach but never confirms a waypoint");
+            check(woods.Next(tree.Center, forest, [point]) == "e:10" &&
+                woods.Next(point.Grid, forest, [wrong]) == "t:" + cave.Key,
+                "grelwood: real waypoint then cave, ignoring the Red Vale transition");
+            var resumedForest = Forest("G1_4", 2);
+            check(resumedForest.Next(here, forest, [Dot("AreaTransition_Animate", 12, 628)]) == "e:12",
+                "grelwood: resume at the precise cave entrance after restart");
+            var grave = new Poe2Live.Landmark("Exit", "Exit.tdt", new V(140, 100), 1, "Cemetery of the Eternals");
+            var intro = Tile("IntroArea", 1000);
+            resumedForest.Enter("G1_6", 3);
+            var innerPoint = Dot("Waypoint", 20, 1030);
+            check(resumedForest.WantsTile(intro.Path) && resumedForest.WantsEntity(innerPoint.Metadata) &&
+                resumedForest.Next(here, [grave], [wrong]) == null && resumedForest.ObjectiveText!.Contains("точка") &&
+                resumedForest.Next(here, [intro, grave], []) == "t:" + intro.Key,
+                "grelwood: early cave never exposes the cemetery when the waypoint is missing");
+            var earlyCave = Forest("G1_6", 3);
+            check(earlyCave.Next(here, [intro, grave], [innerPoint]) == "e:20" &&
+                earlyCave.Next(innerPoint.Grid, [intro, grave], [wrong, Dot("AreaTransition_Animate", 21, 1128)]) == "e:21",
+                "grelwood: reload inside the cave, tag the waypoint and turn around");
+            var back = Forest("G1_6", 4);
+            check(back.Next(here, [intro, grave], [wrong]) == "t:" + intro.Key &&
+                back.ObjectiveKey == "backToGrelwood", "grelwood: restart loses stale entity IDs, keeps return leg");
+            back.Enter("G1_4", 5);
+            check(back.Next(here, forest, []) == "t:" + red.Key &&
+                Forest("G1_4", 6).Next(here, forest, []) == "t:" + red.Key,
+                "grelwood: both waypoints persist and unlock the normal Red Vale leg");
+            check(Forest("G1_4", 7, "Other").Next(here, forest, []) == "t:" + tree.Key,
+                "grelwood: waypoint memory is character specific");
+            back.Enter("G1_5", 8);
+            back.SetProgress("rust", true);
+            back.Enter("G1_town", 9);
+            back.Enter("G1_4", 10);
+            check(back.Next(here, forest, []) == "t:" + tree.Key, "grelwood: Rust King still unlocks the actual tree step");
+            back.Enter("G1_6", 11);
+            check(back.Next(here, [intro, grave], [innerPoint]) == "t:" + grave.Key,
+                "grelwood: later visit continues to the cemetery");
             var directory = Path.Combine(temporary, "progress");
             static Poe2Live.Landmark Tile(string name, int x) =>
                 new(name, "Metadata/Terrain/" + name + ".tdt", new V(x, 100), 1);
             var dreams = new[] { Tile("Transition_FromTrailOfWorship_01", 100),
                 Tile("Transition_FromJadePalace_01", 160), Tile("Transition_FromRedRealm_01", 240),
                 Tile("CathedralHeart_01", 101) };
-            var here = new V(99, 100);
             var first = new CampaignGuide(directory);
             check(!first.SelectCharacter("", "League") && !first.SelectCharacter("Hero", ""),
                 "persistence: incomplete identity stays unbound");

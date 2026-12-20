@@ -16,6 +16,8 @@ public sealed partial class CampaignGuide
     {
         _travelNames = _area switch
         {
+            "G1_4" => ["Waypoint_LongActivationRadius", "AreaTransition_Animate"],
+            "G1_6" => ["Waypoint", "AreaTransition_Animate"],
             "G1_5" => ["CheckpointBoss_Rustking", "QuestChestBase", "TheRustKingBoss"],
             "G1_11" or "G5_10" or "G5_15" or "G6_1" => ["AreaTransition_Animate"],
             "G3_2_2" => ["AreaTransition_Animate", "WaterLevelLeverA1", "WaterLevelLeverA3", "WaterLevelLeverA4",
@@ -57,6 +59,7 @@ public sealed partial class CampaignGuide
         };
         switch (_area)
         {
+            case "G1_6": _tileNames.Add("IntroArea"); break;
             case "G3_4": _tileNames.Add("Machinarium_Entrance_01"); break;
             case "G3_2_2": _tileNames.Add("EntranceBog_02"); break;
             case "G3_10": _tileNames.UnionWith(["UltimatumDoor_Entrance","ChaosTreasurePlatform_01"]); break;
@@ -74,6 +77,13 @@ public sealed partial class CampaignGuide
             case "G4_1_2": _tileNames.Add("GoblinCaveArena_01"); break;
         }
     }
+
+    // The early visit is a waypoint detour. The later one continues to the cemetery.
+    private bool EarlyGrelwood => Known("G1_4") && !Known("G1_5") && !Known("G1_7")
+        && !Known("rust") && !Known("spikes") && !Known("tree");
+
+    private bool WaypointDetour => _area is "G1_4" or "G1_6" && EarlyGrelwood &&
+        (_area == "G1_6" || !Known("grelwoodWaypoint") || !Known("tangleWaypoint"));
 
     private void ObserveTravel(Vec player, IReadOnlyList<Poe2Live.EntityDot> entities)
     {
@@ -100,6 +110,15 @@ public sealed partial class CampaignGuide
                 _anchors[e.Id] = new(e.Id, name, e.Grid);
                 break;
             }
+        }
+        // Persist proximity only to real waypoint objects, never to the tile or a checkpoint.
+        if (WaypointDetour)
+        {
+            bool forest = _area == "G1_4";
+            string waypoint = forest ? "Waypoint_LongActivationRadius" : "Waypoint";
+            foreach (var a in _anchors.Values)
+                if (a.Name == waypoint && Vec.DistanceSquared(player, a.Grid) <= Near * Near)
+                    _reached.Add(forest ? "grelwoodWaypoint" : "tangleWaypoint");
         }
         // Only a unique portal at the arrival point is evidence of a possible return.
         if (_area.EndsWith("_town", StringComparison.Ordinal) && _legs.Add("arrived") &&
@@ -172,6 +191,24 @@ public sealed partial class CampaignGuide
 
         switch (_area)
         {
+            case "G1_4" when WaypointDetour:
+                if (!Known("grelwoodWaypoint"))
+                    return Point(Find("Waypoint_LongActivationRadius"), "grelwoodWaypoint")
+                        ?? Mark("GrimtangleTransitionDown_02", "grelwoodWaypoint");
+                const string cave = "OldForestToGrimTangle_02_metatile";
+                if (UniqueTile(marks, cave) is not { } entry) return null;
+                return Point(Find("AreaTransition_Animate", entry.Center, 92), "tangleEntrance")
+                    ?? Mark(cave, "tangleEntrance");
+
+            case "G1_6" when WaypointDetour:
+                var wp = Find("Waypoint");
+                if (!Known("tangleWaypoint"))
+                    return Point(wp, "tangleWaypoint") ?? Mark("IntroArea", "tangleWaypoint");
+                var start = wp?.Grid ?? UniqueTile(marks, "IntroArea")?.Center;
+                if (start == null) return null;
+                return Point(Find("AreaTransition_Animate", start, 138), "backToGrelwood")
+                    ?? Mark("IntroArea", "backToGrelwood");
+
             case "G1_5":
                 if (Known("rust")) return null;
                 if (Find("TheRustKingBoss") is { } rust) return Point(rust, "rustBoss");

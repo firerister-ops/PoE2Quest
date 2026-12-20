@@ -34,11 +34,11 @@ internal sealed class QuestSession(string config) : IQuestSession
         return clients.OrderBy(c => c.Pid).ToArray();
     }
 
-    public void Run(QuestClient client, CancellationToken stop, Action<QuestView> update, Action toggleRoute)
+    public void Run(QuestClient client, CancellationToken stop, Action<QuestView> update, Action toggleRoute, Action toggleFlasks)
     {
         var log = new QuestDiagnostics(config);
         log.Start(client.Pid);
-        try { RunCore(client, stop, update, toggleRoute, log); }
+        try { RunCore(client, stop, update, toggleRoute, toggleFlasks, log); }
         catch (Exception ex) { log.Error("session", ex); throw; }
         finally { log.Stop(); }
     }
@@ -54,7 +54,7 @@ internal sealed class QuestSession(string config) : IQuestSession
         }
     }
 
-    private void RunCore(QuestClient client, CancellationToken stop, Action<QuestView> update, Action toggleRoute, QuestDiagnostics log)
+    private void RunCore(QuestClient client, CancellationToken stop, Action<QuestView> update, Action toggleRoute, Action toggleFlasks, QuestDiagnostics log)
     {
         using var process = Attach(client);
         using var game = System.Diagnostics.Process.GetProcessById(process.ProcessId);
@@ -75,7 +75,10 @@ internal sealed class QuestSession(string config) : IQuestSession
         using var route = new QuestRoute(log);
         RiverbankApproach? river = null;
         var hotkey = new RouteHotkey();
+        var flaskHotkey = new RouteHotkey();
         nint hwnd = 0, lastPlayer = 0;
+        var flasks = new AutoFlask(key => !stop.IsCancellationRequested && _settings.Flasks &&
+            OverlayNative.IsForeground(hwnd) && Input.SendInputNative.TryTap(key));
         (nint Address, uint Hash, string Code, string Character, string League) zone = default;
         Poe2Live.TerrainData? terrain = null;
         IReadOnlyList<Poe2Live.Landmark>? previousMarks = null;
@@ -95,6 +98,8 @@ internal sealed class QuestSession(string config) : IQuestSession
             var focused = OverlayNative.IsForeground(hwnd);
             if (hotkey.Pressed(focused, focused && OverlayNative.GetAsyncKeyState(RouteHotkey.Key) < 0))
                 toggleRoute();
+            bool toggle = flaskHotkey.Pressed(focused, focused && OverlayNative.GetAsyncKeyState(0x77) < 0); // F8
+            if (toggle) toggleFlasks();
             if (!window.TrackGameWindow(hwnd))
             {
                 hwnd = 0;
@@ -114,6 +119,8 @@ internal sealed class QuestSession(string config) : IQuestSession
             else
             {
                 var settings = _settings;
+                if (!toggle && focused && settings.Flasks)
+                    flasks.Tick(settings, live.PlayerVitals(player), focused, Environment.TickCount64);
                 var hash = live.AreaHash(area);
                 var code = live.AreaCode(area);
                 var character = live.PlayerName(player);

@@ -10,7 +10,10 @@ public sealed record QuestSettings(
     [property: JsonPropertyName("quests")] bool Quests = true,
     [property: JsonPropertyName("route")] bool Route = true,
     [property: JsonPropertyName("tiles")] bool Tiles = true,
-    [property: JsonPropertyName("reveal")] bool Reveal = true);
+    [property: JsonPropertyName("reveal")] bool Reveal = true,
+    [property: JsonPropertyName("autoFlask")] bool Flasks = false,
+    string Mode = "Health", int LifePct = 65, int ShieldPct = 50, int ManaPct = 30,
+    ushort LifeKey = '1', ushort ManaKey = '2', int LifeMs = 2500, int ManaMs = 2000);
 
 public sealed record Choice(string? Id, string Label)
 {
@@ -37,7 +40,7 @@ public sealed record QuestClient(int Pid, string Name, DateTime Started)
 public interface IQuestSession
 {
     QuestClient[] Clients();
-    void Run(QuestClient client, CancellationToken stop, Action<QuestView> update, Action toggleRoute);
+    void Run(QuestClient client, CancellationToken stop, Action<QuestView> update, Action toggleRoute, Action toggleFlasks);
     QuestSettings Settings { set; }
     string? Manual { set; }
 }
@@ -57,8 +60,24 @@ public partial class QuestWindow : Window
         var config = !string.IsNullOrEmpty(path) && Path.IsPathFullyQualified(path)
             ? path : Path.Combine(AppContext.BaseDirectory, "config");
         var app = new Application();
-        app.Run(new QuestWindow(config, new QuestSession(config)));
+        var window = new QuestWindow(config, new QuestSession(config));
+        if (int.TryParse(Environment.GetEnvironmentVariable("POE2QUEST_RESTART_PID"), out var pid) && pid > 0)
+            window.RestoreMinimized(pid);
+        app.Run(window);
     }
+
+    // A maintenance restart preserves the selected client without taking focus.
+    // Start remains explicit. Normal launches still show the panel in Auto mode.
+    internal void RestoreMinimized(int pid)
+    {
+        ShowActivated = false;
+        WindowState = WindowState.Minimized;
+        RefreshClients(this, EventArgs.Empty);
+        Client.SelectedItem = Client.Items.OfType<QuestClient>().FirstOrDefault(c => c.Pid == pid);
+        if (Client.SelectedIndex < 0) ShowError($"Клиент PID {pid} закрыт. Выберите другой клиент.");
+    }
+
+    private QuestSettings _saved = new();
 
     public QuestWindow(string directory, IQuestSession session)
     {
@@ -75,12 +94,22 @@ public partial class QuestWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         { ShowError(ex.Message); }
 
-        _session.Settings = settings;
+        _session.Settings = _saved = settings;
         Quests.IsChecked = settings.Quests;
         Route.IsChecked = settings.Route;
         Tiles.IsChecked = settings.Tiles;
         Reveal.IsChecked = settings.Reveal;
-        foreach (var toggle in new[] { Quests, Route, Tiles, Reveal })
+        Flasks.IsChecked = settings.Flasks;
+        Mode.ItemsSource = new[] { new Choice("Health", "Здоровье"), new Choice("EnergyShield", "Энергощит"), new Choice("Either", "Любое") };
+        Mode.SelectedIndex = settings.Mode switch { "EnergyShield" => 1, "Either" => 2, _ => 0 };
+        Mode.SelectionChanged += SaveSettings;
+        foreach (var field in new[] { LifePct, ShieldPct, ManaPct, LifeKey, ManaKey, LifeMs, ManaMs })
+        {
+            RestoreField(field);
+            field.TextChanged += SaveSettings;
+            field.LostKeyboardFocus += (_, _) => RestoreField(field);
+        }
+        foreach (var toggle in new[] { Quests, Route, Tiles, Reveal, Flasks })
         {
             toggle.Checked += SaveSettings;
             toggle.Unchecked += SaveSettings;
@@ -104,11 +133,34 @@ public partial class QuestWindow : Window
         catch (Exception ex) { ShowError(ex.Message); }
     }
 
+    private void RestoreField(System.Windows.Controls.TextBox field)
+    {
+        field.Text = field.Name switch
+        {
+            nameof(LifePct) => _saved.LifePct.ToString(),
+            nameof(ShieldPct) => _saved.ShieldPct.ToString(),
+            nameof(ManaPct) => _saved.ManaPct.ToString(),
+            nameof(LifeKey) => ((char)_saved.LifeKey).ToString(),
+            nameof(ManaKey) => ((char)_saved.ManaKey).ToString(),
+            nameof(LifeMs) => _saved.LifeMs.ToString(),
+            _ => _saved.ManaMs.ToString()
+        };
+    }
+
     private void SaveSettings(object sender, RoutedEventArgs e)
     {
+        static int Number(string text, int old, int max = int.MaxValue) =>
+            int.TryParse(text, out int n) && n >= 0 && n <= max ? n : old;
+        static ushort KeyCode(string text, ushort old) =>
+            text.Length == 1 && char.IsAsciiLetterOrDigit(text[0]) ? char.ToUpperInvariant(text[0]) : old;
         var settings = new QuestSettings(Quests.IsChecked == true, Route.IsChecked == true,
-            Tiles.IsChecked == true, Reveal.IsChecked == true);
-        _session.Settings = settings;
+            Tiles.IsChecked == true, Reveal.IsChecked == true, Flasks.IsChecked == true,
+            Mode.SelectedIndex switch { 1 => "EnergyShield", 2 => "Either", _ => "Health" },
+            Number(LifePct.Text, _saved.LifePct, 100), Number(ShieldPct.Text, _saved.ShieldPct, 100),
+            Number(ManaPct.Text, _saved.ManaPct, 100), KeyCode(LifeKey.Text, _saved.LifeKey),
+            KeyCode(ManaKey.Text, _saved.ManaKey), Number(LifeMs.Text, _saved.LifeMs), Number(ManaMs.Text, _saved.ManaMs));
+        if (_saved == settings) return;
+        _session.Settings = _saved = settings;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
@@ -151,13 +203,13 @@ public partial class QuestWindow : Window
         ShowError("");
         try
         {
-            void ToggleRoute() => Dispatcher.InvokeAsync(() =>
+            void Toggle(System.Windows.Controls.CheckBox box) => Dispatcher.InvokeAsync(() =>
             {
                 if (_running == owner && !owner.IsCancellationRequested)
-                    Route.IsChecked = Route.IsChecked != true;
+                    box.IsChecked = box.IsChecked != true;
             });
             await Task.Factory.StartNew(() => _session.Run(client, owner.Token, view =>
-                Dispatcher.InvokeAsync(() => { if (_running == owner) UpdateView(view); }), ToggleRoute),
+                Dispatcher.InvokeAsync(() => { if (_running == owner) UpdateView(view); }), () => Toggle(Route), () => Toggle(Flasks)),
                 CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
         catch (Exception ex) { ShowError(ex.Message); }

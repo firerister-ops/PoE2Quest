@@ -17,18 +17,19 @@ internal static class QuestWindowChecks
         public QuestSettings Settings { get; set; } = new();
         public string? Manual { get; set; }
         public Action<QuestView>? Publish;
-        public Action? ToggleRoute;
+        public Action? ToggleRoute, ToggleFlasks;
         public bool Fail;
         public QuestClient[] Available = [];
         public QuestClient? LastClient;
         public QuestClient[] Clients() => Available;
-        public void Run(QuestClient client, CancellationToken stop, Action<QuestView> update, Action toggleRoute)
+        public void Run(QuestClient client, CancellationToken stop, Action<QuestView> update, Action toggleRoute, Action toggleFlasks)
         {
             LastClient = client;
             if (client != QuestClient.Automatic)
                 client.VerifyStart(Available.FirstOrDefault(c => c.Pid == client.Pid)?.Started);
             if (Fail) throw new InvalidOperationException("Игра Path of Exile 2 не найдена.");
             ToggleRoute = toggleRoute;
+            ToggleFlasks = toggleFlasks;
             Publish = update;
             update(new("Тестовый герой", "Cemetery of the Eternals", "Asinia",
                 [Choice.Automatic, new("t:one", "Asinia"), new("t:two", "Mausoleum")]));
@@ -40,6 +41,38 @@ internal static class QuestWindowChecks
     {
         if (!success) throw new Exception(label);
         Console.WriteLine("OK " + label);
+    }
+
+    private static void FlaskChecks()
+    {
+        var taps = new List<ushort>();
+        var service = new AutoFlask(key => { taps.Add(key); return true; });
+        Check(System.Text.Json.JsonSerializer.Deserialize<QuestSettings>(
+            """{"quests":true,"route":false,"tiles":true,"reveal":true}""") == new QuestSettings(Route: false),
+            "flasks: upgrading an old config keeps the line setting and leaves flasks disabled");
+        var enabled = new QuestSettings(Flasks: true);
+        var low = new Poe2Live.Vitals(64,100,29,100,0,0);
+        service.Tick(new(),low,true,0);
+        service.Tick(enabled,low,false,0);
+        service.Tick(enabled,null,true,0);
+        service.Tick(enabled,low with { HpCur = 0 },true,0);
+        service.Tick(enabled,low with { HpCur = 65, ManaCur = 30 },true,0);
+        Check(taps.Count == 0,"flasks: disabled, background, missing, dead and equal thresholds stay idle");
+        service.Tick(enabled,low,true,0);
+        service.Tick(enabled,low,true,1999);
+        Check(taps.SequenceEqual(new ushort[]{'1','2'}),"flasks: both low, cooldown blocks repeats");
+        service.Tick(enabled,low,true,2000);
+        service.Tick(enabled,low,true,2500);
+        Check(taps.SequenceEqual(new ushort[]{'1','2','2','1'}),"flasks: independent cooldowns");
+        taps.Clear();
+        var shield = enabled with { Mode = "EnergyShield", LifeKey = 'Q', ManaPct = 0 };
+        service.Tick(shield,low,true,5000);
+        Check(taps.Count == 0,"flasks: absent shield ignored");
+        var hurt = low with { HpCur = 98, EsCur = 49, EsUnreserved = 100 };
+        service.Tick(shield,hurt,true,5000);
+        service.Tick(shield with { Mode = "Either" },hurt,true,7500);
+        service.Tick(shield with { Mode = "Either" },low,true,10000);
+        Check(taps.SequenceEqual(new ushort[]{'Q','Q','Q'}),"flasks: ES, either and custom key");
     }
 
     [STAThread]
@@ -143,6 +176,16 @@ internal static class QuestWindowChecks
         }
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         Shot("idle");
+        var options = Control<Expander>("FlaskOptions");
+        Check(!options.IsExpanded && !fake.Settings.Flasks && fake.Settings.LifeKey == '1' &&
+            fake.Settings.ManaKey == '2', "flasks: disabled and collapsed by default");
+        options.IsExpanded = true;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Shot("flasks");
+        Check(Control<ComboBox>("Mode").SelectedIndex == 0 && Control<TextBox>("LifePct").Text == "65"
+            && Control<TextBox>("ShieldPct").Text == "50" && Control<TextBox>("ManaPct").Text == "30",
+            "flasks: original thresholds");
+        options.IsExpanded = false;
         var firstClient = new QuestClient(12840, "PathOfExile", DateTime.UnixEpoch);
         var secondClient = new QuestClient(55214, "PathOfExileSteam", DateTime.UnixEpoch);
         var clients = Control<ComboBox>("Client");
@@ -195,6 +238,11 @@ internal static class QuestWindowChecks
             "hotkey: ignore background and a key held on focus");
         Check(key.Pressed(true, true) && !key.Pressed(true, true) && !key.Pressed(true, false)
             && key.Pressed(true, true), "hotkey: one toggle per press");
+        fake.ToggleFlasks!();
+        await Until(() => fake.Settings.Flasks);
+        Check(Control<CheckBox>("Flasks").IsChecked == true, "flasks: F8 updates toggle");
+        fake.ToggleFlasks();
+        await Until(() => !fake.Settings.Flasks);
         var original = fake.Settings;
         fake.ToggleRoute!();
         await Until(() => !fake.Settings.Route);
@@ -245,6 +293,25 @@ internal static class QuestWindowChecks
         window.Close();
         await Until(() => !window.IsVisible);
         Check(true, "closing cancels active session");
+
+        var saved = new QuestWindow(directory, fake);
+        saved.RestoreMinimized(secondClient.Pid);
+        Check(!saved.ShowActivated && saved.WindowState == WindowState.Minimized &&
+            (saved.Client.SelectedItem as QuestClient)?.Pid == secondClient.Pid,
+            "restart: retain selected PID without activation");
+        saved.Mode.SelectedIndex = 2;
+        saved.LifeKey.Text = "Q";
+        saved.ManaKey.Text = "E";
+        saved.LifeMs.Text = "1234";
+        saved.ManaMs.Text = "999";
+        saved.ShieldPct.Text = "44";
+        saved.Flasks.IsChecked = true;
+        saved.Close();
+        var reopened = new QuestWindow(directory, fake);
+        Check(fake.Settings is { Flasks: true, Mode: "Either", LifeMs: 1234, ManaMs: 999,
+            ShieldPct: 44, LifeKey: 81, ManaKey: 69 }, "flasks: edited settings survive restart");
+        reopened.Close();
+        FlaskChecks();
 
         var tile = new Poe2Live.Landmark("Arena","Area/Arena.tdt",new Vec(52,42),1,"Arena");
         var objective = QuestSession.Resolve("t:"+tile.Key, [tile], []);
@@ -326,7 +393,7 @@ internal static class QuestWindowChecks
         }
         finally { anchor.Close(); }
         var types = typeof(QuestWindow).Assembly.GetTypes();
-        Check(!types.Any(t => t.Name is "RadarApp" or "ApiServer" or "SendInputNative" or "PriceBook"
+        Check(!types.Any(t => t.Name is "RadarApp" or "ApiServer" or "PriceBook"
             or "AtlasIconCache" or "DashboardHtml"), "quest assembly excludes the full application modules");
     }
 }

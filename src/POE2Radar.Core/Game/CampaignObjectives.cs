@@ -95,6 +95,11 @@ public sealed partial class CampaignGuide
         "G1_town" when Known("asinia") && !Known("draven") => "Кладбище → мавзолей Дрейвена → ворота",
         "G1_town" when Known("G1_7") => "Кладбище → мавзолей и гробница → ворота",
         "G1_town" when Known("tree") => "Грелвуд → Мрачная чаща",
+        "G1_4" when WaypointDetour => !Known("grelwoodWaypoint")
+            ? "Путевая точка у Дерева душ" : "Войти в The Grim Tangle за путевой точкой",
+        "G1_6" when WaypointDetour => !Known("tangleWaypoint")
+            ? "Путевая точка The Grim Tangle" : "Вернуться в Грелвуд → The Red Vale",
+        "G1_town" when EarlyGrelwood && !Known("tangleWaypoint") => "Грелвуд → путевые точки → The Red Vale",
         "G1_town" when Known("G1_4") => "Грелвуд → Красная долина → Ржавый король",
         "G1_town" => "Выйти в Clearfell",
         "G1_5" when Known("rust") => "Забрать шипы → Ренли в лагере",

@@ -397,6 +397,16 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return signal.Id;
         }
+        // Missing detour anchors must not expose the later Red Vale / cemetery exit.
+        if (WaypointDetour)
+        {
+            _current = Travel(player, marks, entities);
+            _pendingTransition = null;
+            _nearby = null;
+            ObjectiveText = Describe(_current?.Rule);
+            SaveProgress();
+            return _current?.Id;
+        }
         var result = NextGoal(player, marks, entities);
         if (_current?.Rule.Key is "freythorn" or "farm" or "templar" or "den" or "cradle" or "square" &&
             RefineExit(player, _current) is { } precise)

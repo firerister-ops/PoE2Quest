@@ -54,6 +54,12 @@
     </Setter.Value>
    </Setter>
   </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="Background" Value="#101315"/><Setter Property="Foreground" Value="#ECEEEF"/>
+   <Setter Property="BorderBrush" Value="#384048"/><Setter Property="CaretBrush" Value="#E6EAED"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="TextAlignment" Value="Center"/>
+   <Setter Property="Height" Value="26"/><Setter Property="Margin" Value="3,2"/>
+  </Style>
   <Style TargetType="ComboBoxItem">
    <Setter Property="Foreground" Value="#E6EAED"/>
    <Setter Property="Template">
@@ -70,8 +76,8 @@
   </Style>
  </Window.Resources>
  <Border BorderBrush="#2B3036" BorderThickness="1">
-  <StackPanel>
-   <Grid Height="42" Background="#0F1113" MouseLeftButtonDown="DragHeader">
+  <DockPanel>
+   <Grid DockPanel.Dock="Top" Height="42" Background="#0F1113" MouseLeftButtonDown="DragHeader">
     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
     <StackPanel Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center">
      <Path Stroke="#D5B270" StrokeThickness="1.5" StrokeLineJoin="Round" Data="M 8,0 L 16,8 8,16 0,8 Z M 5,11 L 7,7 11,5 9,9 Z"/>
@@ -80,6 +86,8 @@
     <Button Grid.Column="1" AutomationProperties.Name="Свернуть" Click="MinimizeWindow"><Path Stroke="#9EACB9" StrokeThickness="1.6" Data="M0,5 H12"/></Button>
     <Button Grid.Column="2" Margin="0,0,7,0" AutomationProperties.Name="Закрыть" Click="CloseWindow"><Path Stroke="#9EACB9" StrokeThickness="1.5" Data="M0,0 L11,11 M11,0 L0,11"/></Button>
    </Grid>
+   <ScrollViewer MaxHeight="494" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <StackPanel>
    <Grid Margin="15,11,15,12">
     <Grid.ColumnDefinitions><ColumnDefinition Width="94"/><ColumnDefinition/></Grid.ColumnDefinitions>
     <Grid.RowDefinitions><RowDefinition Height="24"/><RowDefinition Height="24"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -96,6 +104,35 @@
      <CheckBox x:Name="Route" Content="Линия маршрута"/>
      <CheckBox x:Name="Tiles" Content="Тайлы на карте"/>
      <CheckBox x:Name="Reveal" Content="Раскрытие карты"/>
+     <CheckBox x:Name="Flasks" Content="Автофласк · F8"/>
+     <Expander x:Name="FlaskOptions" Header="Настройки флаконов" Foreground="#D9B575" Margin="0,1,0,4">
+      <Grid Margin="0,6,0,1" TextElement.Foreground="#E5E8EB">
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="50"/><ColumnDefinition Width="70"/><ColumnDefinition Width="74"/></Grid.ColumnDefinitions>
+       <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition Height="24"/><RowDefinition Height="30"/><RowDefinition Height="30"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+       <Grid.Resources>
+        <Style TargetType="TextBlock">
+         <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="3,0"/>
+         <Setter Property="FontSize" Value="12"/>
+        </Style>
+       </Grid.Resources>
+       <TextBlock Text="Режим"/>
+       <ComboBox x:Name="Mode" Grid.Column="1" Grid.ColumnSpan="3" AutomationProperties.Name="Режим" Height="29" Foreground="#E6EAED"
+                 Template="{Binding Template,ElementName=Target}" DisplayMemberPath="Label" Margin="3,0" MaxDropDownHeight="120"/>
+       <TextBlock Grid.Row="1" Grid.Column="1" Text="%" HorizontalAlignment="Center"/>
+       <TextBlock Grid.Row="1" Grid.Column="2" Text="Клавиша" HorizontalAlignment="Center"/>
+       <TextBlock Grid.Row="1" Grid.Column="3" Text="Пауза, мс" HorizontalAlignment="Center"/>
+       <TextBlock Grid.Row="2" Text="Здоровье"/>
+       <TextBox x:Name="LifePct" Grid.Row="2" Grid.Column="1" MaxLength="3" AutomationProperties.Name="Здоровье, %"/>
+       <TextBox x:Name="LifeKey" Grid.Row="2" Grid.Column="2" Grid.RowSpan="2" MaxLength="1" CharacterCasing="Upper" AutomationProperties.Name="Клавиша жизни"/>
+       <TextBox x:Name="LifeMs" Grid.Row="2" Grid.Column="3" Grid.RowSpan="2" AutomationProperties.Name="Интервал жизни, мс"/>
+       <TextBlock Grid.Row="3" Text="Энергощит"/>
+       <TextBox x:Name="ShieldPct" Grid.Row="3" Grid.Column="1" MaxLength="3" AutomationProperties.Name="Энергощит, %"/>
+       <TextBlock Grid.Row="4" Text="Мана"/>
+       <TextBox x:Name="ManaPct" Grid.Row="4" Grid.Column="1" MaxLength="3" AutomationProperties.Name="Мана, %"/>
+       <TextBox x:Name="ManaKey" Grid.Row="4" Grid.Column="2" MaxLength="1" CharacterCasing="Upper" AutomationProperties.Name="Клавиша маны"/>
+       <TextBox x:Name="ManaMs" Grid.Row="4" Grid.Column="3" AutomationProperties.Name="Интервал маны, мс"/>
+      </Grid>
+     </Expander>
     </StackPanel>
    </Border>
    <StackPanel Margin="14,10,14,14">
@@ -134,6 +171,8 @@
     <TextBlock x:Name="Error" TextWrapping="Wrap" Foreground="#E2B777" Margin="1,9,0,0" Visibility="Collapsed"/>
     <Button x:Name="Start" Content="Старт" Foreground="#131619" Background="#E9E8E4" FontWeight="SemiBold" Width="100" Height="33" HorizontalAlignment="Right" Margin="0,13,0,0" Click="ToggleSession"/>
    </StackPanel>
-  </StackPanel>
+   </StackPanel>
+   </ScrollViewer>
+  </DockPanel>
  </Border>
 </Window>
