@@ -6,6 +6,24 @@ public sealed partial class CampaignGuide
     public string? ObjectiveText { get; private set; }
     private readonly HashSet<string> _held = new();
 
+    // Inventory history survives consumption, hand-in and login. A unique item
+    // retires the fight, never a reward grant or a subsequent interaction.
+    private void RestoreBossProgress()
+    {
+        if (_items.Contains("GraveyardKey2")) _passed.Add("draven");
+        if (_items.Contains("GraveyardKey1")) _passed.Add("asinia");
+        if (_items.Contains("SpiritDraught1")) _passed.Add("mists");
+        if (_items.Contains("RunedArtifact1") && _items.Contains("RunedArtifact2") && _items.Contains("RunedArtifact3"))
+            _passed.Add("rust");
+        if (_items.Contains("ZigguratDoorKey")) _passed.Add("queen");
+        if (_items.Contains("Verisium") || _items.Contains("VerisiumSpikes")) _passed.Add("CaptainRothBoss");
+        if (_items.Contains("BlankTattoo4"))
+        {
+            _passed.Add("totems");
+            _passed.Add("yama");
+        }
+    }
+
     public void ObserveItems(IEnumerable<string> items)
     {
         if (!_inArea) return;
@@ -15,6 +33,14 @@ public sealed partial class CampaignGuide
         _held.UnionWith(items);
         if (previous != null && !_held.Contains(previous)) ObserveItemChange(previous);
         _items.UnionWith(_held);
+        RestoreBossProgress();
+        if (Boss is { } boss && _passed.Contains(boss.Key)) _fighting = false;
+        if (_area == "G4_4_2" && Known("BlankTattoo4"))
+        {
+            if (_current?.Rule.Key.StartsWith("totems/", StringComparison.Ordinal) == true) _current = null;
+            _nearby = null;
+        }
+        if (_area == "G1_12" && Known("SpiritDraught1")) _nearby = null;
         if (_held.Contains("Spikes"))
         {
             _passed.Add("spikes");
@@ -117,6 +143,7 @@ public sealed partial class CampaignGuide
         "G1_8" when Known("draven") => "Выход из мавзолея → кладбище",
         "G1_9" when Known("asinia") => "Выход из гробницы → кладбище",
         "G1_8" or "G1_9" when key == null => "Победить босса и вернуться через выход",
+        "G1_12" when Known("SpiritDraught1") => null,
         "G1_12" => "Три ритуала → Король → череп +30 духа",
         "G2_town" => Caravan(),
         "G2_3a" => "Вернуться в караван → каменоломня Маудун",
@@ -164,8 +191,10 @@ public sealed partial class CampaignGuide
         "G4_11_2" when Known("tribe") => "После боя → Кингсмарш → Ориат",
         "G4_2_2" when Known("BlindBeastSkillBook") || Known("tujen") => Kingsmarch(),
         "G4_2_2" when Known("JourneyEndAfflictionDemonBoss") => "Туджен · забрать и применить книгу +2",
+        "G4_2_2" when _held.Contains("Verisium") && !Known("VerisiumSpikes") => "Данниг → шипы из веризия",
         "G4_2_2" => "Dark Mists → Омнифобия → Туджен",
         "G4_4_1" when !Known("navali") => "Дар Навали +5% маны → Залы мёртвых",
+        "G4_4_2" when Known("BlankTattoo4") => "Испытание предков → Навали",
         "G4_4_2" => "Три татуировки → Яма → испытание предков",
         "G4_4_3" => "Завершить испытание → применить книгу +2",
         "G4_5_1" when _legs.Contains("local/unlocked") && !_legs.Contains("local/statue") =>

@@ -436,6 +436,7 @@ public sealed partial class CampaignGuide
                 return Point(captain, "captain", "Капитан · " + Kingsmarch())
                     ?? Mark("KalguurShip_Town_01_ghost", "ship", "К причалу · " + Kingsmarch());
             case "G4_2_2":
+                if (_held.Contains("Verisium") && !Known("VerisiumSpikes")) return null;
                 if (Known("JourneyEndAfflictionDemonBoss") || Known("darkMists") || Known("BlindBeastSkillBook")) return null;
                 if (Find("TujenJourneysEndSummon") is { } tujen && Vec.Distance(player, tujen.Grid) < 184 &&
                     Point(tujen, "tujenSummon", "Туджен · Dark Mists", 17) is { } summon) return summon;

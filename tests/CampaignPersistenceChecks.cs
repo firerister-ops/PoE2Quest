@@ -62,6 +62,105 @@ static class CampaignPersistenceChecks
             var wrongGate = Dot("AreaTransition_Animate", 52, 1014) with { Grid = new(1014.5f, 792.5f) };
             var signet = Dot("RingOfTheCount", 800, 900) with { Metadata = "Metadata/Items/QuestItems/Gallows/RingOfTheCount" };
             Poe2Live.Landmark[] graveyard = [cemeteryArena, huntingExit, Tile("mausoleum_01", 1127), Tile("tomb_01", 1610)];
+            // Restore actual pickups even if the death or arena approach was never streamed.
+            foreach (var (zone, label, monster, item, exitName) in new[]
+            {
+                ("G1_8", "MausoleumBoss_ArenaFloor", "HusbandMonster", "GraveyardKey2", "ExitTransition_Mausoleum"),
+                ("G1_9", "Asinia", "WifeMonster", "GraveyardKey1", "ExitTransition_Tomb")
+            })
+            {
+                var arenaMark = Tile("crypt", 280) with { CuratedName = label };
+                var guardian = Dot(monster, 11, 130) with { HpMax = 100, HpCur = 20 };
+                var doorway = Dot(exitName, 12, 240);
+                var crypt = Forest(zone, 101, monster);
+                check(crypt.Next(here, [arenaMark], [guardian, doorway]) == "t:" + arenaMark.Key,
+                    "crypt: live guardian blocks exit " + monster);
+                crypt.ObserveItems([item]);
+                check(crypt.Next(here, [arenaMark], [guardian, doorway]) == "e:12",
+                    "crypt: key overrides stale life " + monster);
+                crypt.Enter("", 0);
+                crypt.Enter(zone, 101);
+                check(crypt.Next(here, [arenaMark], []) == null &&
+                    crypt.Next(here, [arenaMark], [doorway]) == "e:12", "crypt: wait for exit after login " + monster);
+                var deadGuard = Forest(zone, 102, monster + "Dead");
+                deadGuard.Next(here, [arenaMark], [guardian with { HpCur = 0 }]);
+                check(Forest(zone, 103, monster + "Dead").Next(here, [arenaMark], []) == null &&
+                    Forest(zone, 103, monster).Next(here, [arenaMark], []) == null,
+                    "crypt: death alone and key alone survive restart " + monster);
+            }
+            var graveKeys = Forest("G1_7", 104, "Keys");
+            graveKeys.ObserveItems(["GraveyardKey1", "GraveyardKey2"]);
+            check(Forest("G1_7", 104, "Keys").Next(here, graveyard, []) == "t:" + cemeteryArena.Key,
+                "crypt: skip both tombs with two keys");
+
+            var allRunes = Forest("G1_5", 105, "JustRunes");
+            var rustChest = Dot("QuestChestBase", 30, 200);
+            allRunes.ObserveItems(["RunedArtifact3", "RunedArtifact1"]);
+            check(allRunes.Next(here, [], [rustChest]) == "e:30" && allRunes.TravelCue() == null,
+                "rust: two runes including the third do not complete the encounter");
+            allRunes.ObserveItems(["RunedArtifact1", "RunedArtifact2", "RunedArtifact3"]);
+            var renlyGuide = Forest("G1_5", 106, "JustRunes");
+            check(renlyGuide.Next(here, [], [rustChest]) == null && renlyGuide.TravelCue()?.Label == "В город · Ренли",
+                "rust: restore Renly with all three runes without seeing death");
+
+            var mistMark = Tile("ritual", 300) with { CuratedName = "The King in the Mists (30 Spirit + Spirit Gem Level 4)" };
+            var ritual = Forest("G1_12", 107, "Skull");
+            ritual.Next(here, [mistMark], []);
+            ritual.ObserveItems(["SpiritDraught1"]);
+            check(ritual.Next(here, [mistMark], []) == null && ritual.ObjectiveText == "Разбить череп +30 духа" &&
+                !ritual.RewardObserved("mists"), "Freythorn: keep use instruction without claiming spirit");
+            ritual.ObserveItems([]);
+            var freythornBranch = Tile("freythornBranch", 220) with { CuratedName = "Freythorn" };
+            var farmGate = Tile("Bramble_Cnr_transition_01", 440);
+            check(Forest("G1_11", 108, "Skull").Next(here, [freythornBranch, farmGate], []) == "t:" + farmGate.Key,
+                "Freythorn: do not send the character back after consuming the skull");
+
+            var manor = Forest("G1_15", 109, "Gargoyle");
+            var gargoyle = Tile("gargoyle", 410) with { CuratedName = "Candlemass (+20 Max Life)" };
+            var throne = Tile("throne", 540) with { CuratedName = "Throne of the Wolf" };
+            var lifeDrop = Dot("life", 41, 128) with { Metadata = "Metadata/Items/QuestItems/Gallows/Act1/ManorGargoyleDrop" };
+            check(manor.Next(here, [gargoyle, throne], []) == "t:" + gargoyle.Key &&
+                manor.Next(here, [gargoyle, throne], [lifeDrop]) == "e:41" &&
+                manor.Next(here, [gargoyle, throne], []) == "t:" + throne.Key &&
+                manor.Next(here, [gargoyle, throne], [lifeDrop]) == "e:41", "Candlemass: no arena bounce between drop and bag");
+            manor.ObserveItems(["ManorGargoyleDrop"]);
+            check(Forest("G1_15", 109, "Gargoyle").Next(here, [gargoyle, throne], []) == "t:" + throne.Key,
+                "Candlemass: restore count");
+
+            var queenMark = Tile("filth", 280) with { CuratedName = "Queen of Filth" };
+            var apex = Forest("G3_11", 110, "Idol");
+            apex.Next(here, [queenMark], []);
+            apex.ObserveItems(["ZigguratDoorKey"]);
+            check(apex.Next(here, [queenMark], []) == null && apex.TravelCue()?.Label == "В город · Альва" &&
+                Forest("G3_11", 110, "Idol").Next(here, [queenMark], []) == null,
+                "apex: idol overrides selected arena and retires it before the next bag poll");
+
+            var captainMark = Tile("BossArena_02", 400);
+            var captainEntry = Dot("ArenaQuestPortal", 51, 330);
+            var nearbyTujen = Dot("TujenJourneysEndSummon", 52, 200);
+            var ingotGuide = Forest("G4_2_2", 111, "Ingots");
+            ingotGuide.ObserveItems(["Verisium"]);
+            check(ingotGuide.Next(here, [captainMark], [captainEntry, nearbyTujen]) == null && ingotGuide.TravelCue()?.Label == "В город · Данниг" &&
+                Forest("G4_2_2", 112, "Ingots").Next(here, [captainMark], [captainEntry]) == null, "captain: ingots before Tujen");
+            var withSpikes = Forest("G4_2_2", 113, "SpikesOnly");
+            withSpikes.ObserveItems(["VerisiumSpikes"]);
+            check(withSpikes.Next(here, [captainMark], [captainEntry]) == null &&
+                Forest("G4_2_2", 113, "SpikesOnly").Next(here, [captainMark], [nearbyTujen]) == "e:52",
+                "captain: spikes alone reopen Tujen without repeating the arena");
+
+            var coinHall = Forest("G4_4_2", 114, "SilverCoin");
+            var yamaMark = Tile("white", 420) with { CuratedName = "Boss - Yama" };
+            var silverCoin = Dot("coin", 61, 190) with { Metadata = "Metadata/Items/QuestItems/Gallows/Act4/BlankTattoo4" };
+            coinHall.SetProgress("totems", true);
+            coinHall.ObserveItems(["BlankTattoo3"]);
+            check(coinHall.Next(here, [yamaMark], []) == "t:" + yamaMark.Key &&
+                coinHall.Next(here, [yamaMark], [silverCoin]) == "e:61", "Yama: third tattoo is not the silver coin");
+            coinHall.ObserveItems(["BlankTattoo4"]);
+            var trialMarks = new[] { 200, 300, 400 }.Select(x => Tile("trial", x) with { CuratedName = "3 Test Areas" }).ToArray();
+            check(coinHall.Next(here, [yamaMark], []) == null && coinHall.ObjectiveText!.Contains("Навали") &&
+                Forest("G4_4_2", 115, "SilverCoin").Next(here, [.. trialMarks, yamaMark], []) == null,
+                "Yama: coin retires fight and trials across instances");
+
             var countGuide = Forest("G1_7", 70, "Signet");
             check(countGuide.WantsTile(huntingExit.Path) && countGuide.WantsEntity(lach.Metadata) &&
                 countGuide.WantsEntity(signet.Metadata) && countGuide.WantsEntity(wrongGate.Metadata) &&
@@ -431,6 +530,23 @@ static class CampaignPersistenceChecks
             hideaway.Enter("G5_town", 6);
             check(hideaway.Next(here, [], []) == null && hideaway.ObjectiveText!.Contains("+5% HP") &&
                 hideaway.ObjectiveText.Contains("Cedrus"), "persistence: both Hideaway reminders survive a restart");
+
+            var oldIdol = Path.Combine(temporary, "old-idol");
+            var oldApex = new CampaignGuide(oldIdol);
+            oldApex.SelectCharacter("Explorer", "League");
+            oldApex.Enter("G3_11", 1);
+            File.WriteAllText(Directory.GetFiles(oldIdol).Single(), """
+                {"character":"Explorer","league":"League","area":"G3_11","pending":"queen","passed":[],"reached":[],"items":["ZigguratDoorKey"]}
+                """);
+            var restoredApex = new CampaignGuide(oldIdol);
+            restoredApex.SelectCharacter("Explorer", "League");
+            restoredApex.Enter("G3_11", 2);
+            check(restoredApex.Next(here, [queenMark], []) == null && !restoredApex.RewardObserved("queen"),
+                "persistence: dev.14 item history alone overrides a stale arena before any inventory poll");
+            restoredApex.SelectCharacter("Explorer", "OtherLeague");
+            restoredApex.Enter("G3_11", 2);
+            check(restoredApex.Next(here, [queenMark], []) == "t:" + queenMark.Key,
+                "persistence: old idol does not cross leagues");
 
             var oldFight = Path.Combine(temporary, "old-fight");
             var fight = new CampaignGuide(oldFight);

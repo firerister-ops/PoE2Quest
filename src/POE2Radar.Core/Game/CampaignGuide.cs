@@ -197,6 +197,7 @@ public sealed partial class CampaignGuide
                 // Old saves counted the tree tile as a completed interaction.
                 if (_reached.Remove("tree") && _visited.Contains("G1_7")) _passed.Add("tree");
                 _items.UnionWith(saved.Items ?? []);
+                RestoreBossProgress();
                 _area = saved.Area;
                 _instance = saved.Instance;
                 _origin = saved.Origin ?? "";
@@ -724,6 +725,8 @@ public sealed partial class CampaignGuide
     private bool Done(Rule rule) => RewardObserved(rule.Key) || rule.Key switch
     {
         "draven" or "asinia" or "gate" when _area == "G1_7" && RequirementKnown("lachlann") => true,
+        "mausoleum" when Known("draven") => true,
+        "tomb" when Known("asinia") => true,
         "mausoleumExit" or "tombExit" when _fighting => true,
         "tujen" when DarkMistsPending => true,
         "darkMists" when Known("JourneyEndAfflictionDemonBoss") || Known("BlindBeastSkillBook") => true,

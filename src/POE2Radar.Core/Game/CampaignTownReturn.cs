@@ -12,7 +12,7 @@ public sealed partial class CampaignGuide
         && _origin[1] == _area[1] && _origin switch
         {
             "G1_1" or "G2_1" or "G2_3a" or "G3_1" or "G3_10_Airlock" or "G5_1" => false,
-            "G1_5" => !Known("rust") && !Known("spikes") && !Known("RunedArtifact3"),
+            "G1_5" => !Known("rust") && !Known("spikes"),
             "G1_8" => !Known("draven") && !Known("GraveyardKey2"),
             "G1_9" => !Known("asinia") && !Known("GraveyardKey1"),
             "G1_12" => !Known("mists") && !Known("SpiritDraught1"),
@@ -85,6 +85,6 @@ public sealed partial class CampaignGuide
 
     public string? SearchHint => !IsCampaign || _suppressed ? null :
         TreePending ? TreeHint :
-        _area == "G1_5" && !Known("rust") && !Known("RunedArtifact3") && _current == null && _nearby == null
+        _area == "G1_5" && !Known("rust") && _current == null && _nearby == null
             ? "Ищите ржавые обелиски · соберите 3 руны" : null;
 }

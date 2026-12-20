@@ -38,6 +38,7 @@ public sealed partial class CampaignGuide
         ["G3_16"] = new() { ["AggoratDagger"] = "жертвенный кинжал" },
         ["G4_2_2"] = new() { ["Verisium"] = "веризий для Даннига" },
         ["G4_3_1"] = new() { ["GreatWhiteOneDrop"] = "плавник для Кайманы" },
+        ["G4_4_2"] = new() { ["BlankTattoo4"] = "серебряную монету" },
         ["G4_5_1"] = new() { ["PrisonKey"] = "ключ от часовни" },
         ["G5_8_2"] = new() { ["SpiritDraught3"] = "череп · +40 духа" },
         ["G5_4"] = new() { ["DwarvenPipeBossSkillBook"] = "книгу Армандо · +2" }
@@ -66,9 +67,9 @@ public sealed partial class CampaignGuide
                 best = distance;
                 drop = Signal(e, "pickup/" + item, "Подобрать " + label);
             }
-            // Kabala's last recorded health sample is positive. Her unique drop
-            // retires only the arena direction, including the gap before the bag poll.
+            // A unique drop retires the arena even before the next bag snapshot.
             if (drop?.Rule.Key == "pickup/SerpentClanCasterBossDrop") _reached.Add("kabala");
+            if (drop?.Rule.Key == "pickup/ManorGargoyleDrop") _reached.Add("candlemass");
             if (drop != null) return drop;
         }
         if (_fighting && Boss is { } boss)
