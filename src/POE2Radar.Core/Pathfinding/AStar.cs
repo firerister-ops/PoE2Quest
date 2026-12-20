@@ -89,8 +89,9 @@ public sealed class AStar
                         minimumDistance = Math.Min(minimumDistance, (x-gx)*(x-gx)+(y-gy)*(y-gy));
         if (minimumDistance == int.MaxValue && blockedGoal) return Failed("blocked-goal-window");
 
-        unchecked { _currentGen++; }
-        if (_currentGen == 0) { Array.Clear(_generation); _currentGen = 1; }
+        // A positive stamp is open, its negative is closed for this search.
+        if (_currentGen == int.MaxValue) { Array.Clear(_generation); _currentGen = 0; }
+        _currentGen++;
 
         var open = new PriorityQueue<int, float>();
         var startIdx = sy * _width + sx;
@@ -102,9 +103,17 @@ public sealed class AStar
         open.Enqueue(startIdx, Heuristic(sx, sy, gx, gy));
 
         var bestIdx = -1; var bestDistance = int.MaxValue;
-        var dequeued = 0;
-        while (open.TryDequeue(out var currentIdx, out _) && dequeued++ < maxNodes)
+        var expanded = 0;
+        while (open.TryDequeue(out var currentIdx, out _))
         {
+            // Improving a cell enqueues it again. Its older queue entries must
+            // neither expand the same neighbours nor consume the node budget.
+            if (_generation[currentIdx] == -_currentGen) continue;
+            if (expanded >= maxNodes)
+                return bestIdx >= 0 ? ReconstructPath(bestIdx, _gScore[bestIdx]) : Failed("node-budget");
+            expanded++;
+            _generation[currentIdx] = -_currentGen;
+
             if (!blockedGoal && currentIdx == goalIdx)
                 return ReconstructPath(currentIdx, _gScore[currentIdx]);
 
@@ -124,13 +133,15 @@ public sealed class AStar
                 var ny = cy + dy;
                 if ((uint)nx >= (uint)_width || (uint)ny >= (uint)_height) continue;
 
+                var nIdx = ny * _width + nx;
+                if (_generation[nIdx] == -_currentGen) continue;
+
                 var cellValue = pf.Read(nx, ny);
                 if (cellValue == 0) continue;
                 if (dx != 0 && dy != 0 && (pf.Read(cx + dx, cy) == 0 || pf.Read(cx, cy + dy) == 0)) continue;
 
                 var stepCost  = flatCost ? baseCost : baseCost * (6 - cellValue);
                 var tentative = currentG + stepCost;
-                var nIdx = ny * _width + nx;
 
                 var seen = _generation[nIdx] == _currentGen;
                 if (seen && tentative >= _gScore[nIdx]) continue;
@@ -143,8 +154,7 @@ public sealed class AStar
         }
 
         if (bestIdx >= 0) return ReconstructPath(bestIdx, _gScore[bestIdx]);
-        return Failed(dequeued > maxNodes ? "node-budget" :
-            blockedGoal ? "disconnected-goal-window" : "disconnected-goal");
+        return Failed(blockedGoal ? "disconnected-goal-window" : "disconnected-goal");
     }
 
     /// <summary>

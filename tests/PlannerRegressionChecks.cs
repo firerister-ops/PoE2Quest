@@ -25,6 +25,19 @@ internal static class PlannerRegressionChecks
         probe.Plan(sample, (1, 1), (80, 80));
         check(probe.LastFailure == null, "successful plan clears prior reason");
 
+        // A long detour used to exhaust more queue entries than the entire
+        // grid has cells, even when the goal was reachable (Hunting Grounds).
+        for (int y = 0; y < 99; y++) disconnected[y * 100 + 50] = 0;
+        var detour = probe.Plan(sample, (1, 1), (80, 1), maxNodes: disconnected.Length);
+        check(detour.Count > 0 && detour[^1] == (80, 1) && detour.Any(p => p.y == 99),
+            "detour around a wall fits the unique cell budget");
+        disconnected[9950] = 0;
+        probe.Plan(sample, (1, 1), (80, 1), maxNodes: disconnected.Length);
+        check(probe.LastFailure == "disconnected-goal", "duplicate queue entries cannot hide a sealed wall");
+        disconnected[9950] = 1;
+        check(probe.Plan(sample, (80, 1), (1, 1), maxNodes: disconnected.Length).Count > 0,
+            "a later plan can revisit every cell of the previous search");
+
         var grid = new byte[80*80];
         var terrain = new Poe2Live.TerrainData(grid,80,80);
         var planner = new PathPlanner();
