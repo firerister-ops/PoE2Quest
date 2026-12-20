@@ -18,7 +18,10 @@ internal sealed class CampaignProgress
     [JsonPropertyName("reached")] public string[]? Reached { get; init; }
     [JsonPropertyName("visited")] public string[]? Visited { get; init; }
     [JsonPropertyName("items")] public string[]? Items { get; init; }
+    [JsonPropertyName("freythorn")] public FreythornProgress? Freythorn { get; init; }
 }
+
+internal sealed record FreythornProgress(long GameSession, uint Instance, uint[] Completed);
 
 internal sealed class CampaignProgressFile(string directory, string character, string league)
 {

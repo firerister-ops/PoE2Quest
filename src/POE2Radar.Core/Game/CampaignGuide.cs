@@ -54,9 +54,10 @@ public sealed partial class CampaignGuide
         return Vec.DistanceSquared(g.Grid, player) <= radius * radius;
     }
 
-    public CampaignGuide(string? progressDirectory = null)
+    public CampaignGuide(string? progressDirectory = null, long gameSession = 0)
     {
         _progressDirectory = progressDirectory;
+        _gameSession = gameSession;
         var asm = typeof(CampaignGuide).Assembly;
         using var stream = asm.GetManifestResourceStream(asm.GetManifestResourceNames()
             .Single(s => s.EndsWith(".campaign.csv", StringComparison.Ordinal)))!;
@@ -133,7 +134,9 @@ public sealed partial class CampaignGuide
             if (rule.Selector == "entity" && MetadataMatches(rule, metadata)) return true;
         foreach (var name in _travelNames)
             if (NameMatches(metadata, name)) return true;
-        return Rescue is { } rescue && NameMatches(metadata, rescue)
+        return _area == Freythorn && (NameMatches(metadata, RitualAltar) || NameMatches(metadata, BossAltar)
+                   || NameMatches(metadata, "VoodooKingBoss2"))
+            || Rescue is { } rescue && NameMatches(metadata, rescue)
             || Boss is { } boss && NameMatches(metadata, boss.Name);
     }
 
@@ -157,6 +160,9 @@ public sealed partial class CampaignGuide
         _reached.Clear();
         _visited.Clear();
         _items.Clear();
+        _freythornAltars.Clear();
+        _freythornCompleted.Clear();
+        _freythornInstance = 0;
         _origin = "";
         _legs.Clear();
         _anchors.Clear();
@@ -195,6 +201,13 @@ public sealed partial class CampaignGuide
                 _reached.Remove("darkMists");
                 // dev.16 marked Crowbell complete by walking through his final arena.
                 _reached.Remove("crowbell");
+                // Older guides marked the arena tile as a completed boss.
+                _reached.Remove("mists");
+                if (saved.Freythorn is { } ritual && ritual.GameSession == _gameSession)
+                {
+                    _freythornInstance = ritual.Instance;
+                    _freythornCompleted.UnionWith(ritual.Completed);
+                }
                 _visited.UnionWith(saved.Visited ?? []);
                 // Old saves counted the tree tile as a completed interaction.
                 if (_reached.Remove("tree") && _visited.Contains("G1_7")) _passed.Add("tree");
@@ -230,7 +243,9 @@ public sealed partial class CampaignGuide
                 Passed = _passed.Order(StringComparer.Ordinal).ToArray(),
                 Reached = _reached.Order(StringComparer.Ordinal).ToArray(),
                 Visited = _visited.Order(StringComparer.Ordinal).ToArray(),
-                Items = _items.Order(StringComparer.Ordinal).ToArray()
+                Items = _items.Order(StringComparer.Ordinal).ToArray(),
+                Freythorn = _freythornCompleted.Count == 0 ? null : new(_gameSession, _freythornInstance,
+                    _freythornCompleted.Order().ToArray())
             });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -318,6 +333,12 @@ public sealed partial class CampaignGuide
         _inArea = true;
         _fighting = false;
         _crowbellPosition = null;
+        if (area == Freythorn && _freythornInstance != instance)
+        {
+            _freythornInstance = instance;
+            _freythornAltars.Clear();
+            _freythornCompleted.Clear();
+        }
         // A retry after death can start outside a previously reached arena.
         if (area is "G4_3_2" or "G2_10_2" && Boss is { } retry)
             _reached.Remove(retry.Key);
@@ -347,6 +368,15 @@ public sealed partial class CampaignGuide
         ObjectiveText = null;
         if (!IsCampaign || _suppressed || player == Vec.Zero || (_progressDirectory != null && _character.Length == 0))
             return null;
+        if (_area == Freythorn)
+        {
+            _current = FreythornGoal(player, marks, entities);
+            _pendingTransition = null;
+            _nearby = null;
+            ObjectiveText = FreythornSearchHint ?? Describe(_current?.Rule);
+            SaveProgress();
+            return _current?.Id;
+        }
         if (TreePending)
         {
             _current = TreeGoal(player, marks, entities);

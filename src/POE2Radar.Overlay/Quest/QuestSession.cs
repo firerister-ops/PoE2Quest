@@ -68,7 +68,7 @@ internal sealed class QuestSession(string config) : IQuestSession
         if (stop.IsCancellationRequested) return;
         if (slot == 0) throw new InvalidOperationException(error);
         var live = new Poe2Live(reader, slot);
-        var guide = new CampaignGuide(Path.Combine(config, "campaign")) { ProgressError = log.Error };
+        var guide = new CampaignGuide(Path.Combine(config, "campaign"), game.StartTime.ToUniversalTime().Ticks) { ProgressError = log.Error };
         live.CustomLandmarkMatch = path => guide.WantsTile(path) ? "" : null;
         using var window = OverlayWindow.Create();
         using var renderer = new OverlayRenderer(window);

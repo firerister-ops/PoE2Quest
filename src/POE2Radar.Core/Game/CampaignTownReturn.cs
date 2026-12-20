@@ -84,6 +84,7 @@ public sealed partial class CampaignGuide
     };
 
     public string? SearchHint => !IsCampaign || _suppressed ? null :
+        _area == Freythorn ? FreythornSearchHint :
         TreePending ? TreeHint :
         _area == "G1_5" && !Known("rust") && _current == null && _nearby == null
             ? "Ищите ржавые обелиски · соберите 3 руны" : null;
