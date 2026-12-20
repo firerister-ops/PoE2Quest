@@ -43,6 +43,16 @@ public sealed partial class OverlayRenderer : IDisposable
         _visible = false;
     }
 
+    internal static (Vec Tip, Vec Tail, float CaptionTop) TravelArrow(Poe2Live.TravelHighlight target, long milliseconds)
+    {
+        bool above = target.TopLeft.Y >= 60;
+        float direction = above ? -1 : 1;
+        float edge = target.TopLeft.Y + (above ? 0 : target.Size.Y);
+        float gap = 10 - 3 * MathF.Cos(MathF.Tau * (milliseconds % 1000) / 1000f);
+        var tip = new Vec(target.TopLeft.X + target.Size.X / 2, edge + direction * gap);
+        return (tip, tip + new Vec(0, direction * 16), edge + (above ? -58 : 35));
+    }
+
     public void Draw(Vec player, Poe2Live.MapUi map, uint hash, Poe2Live.TerrainData? terrain,
         IReadOnlyList<Poe2Live.Landmark> marks, IReadOnlyList<(int x, int y)> points,
         POE2Radar.Core.Game.Vector3? world, float[]? camera, Poe2Live.TravelHighlight? highlight = null,
@@ -98,12 +108,15 @@ public sealed partial class OverlayRenderer : IDisposable
             if (highlight is { } h)
             {
                 var p = h.TopLeft;
-                var end = p + h.Size;
                 rt.DrawRectangle(new Rect(p.X-3, p.Y-3, h.Size.X+6, h.Size.Y+6), _gold, 2f);
                 using var layout = _window.DWriteFactory.CreateTextLayout(h.Label, _font, _window.Width, 24);
                 float width = Math.Min(_window.Width, MathF.Ceiling(layout.Metrics.Width) + 16);
                 float left = Math.Clamp(p.X + (h.Size.X-width)/2, 0, _window.Width-width);
-                float top = p.Y >= 34 ? p.Y-32 : end.Y+7;
+                var (tip, tail, top) = TravelArrow(h, Environment.TickCount64);
+                var wing = tip + (tail - tip) * .4f;
+                rt.DrawLine(tail, tip, _gold, 2.5f);
+                rt.DrawLine(wing - new Vec(6, 0), tip, _gold, 2.5f);
+                rt.DrawLine(wing + new Vec(6, 0), tip, _gold, 2.5f);
                 rt.FillRectangle(new Rect(left, top, width, 23), _caption);
                 rt.DrawTextLayout(new Vec(left+8, top+3), layout, _gold);
             }

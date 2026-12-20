@@ -7,7 +7,6 @@ public sealed partial class Poe2Live
 {
     // PoE2 1.0.0 HUD and WorldScreen fields, cross-checked against the PoeScope 1.0.0 profile.
     private const int ElementName = 0x98, PixelScale = 0xF8;
-    private const int WaypointCanvasClass = 0x35E1D98, WaypointMarkerClass = 0x35DB600;
     private const int AreaRow = 0x2E8, TravelAvailable = 0x32E;
     private const uint Interactive = 0x40000;
 
@@ -17,7 +16,6 @@ public sealed partial class Poe2Live
     {
         var root = Ptr(state + Poe2.InGameState.UiRoot);
         if (root == 0) return null;
-        var image = _reader.Process.MainModuleBase;
 
         IEnumerable<nint> Children(nint parent)
         {
@@ -79,12 +77,12 @@ public sealed partial class Poe2Live
         TravelHighlight? selected = null;
         foreach (var canvas in Children(control))
         {
-            if (Ptr(canvas) != image + WaypointCanvasClass) continue;
+            // Canvas and marker classes can move together. Follow the visible owned
+            // map layers and require a unique interactive destination on screen.
             foreach (var layer in Children(canvas))
             foreach (var marker in Children(layer))
             {
-                if (Ptr(marker) != image + WaypointMarkerClass ||
-                    !_reader.TryReadStruct<uint>(marker + Ui.Flags, out var flags) || (flags & Interactive) == 0 ||
+                if (!_reader.TryReadStruct<uint>(marker + Ui.Flags, out var flags) || (flags & Interactive) == 0 ||
                     !_reader.TryReadStruct<byte>(marker + TravelAvailable, out var unlocked) || unlocked != 1) continue;
                 var row = Ptr(marker + AreaRow);
                 if (row == 0 || _reader.ReadStringUtf16(Ptr(row + Poe2.AreaInfo.Code), 64) != cue.Area) continue;

@@ -403,6 +403,17 @@ internal static class QuestWindowChecks
                     Check(renderer.DrawnSegments > 0, "world segments counted");
                     renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [(52,42)], null, null);
                     Check(renderer.DrawnSegments == 0, "camera loss clears drawn segment count");
+                    var waypoint = new Poe2Live.TravelHighlight(new Vec(1058, 107), new Vec(69, 69), "Сюда · Грелвуд");
+                    var near = OverlayRenderer.TravelArrow(waypoint, 0);
+                    var far = OverlayRenderer.TravelArrow(waypoint, 500);
+                    Check(near.Tip == new Vec(1092.5f, 100) && near.Tip.Y - far.Tip.Y == 6 &&
+                        far.Tip.Y - far.Tail.Y == 16 && far.CaptionTop + 23 < far.Tail.Y &&
+                        near == OverlayRenderer.TravelArrow(waypoint, 1000), "arrow: smooth one-second cycle above the target");
+                    var edge = waypoint with { TopLeft = new Vec(120, 10) };
+                    var below = OverlayRenderer.TravelArrow(edge, 500);
+                    Check(below.Tip.Y == 92 && below.Tail.Y == 108 && below.CaptionTop > below.Tail.Y,
+                        "arrow: point up from below when close to the top edge");
+                    renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [], null, null, edge);
                     var home = new CampaignCue(null, "В город · Ренли");
                     var (message, mode) = QuestSession.PortalCaption(home, null);
                     Check(message == home.Label && mode == "caption" &&
