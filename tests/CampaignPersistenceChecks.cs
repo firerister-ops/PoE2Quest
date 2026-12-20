@@ -22,7 +22,7 @@ static class CampaignPersistenceChecks
                 new(id, 0, new V(x, 100), default, default, "Metadata/Misc/" + name, 0, 0, true, 0, default, false);
             foreach (var (areaId, enemy, expected) in new[]
             {
-                ("G1_2", "UrchinHagBoss", "beira"), ("G2_4_3", "ForsakenSon", "azarian"),
+                ("G1_2", "UrchinHagBoss", "beira"), ("G1_6", "FungusBehemoth", "druid"), ("G2_4_3", "ForsakenSon", "azarian"),
                 ("G3_5", "ChimeraWetlandsBoss", "chimera"), ("G3_6_1", "BlackJaw", "blackjaw"),
                 ("G3_10", "ChaosGodOwlBoss__", "chaos"), ("G3_14", "ViperNapuatzi", "viper"),
                 ("G4_8b", "TwilightOrderGuardBoss", "torvian"), ("G5_13", "EssiePaulius_Paulius", "paulius"),
@@ -119,6 +119,33 @@ static class CampaignPersistenceChecks
             check(earlyCave.Next(here, [intro, grave], [innerPoint]) == "e:20" &&
                 earlyCave.Next(innerPoint.Grid, [intro, grave], [wrong, Dot("AreaTransition_Animate", 21, 1128)]) == "e:21",
                 "grelwood: reload inside the cave, tag the waypoint and turn around");
+            var druid = Dot("FungusBehemoth", 502, 385) with
+            {
+                Metadata = "Metadata/Monsters/BeehiveBehemoth/FungusBehemoth@6",
+                Grid = new(385.2722f, 706.5f), HpCur = 1595, HpMax = 1595, CanTarget = true
+            };
+            var playerInArena = new V(381.5f, 737.5f);
+            var cemetery = grave with { Center = new(276, 1449) };
+            var arena = Tile("BossArena_01", 402) with { Center = new(402.5f, 678.5f) };
+            Poe2Live.Landmark[] tangle = [arena, cemetery];
+            var battle = Forest("G1_6", 42, "Druid");
+            check(battle.WantsEntity(druid.Metadata) &&
+                !battle.WantsEntity("Metadata/Monsters/BeehiveBehemoth/FungusBehemothMap@6") &&
+                !battle.WantsEntity("Metadata/Monsters/FungusZombie/FungalBurstSpawnerFungusBehemothPit") &&
+                battle.Next(here, tangle, [druid]) == "t:" + cemetery.Key &&
+                battle.Next(playerInArena, tangle, [druid with { CanTarget = false }]) == "t:" + cemetery.Key,
+                "druid: an arena, far spawn or dormant boss does not create a detour");
+            battle.ObserveQuestStep("The Mysterious Shade", "Continue through the Grim Tangle");
+            check(battle.Next(playerInArena, tangle, [druid]) == "e:502" &&
+                battle.ObjectiveKey == "fight/druid" && battle.ObjectiveText == "Победите Гнилого друида" &&
+                battle.Next(playerInArena, tangle, []) is { } lostDruid && battle.StaticTarget(lostDruid) == druid.Grid,
+                "druid: targetable full-life boss interrupts the exit and survives a missed frame");
+            battle = Forest("G1_6", 42, "Druid");
+            check(battle.Next(playerInArena, tangle, []) == null && battle.ObjectiveText == "Победите Гнилого друида" &&
+                battle.Next(playerInArena, tangle, [druid with { Id = 512, HpCur = 700 }]) == "e:512" &&
+                battle.Next(playerInArena, tangle, [druid with { Id = 512, HpCur = 0 }]) == "t:" + cemetery.Key &&
+                Forest("G1_6", 42, "Druid").Next(playerInArena, tangle, []) == "t:" + cemetery.Key,
+                "druid: restart in the arena, reacquire, then resume cemetery after death");
             var back = Forest("G1_6", 4);
             check(back.Next(here, [intro, grave], [wrong]) == "t:" + intro.Key &&
                 back.ObjectiveKey == "backToGrelwood", "grelwood: restart loses stale entity IDs, keeps return leg");

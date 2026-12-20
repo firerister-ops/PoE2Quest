@@ -13,6 +13,7 @@ public sealed partial class CampaignGuide
     private static readonly Dictionary<string, Encounter> Encounters = new()
     {
         ["G1_2"] = new("UrchinHagBoss", "fight/beira", "Победите Бейру", "beira", "CroneDrop"),
+        ["G1_6"] = new(Druid, "fight/druid", "Победите Гнилого друида"),
         ["G2_4_3"] = new("ForsakenSon", "fight/azarian", "Победите Азариана", "keth", "EssenceOfTheWaterGod"),
         ["G3_5"] = new("ChimeraWetlandsBoss", "fight/chimera", "Победите Химеру"),
         ["G3_6_1"] = new("BlackJaw", "fight/blackjaw", "Победите Blackjaw", "blackjaw", "SoulCoreConsumable"),
@@ -26,6 +27,8 @@ public sealed partial class CampaignGuide
         ["G6_4"] = new("TavakaiDreamBoss", "fight/tavakai", "Победите Тавакая", "chieftain"),
         ["G6_3"] = new("DreamDoryani", "fight/doryani", "Победите Дориани", "dream")
     };
+    private const string Druid = "FungusBehemoth";
+    internal static bool IsDruid(string metadata) => NameMatches(metadata, Druid);
     private const string Rector = "HeadmasteroftheNine";
     private const string Fighting = "local/fighting", Defeated = "local/defeated";
     private Encounter? _encounter;
@@ -73,6 +76,10 @@ public sealed partial class CampaignGuide
 
         if (alive is { } boss)
         {
+            // The optional Grim Tangle arena locks on activation. A dormant
+            // full-life druid must not divert the waypoint or cemetery route.
+            if (fight.Name == Druid && !started && boss.HpCur == boss.HpMax && boss.CanTarget != true)
+                return false;
             // As in VisibleGoal, leave distant, undamaged spawns behind their approach leg.
             goal = new(new(_area, _area, TravelStage, [], fight.Key, "entity", fight.Name, fight.Hint),
                 "e:" + boss.Id, boss.Grid, boss.Id);

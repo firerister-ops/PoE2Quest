@@ -443,7 +443,8 @@ public sealed partial class Poe2Live
             dots.Add(new EntityDot(id, entity, g, wv, cat, meta, hpCur, hpMax,
                 poi, ReadReaction(entity), rarity, opened, iconComplete, mods, itemArt, itemIdentified, itemName)
             {
-                CanTarget = includeMetadata != null && CampaignGuide.IsTreeStake(meta) ? ReadCanTarget(entity) : null
+                CanTarget = includeMetadata != null && (CampaignGuide.IsTreeStake(meta) || CampaignGuide.IsDruid(meta))
+                    ? ReadCanTarget(entity) : null
             });
         }
         return dots;
