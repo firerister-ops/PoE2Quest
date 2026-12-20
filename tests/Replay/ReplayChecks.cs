@@ -25,6 +25,19 @@ internal static class ReplayChecks
         scene.Observe(removed.RootElement);
         check(guide.Next(new(1100,1190), [], scene.Entities) == null, "removed ground drop clears immediately");
 
+        guide.Enter("G1_12", 23);
+        var freythorn = new RecordedScene(guide, "G1_12");
+        using var altars = JsonDocument.Parse("""
+            {"pointsOfInterest":[
+              {"EntityId":28,"Metadata":"Metadata/Terrain/Gallows/Act1/1_12/Objects/CanopyRitualAltar",
+               "ObservedInFrame":true,"Position":{"X":655,"Y":2794},"IsCompleted":true},
+              {"EntityId":29,"Metadata":"Metadata/Terrain/Gallows/Act1/1_12/Objects/CanopyRitualAltar",
+               "ObservedInFrame":true,"Position":{"X":700,"Y":2700},"IsCompleted":false}]}
+            """);
+        freythorn.Observe(altars.RootElement);
+        check(guide.Next(new(636, 2795), [], freythorn.Entities) == "e:29" && guide.ObjectiveText!.EndsWith("1/3"),
+            "replay reads the finished altar from PoeScope points of interest");
+
         var time = DateTimeOffset.UnixEpoch;
         var planner = new PathPlanner();
         var a = new MovementSample(time, new(1.125f, 1.1f));

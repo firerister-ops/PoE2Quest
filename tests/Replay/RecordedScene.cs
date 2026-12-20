@@ -38,7 +38,8 @@ internal sealed class RecordedScene(CampaignGuide guide, string area)
             if (Text(point, "ObservedInFrame") != "True") { _points.Remove(id); continue; }
             var p = point.GetProperty("Position");
             var grid = new V(p.GetProperty("X").GetSingle(), p.GetProperty("Y").GetSingle());
-            _points[id] = new(id, 0, grid, default, default, name, 0, 0, true, 0, default, false);
+            _points[id] = new(id, 0, grid, default, default, name, 0, 0, true, 0, default, false,
+                Text(point, "IsCompleted") == "True");
         }
 
         if (frame.TryGetProperty("objects", out var objects))
