@@ -125,8 +125,10 @@ public sealed partial class CampaignGuide
         if (_area == "G1_1") return NameMatches(metadata, Miller);
         if (_area == "G1_4" && IsTreeStake(metadata)) return true;
         if (WantsEncounter(metadata)) return true;
-        if (metadata == WorldItem) return _drops != null;
-        if (IsCampaignItem(metadata)) return _drops?.ContainsKey(Path.GetFileName(metadata)) == true;
+        if (metadata == WorldItem) return _drops != null || _area == "G1_7";
+        // A dropped signet proves the kill even on the speed route that skips picking it up.
+        if (IsCampaignItem(metadata)) return _drops?.ContainsKey(Path.GetFileName(metadata)) == true ||
+            _area == "G1_7" && NameMatches(metadata, "RingOfTheCount");
         foreach (var rule in _rules)
             if (rule.Selector == "entity" && MetadataMatches(rule, metadata)) return true;
         foreach (var name in _travelNames)
@@ -447,7 +449,7 @@ public sealed partial class CampaignGuide
             return _current?.Id;
         }
         var result = NextGoal(player, marks, entities);
-        if (_current?.Rule.Key is "freythorn" or "farm" or "templar" or "den" or "cradle" or "square" &&
+        if (_current?.Rule.Key is "huntingExit" or "freythorn" or "farm" or "templar" or "den" or "cradle" or "square" &&
             RefineExit(player, _current) is { } precise)
         {
             _current = precise;
@@ -721,6 +723,7 @@ public sealed partial class CampaignGuide
 
     private bool Done(Rule rule) => RewardObserved(rule.Key) || rule.Key switch
     {
+        "draven" or "asinia" or "gate" when _area == "G1_7" && RequirementKnown("lachlann") => true,
         "mausoleumExit" or "tombExit" when _fighting => true,
         "tujen" when DarkMistsPending => true,
         "darkMists" when Known("JourneyEndAfflictionDemonBoss") || Known("BlindBeastSkillBook") => true,

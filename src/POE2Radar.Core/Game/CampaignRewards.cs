@@ -4,7 +4,7 @@ public sealed partial class CampaignGuide
 {
     internal bool NeedsTrackedReturns => IsCampaign && _area switch
     {
-        "G1_1" or "G1_4" => true,
+        "G1_1" or "G1_4" or "G1_7" => true,
         "G1_town" => !RequirementKnown("Lute") || !RequirementKnown("CraftingBenchTools"),
         "G4_town" or "G4_11_1b" => !RequirementKnown("GreatWhiteOneDrop") && !Known("KaomTotem"),
         _ => false
@@ -15,6 +15,11 @@ public sealed partial class CampaignGuide
     public void ObserveQuestStep(string quest, string objective)
     {
         if (!IsCampaign) return;
+        if (_area == "G1_7" && quest == "The Mysterious Shade" && objective == "Bring Count Lachlann's Ring to Una")
+        {
+            if (_reached.Add("lachlann")) SaveProgress();
+            return;
+        }
         if (_area == "G1_4")
         {
             ObserveTreeStep(quest, objective);
@@ -42,6 +47,7 @@ public sealed partial class CampaignGuide
     }
 
     private bool RequirementKnown(string key) => Known(key) ||
+        (key == "lachlann" && (Known("RingOfTheCount") || Known("G1_11"))) ||
         (key is "Lute" or "CraftingBenchTools" or "GreatWhiteOneDrop" && _reached.Contains("tracker/" + key));
 
     private (string Key, string Item)? BookSource => _area switch

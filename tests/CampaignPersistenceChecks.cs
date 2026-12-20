@@ -55,6 +55,47 @@ static class CampaignPersistenceChecks
                 check(fresh.ObjectiveText != hint && fresh.Next(here, [], [later]) == "e:601",
                     "combat: new instance does not inherit the previous fight " + enemy);
             }
+            var cemeteryArena = Tile("GraveyardArena", 885) with { Center = new(885.5f, 782) };
+            var huntingExit = Tile("GraveyardToHuntingGrounds_01", 644) with { Center = new(644, 782) };
+            var atLachlann = new V(862.73566f, 754.7152f);
+            var lach = Dot("BitterGuyBoss@9", 769, 907) with { Grid = new(907.5f, 774.5f), HpCur = 2813, HpMax = 2813 };
+            var wrongGate = Dot("AreaTransition_Animate", 52, 1014) with { Grid = new(1014.5f, 792.5f) };
+            var signet = Dot("RingOfTheCount", 800, 900) with { Metadata = "Metadata/Items/QuestItems/Gallows/RingOfTheCount" };
+            Poe2Live.Landmark[] graveyard = [cemeteryArena, huntingExit, Tile("mausoleum_01", 1127), Tile("tomb_01", 1610)];
+            var countGuide = Forest("G1_7", 70, "Signet");
+            check(countGuide.WantsTile(huntingExit.Path) && countGuide.WantsEntity(lach.Metadata) &&
+                countGuide.WantsEntity(signet.Metadata) && countGuide.WantsEntity(wrongGate.Metadata) &&
+                countGuide.Next(atLachlann, graveyard, [lach]) != "e:769", "cemetery: do not skip the tombs for a preloaded boss");
+            countGuide.SetProgress("draven", true);
+            countGuide.SetProgress("asinia", true);
+            check(countGuide.Next(atLachlann, graveyard, [wrongGate]) == "t:" + cemeteryArena.Key &&
+                countGuide.Next(atLachlann, graveyard, [lach]) == "e:769" &&
+                countGuide.Next(atLachlann, graveyard, [lach with { HpCur = 0 }, wrongGate]) == "t:" + huntingExit.Key &&
+                countGuide.Next(atLachlann, graveyard, []) == "t:" + huntingExit.Key,
+                "cemetery: a dead Lachlann retires the arena even when skipping the ring");
+            var exitTransition = Dot("AreaTransition_Animate", 801, 632) with { Grid = new(632, 790) };
+            check(countGuide.Next(huntingExit.Center, graveyard, [exitTransition]) == "e:801" &&
+                countGuide.Next(huntingExit.Center, graveyard, []) == "e:801",
+                "cemetery: refine the onward tile only with its own transition");
+            var oldRing = Forest("G1_7", 71, "OldRing");
+            oldRing.SetProgress("draven", true);
+            oldRing.SetProgress("asinia", true);
+            check(oldRing.Next(atLachlann, graveyard, []) == "t:" + cemeteryArena.Key, "cemetery: old gate selected");
+            oldRing.ObserveItems(["RingOfTheCount"]);
+            var resumeRing = Forest("G1_7", 72, "OldRing");
+            check(resumeRing.Next(atLachlann, graveyard, [wrongGate]) == "t:" + huntingExit.Key &&
+                resumeRing.TravelCue() == null && resumeRing.ObjectiveText == "Выйти в Охотничьи угодья" &&
+                resumeRing.Next(atLachlann, [cemeteryArena], [wrongGate]) == null &&
+                resumeRing.Next(atLachlann, graveyard, []) == "t:" + huntingExit.Key,
+                "cemetery: dev.13 saved ring overrides pending gate after restart, missing exit never returns to arena");
+            var groundRing = Forest("G1_7", 73, "GroundRing");
+            check(groundRing.Next(atLachlann, graveyard, [signet]) == "t:" + huntingExit.Key &&
+                Forest("G1_7", 74, "GroundRing").Next(atLachlann, graveyard, []) == "t:" + huntingExit.Key,
+                "cemetery: sighting the dropped ring is sufficient without a pickup or hand-in");
+            var trackerRing = Forest("G1_7", 75, "TrackerRing");
+            trackerRing.ObserveQuestStep("The Mysterious Shade", "Bring Count Lachlann's Ring to Una");
+            check(trackerRing.Next(atLachlann, graveyard, []) == "t:" + huntingExit.Key &&
+                !trackerRing.RewardObserved("una"), "cemetery: observed return step proves passage and never awards Una");
             var ceremony = Forest("G5_13", 8, "Ceremony");
             var hall = Tile("ThickWall_BossEntrance_01", 1000);
             var rector = Dot("HeadmasteroftheNine@59", 42, 110) with { HpCur = 100, HpMax = 100 };

@@ -14,6 +14,7 @@ public sealed partial class CampaignGuide
     {
         ["G1_2"] = new("UrchinHagBoss", "fight/beira", "Победите Бейру", "beira", "CroneDrop"),
         ["G1_6"] = new(Druid, "fight/druid", "Победите Гнилого друида"),
+        ["G1_7"] = new("BitterGuyBoss", "fight/lachlann", "Победите Лахланна", "lachlann", "RingOfTheCount"),
         ["G2_4_3"] = new("ForsakenSon", "fight/azarian", "Победите Азариана", "keth", "EssenceOfTheWaterGod"),
         ["G3_5"] = new("ChimeraWetlandsBoss", "fight/chimera", "Победите Химеру"),
         ["G3_6_1"] = new("BlackJaw", "fight/blackjaw", "Победите Blackjaw", "blackjaw", "SoulCoreConsumable"),
@@ -56,7 +57,8 @@ public sealed partial class CampaignGuide
         Dot? alive = null, rector = null;
         bool dead = false, started = _legs.Contains(Fighting);
         var after = fight.After ?? Rescue;
-        bool advanced = fight.Drop != null && _held.Contains(fight.Drop);
+        bool advanced = fight.Drop != null && _held.Contains(fight.Drop) ||
+            _area == "G1_7" && RequirementKnown("lachlann");
         foreach (var e in entities)
         {
             if (after != null && NameMatches(e.Metadata, after) ||
@@ -77,6 +79,9 @@ public sealed partial class CampaignGuide
 
         if (alive is { } boss)
         {
+            // The cemetery boss can be streamed before the two tombs are cleared.
+            if (_area == "G1_7" && !started && boss.HpCur == boss.HpMax && (!Known("draven") || !Known("asinia")))
+                return false;
             // The optional Grim Tangle arena locks on activation. A dormant
             // full-life druid must not divert the waypoint or cemetery route.
             if (fight.Name == Druid && !started && boss.HpCur == boss.HpMax && boss.CanTarget != true)

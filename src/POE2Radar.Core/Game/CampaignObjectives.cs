@@ -113,6 +113,7 @@ public sealed partial class CampaignGuide
         "G1_town" => "Выйти в Clearfell",
         "G1_5" when Known("rust") => "Забрать шипы → Ренли в лагере",
         "G1_5" when key == null => "Найти квестовые объекты → Ржавый король",
+        "G1_7" when RequirementKnown("lachlann") => "Выйти в Охотничьи угодья",
         "G1_8" when Known("draven") => "Выход из мавзолея → кладбище",
         "G1_9" when Known("asinia") => "Выход из гробницы → кладбище",
         "G1_8" or "G1_9" when key == null => "Победить босса и вернуться через выход",

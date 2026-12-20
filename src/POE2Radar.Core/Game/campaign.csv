@@ -9,6 +9,7 @@ G1_6,G1_7,1,,cemetery,label,Cemetery of the Eternals
 G1_7,G1_8,1,,draven,tile,mausoleum_01
 G1_7,G1_9,1,,asinia,tile,tomb_01
 G1_7,G1_11,2,draven asinia,gate,tile,GraveyardArena
+G1_7,G1_11,3,lachlann,huntingExit,tile,GraveyardToHuntingGrounds_01
 G1_8,G1_7,1,,mausoleum,label,MausoleumBoss_ArenaFloor
 G1_9,G1_7,1,,tomb,label,Asinia
 G1_11,G1_13_1,1,,farm,tile,Bramble_Cnr_transition_01
