@@ -81,6 +81,41 @@ internal static class QuestWindowChecks
               && summary.GetProperty("events").GetArrayLength() == 6, "quest summary tracks transitions, deduplicates goals");
         Check(summary.GetProperty("errors").GetInt32() == 1 && report.Contains("IOException") &&
               !report.Contains("private-character-name"), "diagnostic error excludes private exception text");
+
+        var session = new QuestDiagnostics(directory);
+        session.Start(43210);
+        session.Attached(43210);
+        session.Enter("G1_1");
+        session.Goal("river");
+        var sampleGoal = new Objective("private-handle", "private-label", new Vec(51, 42));
+        session.Route("planning", "background", sampleGoal);
+        session.Route("ready", "world", sampleGoal, 4, 3, 1.25);
+        session.Route("ready", "world", sampleGoal, 4, 3, 1.25);
+        session.Route("ready", "background", sampleGoal, 4, 0, 1.25);
+        session.Route("no-path", "world", sampleGoal);
+        session.Error("planner", new IOException("private-message"));
+        session.Stop();
+        var logs = Directory.GetFiles(Path.Combine(directory, "logs"), "*.jsonl");
+        Check(logs.Length == 2, "one local log per Start, including automatic PID");
+        var lines = logs.Select(File.ReadAllLines).Single(rows => rows.Any(row => row.Contains("43210")));
+        var entries = lines.Select(line => System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(line)).ToArray();
+        var records = entries.Where(e => e.GetProperty("event").GetString() == "route")
+            .Select(e => e.GetProperty("route")).ToArray();
+        Check(entries[0].GetProperty("event").GetString() == "start" &&
+            entries[^1].GetProperty("event").GetString() == "stop" &&
+            entries.All(e => e.GetProperty("pid").GetInt32() == 43210) &&
+            entries[4].GetProperty("area").GetString() == "G1_1" &&
+            entries[4].GetProperty("goal").GetString() == "river", "session identity and route context");
+        Check(records.Length == 4 && records[1].GetProperty("segments").GetInt32() == 3 &&
+            records[1].GetProperty("endGap").GetDouble() == 1.25 &&
+            records[2].GetProperty("view").GetString() == "background" &&
+            records[3].GetProperty("state").GetString() == "no-path", "deduplicate frames and keep interruptions");
+        Check(!logs.Any(f => File.ReadAllText(f).Contains("private-")) &&
+            entries[^2].GetProperty("error").GetString()!.Contains("planner/IOException"),
+            "session logs omit private handles, names, labels and exception messages");
+        var summaryOnly = File.ReadAllText(Path.Combine(directory, "quest-summary.json"));
+        Check(!summaryOnly.Contains("\"pid\"") && !summaryOnly.Contains("\"route\""), "manual summary excludes session details");
+
         var fake = new TestSession();
         var window = new QuestWindow(directory, fake) { ShowActivated = false, ShowInTaskbar = false };
         window.Show();
@@ -197,7 +232,14 @@ internal static class QuestWindowChecks
         PlannerRegressionChecks.Run(Check);
         ReplayChecks.Run(directory, Check);
         var player = new Vec(8,9);
+        Check(route.Advance(player, objective, null).Count == 0 && route.State == "terrain-unavailable",
+            "distinguish missing terrain");
         await Until(() => route.Advance(player,objective,grid).Count > 0);
+        Check(route.State == "ready" && route.EndGap == 0, "route result includes exact endpoint");
+        route.Reset();
+        var blocked = new Poe2Live.TerrainData(new byte[64*64], 64, 64);
+        await Until(() => { route.Advance(player, objective, blocked); return route.State == "no-path"; });
+        Check(route.EndGap == null, "failed plan clears the previous endpoint");
         Check(route.Advance(player,null,grid).Count == 0, "route switch clears planned points");
         var guide = new CampaignGuide();
         guide.Enter("G5_11", 1);
@@ -223,9 +265,13 @@ internal static class QuestWindowChecks
                     Check(overlay.TrackGameWindow(hwnd) && overlay.PumpMessages(), "native overlay start " + pass);
                     renderer.Draw(player, new Poe2Live.MapUi(true,0,0,1), 1, grid, [tile],
                         [(8,9), (52,42)], null, null);
+                    Check(renderer.DrawnSegments > 0, "map segments counted");
                     renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [],
                         [(8,9), (52,42)], new POE2Radar.Core.Game.Vector3(),
                         [.001f,0,0,0, 0,.001f,0,0, 0,0,1,0, 0,0,0,1]);
+                    Check(renderer.DrawnSegments > 0, "world segments counted");
+                    renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [(52,42)], null, null);
+                    Check(renderer.DrawnSegments == 0, "camera loss clears drawn segment count");
                     foreach (var caption in new[] { "В город · Ренли", "Сюда · Грелвуд" })
                         renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [], null, null,
                             new Poe2Live.TravelHighlight(new Vec(120,100), new Vec(36,24), caption));

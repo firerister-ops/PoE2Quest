@@ -47,6 +47,7 @@ public sealed partial class OverlayRenderer : IDisposable
         IReadOnlyList<Poe2Live.Landmark> marks, IReadOnlyList<(int x, int y)> points,
         POE2Radar.Core.Game.Vector3? world, float[]? camera, Poe2Live.TravelHighlight? highlight = null)
     {
+        DrawnSegments = 0;
         var ctx = new RenderContext(_window.Width, _window.Height, world, camera,
             points.Count == 0 ? [] : [new SelectedPath(0, points)]);
         var rt = _window.RenderTarget;

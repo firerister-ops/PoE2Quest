@@ -37,7 +37,7 @@ internal sealed class QuestSession(string config) : IQuestSession
     public void Run(QuestClient client, CancellationToken stop, Action<QuestView> update)
     {
         var log = new QuestDiagnostics(config);
-        log.Start();
+        log.Start(client.Pid);
         try { RunCore(client, stop, update, log); }
         catch (Exception ex) { log.Error("session", ex); throw; }
         finally { log.Stop(); }
@@ -59,6 +59,7 @@ internal sealed class QuestSession(string config) : IQuestSession
         using var process = Attach(client);
         using var game = System.Diagnostics.Process.GetProcessById(process.ProcessId);
         if (client != QuestClient.Automatic) client.VerifyStart(game.StartTime.ToUniversalTime());
+        log.Attached(process.ProcessId);
         var grants = new CampaignGrantLog(Path.Combine(Path.GetDirectoryName(process.ModulePath)!, "logs", "Client.txt"),
             process.ProcessId);
         var reader = new MemoryReader(process);
@@ -71,7 +72,7 @@ internal sealed class QuestSession(string config) : IQuestSession
         live.CustomLandmarkMatch = path => guide.WantsTile(path) ? "" : null;
         using var window = OverlayWindow.Create();
         using var renderer = new OverlayRenderer(window);
-        using var route = new QuestRoute();
+        using var route = new QuestRoute(log);
         nint hwnd = 0;
         (nint Address, uint Hash, string Code, string Character, string League) zone = default;
         Poe2Live.TerrainData? terrain = null;
@@ -92,10 +93,12 @@ internal sealed class QuestSession(string config) : IQuestSession
             if (!window.TrackGameWindow(hwnd))
             {
                 hwnd = 0;
+                log.Route("unavailable", "window-unavailable");
                 renderer.Clear();
             }
             else if (!live.TryResolve(out var state, out var area, out var player))
             {
+                log.Route("unavailable", "loading");
                 grants.Reset(guide);
                 guide.Enter("", 0);
                 renderer.Clear();
@@ -152,17 +155,32 @@ internal sealed class QuestSession(string config) : IQuestSession
                 var points = route.Advance(grid, settings.Route ? goal : null, terrain);
                 Publish(new QuestView(character.Length == 0 ? "—" : character, live.AreaName(area),
                     (automatic ? guide.ObjectiveText : null) ?? goal?.Label ?? "—", choices));
-                if (!OverlayNative.IsForeground(hwnd) || grid == Vec.Zero || code.Length == 0)
+                var stateCode = !settings.Route ? "line-disabled" :
+                    manual == null && !settings.Quests ? "quests-disabled" :
+                    manual == null && !identified ? "identity-unavailable" :
+                    goal == null && id != null ? "unresolved-target" :
+                    goal == null && automatic && guide.ObjectiveText != null ? "hint-only" :
+                    route.State;
+                var hidden = code.Length == 0 ? "zone-unavailable" : grid == Vec.Zero ? "position-unavailable" :
+                    !OverlayNative.IsForeground(hwnd) ? "background" : null;
+                if (hidden != null)
+                {
                     renderer.Clear();
+                    log.Route(stateCode, hidden, goal, points.Count, endGap: route.EndGap);
+                }
                 else
                 {
                     var map = live.ReadMap(state, area);
                     var world = !map.IsVisible && points.Count != 0;
                     var highlight = automatic && settings.Route && guide.TravelCue() is { } cue
                         ? live.ReadTravelHighlight(state, cue, window.Width, window.Height) : null;
+                    var camera = world ? live.CameraMatrix(state) : null;
                     renderer.Draw(grid, map, hash, settings.Reveal ? terrain : null,
                         settings.Tiles ? marks : [], points, world ? live.PlayerWorld(player) : null,
-                        world ? live.CameraMatrix(state) : null, highlight);
+                        camera, highlight);
+                    var view = map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
+                        world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
+                    log.Route(stateCode, view, goal, points.Count, renderer.DrawnSegments, route.EndGap);
                 }
             }
             if (stop.WaitHandle.WaitOne(25)) return;
@@ -189,17 +207,22 @@ internal sealed class QuestSession(string config) : IQuestSession
 
 internal sealed record Objective(string Id, string Label, Vec Grid);
 
-internal sealed class QuestRoute : IDisposable
+internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
 {
     private readonly BackgroundReplanner _planner = new();
     private RouteTracker _tracker = new();
     private string? _target;
     private int _revision;
+    private string _result = "planning";
+    public string State { get; private set; } = "no-target";
+    public double? EndGap { get; private set; }
 
     public void Reset()
     {
         _target = null;
         _revision++;
+        _result = "planning";
+        EndGap = null;
         _tracker = new();
     }
 
@@ -210,12 +233,22 @@ internal sealed class QuestRoute : IDisposable
             Reset();
             _target = goal?.Id;
         }
-        if (goal is null || terrain is null || player == Vec.Zero) return [];
+        if (goal is null || terrain is null || player == Vec.Zero)
+        {
+            State = goal is null ? "no-target" : terrain is null ? "terrain-unavailable" : "position-unavailable";
+            EndGap = null;
+            return [];
+        }
         var request = _revision.ToString();
         if (_planner.TryDrainResults(out var results))
             foreach (var result in results)
                 if (result.TargetId == request)
+                {
+                    if (result.Failure != null) log?.Error("planner", result.Failure);
+                    _result = result.Failure != null ? "planner-error" :
+                        result.Waypoints.Count == 0 ? "no-path" : "ready";
                     _tracker.ApplyResult(result.Waypoints, new Vec(result.Goal.x, result.Goal.y));
+                }
         var cells = new POE2Radar.Core.Pathfinding.TerrainCellReader(terrain);
         _tracker.Maintain(player, cells);
         if (!_tracker.ReplanInFlight && _tracker.ShouldReplan(player, goal.Grid))
@@ -223,7 +256,12 @@ internal sealed class QuestRoute : IDisposable
             _tracker.MarkReplanRequested(player);
             _planner.Enqueue(new(request, terrain, ((int)player.X, (int)player.Y), ((int)goal.Grid.X, (int)goal.Grid.Y)));
         }
-        return _tracker.CurrentPoints;
+        var points = _tracker.CurrentPoints;
+        // Maintain discards a nonempty route if the next segment crosses a wall.
+        State = points.Count == 0 && _result == "ready" ? "segment-blocked" : _result;
+        EndGap = points.Count == 0 ? null :
+            Math.Round(Vec.Distance(goal.Grid, new Vec(points[^1].x, points[^1].y)), 2);
+        return points;
     }
 
     public void Dispose() => _planner.Dispose();

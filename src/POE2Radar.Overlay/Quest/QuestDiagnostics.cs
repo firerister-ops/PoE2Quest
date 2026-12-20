@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 
 namespace POE2Radar.Overlay;
@@ -12,7 +13,57 @@ internal sealed class QuestDiagnostics(string config)
     private string? _area, _goal;
     private int _visits, _changes, _errors;
 
-    public void Start() => Record("start");
+    // The local session log is never part of the manual summary upload.
+    private readonly string _file = Path.Combine(config, "logs",
+        $"quest-{DateTime.UtcNow:yyyyMMdd-HHmmss-fffffff}-{Environment.ProcessId}.jsonl");
+    private static readonly string Build = typeof(QuestSession).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? Version;
+    private int? _pid;
+    private (string State, string View, string? Target, int Points, bool Drawn)? _previous;
+
+    public void Start(int selectedPid = 0)
+    {
+        _pid = selectedPid > 0 ? selectedPid : null;
+        Record("start");
+    }
+
+    public void Attached(int pid)
+    {
+        _pid = pid;
+        Append("attached");
+    }
+
+    public void Route(string state, string view, Objective? target = null, int points = 0,
+        int segments = 0, double? endGap = null)
+    {
+        var next = (state, view, target?.Id, points, segments > 0);
+        if (_previous == next) return;
+        _previous = next;
+        Append("route", route: new
+        {
+            state, view, points, segments,
+            targetX = target?.Grid.X, targetY = target?.Grid.Y, endGap
+        });
+    }
+
+    private void Append(string kind, string? error = null, object? route = null)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+            var entry = new
+            {
+                utc = DateTimeOffset.UtcNow, build = Build, pid = _pid,
+                @event = kind, area = _area, goal = _goal, error, route
+            };
+            File.AppendAllText(_file, JsonSerializer.Serialize(entry) + Environment.NewLine);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Quest session log write failed: {ex.Message}");
+        }
+    }
+
     public void Stop() => Record("stop");
 
     public void Enter(string area)
@@ -41,6 +92,8 @@ internal sealed class QuestDiagnostics(string config)
 
     private void Record(string kind, string? error = null)
     {
+        if (kind is "goal" or "enter") _previous = null;
+        Append(kind, error);
         _events.Add(new(DateTimeOffset.UtcNow, kind, _area, _goal, error));
         var path = Path.Combine(config, "quest-summary.json");
         try

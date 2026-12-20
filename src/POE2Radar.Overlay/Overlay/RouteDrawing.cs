@@ -12,6 +12,8 @@ public readonly record struct SelectedPath(int ColorSlot, IReadOnlyList<(int x, 
 
 public sealed partial class OverlayRenderer
 {
+    internal int DrawnSegments { get; private set; }
+
     // Distinct, evenly-spread hues for per-landmark guidance paths / legend swatches.
     private static readonly Color4[] PathPalette =
     {
@@ -69,7 +71,11 @@ public sealed partial class OverlayRenderer
             {
                 float wx = gx * GridConstants.GridToWorld, wy = gy * GridConstants.GridToWorld;
                 if (Proj(wx, wy) is not { } p) { prev = null; continue; } // waypoint behind camera — break the line
-                if (prev is { } pr) rt.DrawLine(pr, p, _bPath, 3f);
+                if (prev is { } pr)
+                {
+                    rt.DrawLine(pr, p, _bPath, 3f);
+                    DrawnSegments++;
+                }
                 rt.FillEllipse(new Ellipse(p, 4f, 4f), _bPath);
                 prev = p;
             }
@@ -93,7 +99,11 @@ public sealed partial class OverlayRenderer
             foreach (var (gx, gy) in path.Points)
             {
                 var p = Project(new NumVec2(gx, gy), player, center, scale);
-                if (prev is { } pr) rt.DrawLine(pr, p, _bPath, 2.4f);
+                if (prev is { } pr)
+                {
+                    rt.DrawLine(pr, p, _bPath, 2.4f);
+                    DrawnSegments++;
+                }
                 prev = p;
             }
         }
