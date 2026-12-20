@@ -92,7 +92,7 @@ internal static class QuestWindowChecks
         session.Route("ready", "world", sampleGoal, 4, 3, 1.25);
         session.Route("ready", "world", sampleGoal, 4, 3, 1.25);
         session.Route("ready", "background", sampleGoal, 4, 0, 1.25);
-        session.Route("no-path", "world", sampleGoal);
+        session.Route("no-path", "world", sampleGoal, reason: "blocked-goal-window");
         session.Error("planner", new IOException("private-message"));
         session.Stop();
         var logs = Directory.GetFiles(Path.Combine(directory, "logs"), "*.jsonl");
@@ -109,7 +109,8 @@ internal static class QuestWindowChecks
         Check(records.Length == 4 && records[1].GetProperty("segments").GetInt32() == 3 &&
             records[1].GetProperty("endGap").GetDouble() == 1.25 &&
             records[2].GetProperty("view").GetString() == "background" &&
-            records[3].GetProperty("state").GetString() == "no-path", "deduplicate frames and keep interruptions");
+            records[3].GetProperty("state").GetString() == "no-path" &&
+            records[3].GetProperty("reason").GetString() == "blocked-goal-window", "deduplicate frames and keep interruptions");
         Check(!logs.Any(f => File.ReadAllText(f).Contains("private-")) &&
             entries[^2].GetProperty("error").GetString()!.Contains("planner/IOException"),
             "session logs omit private handles, names, labels and exception messages");
@@ -239,7 +240,7 @@ internal static class QuestWindowChecks
         route.Reset();
         var blocked = new Poe2Live.TerrainData(new byte[64*64], 64, 64);
         await Until(() => { route.Advance(player, objective, blocked); return route.State == "no-path"; });
-        Check(route.EndGap == null, "failed plan clears the previous endpoint");
+        Check(route.EndGap == null && route.NoPathReason == "blocked-start", "failed plan reports the blocked start and clears the previous endpoint");
         Check(route.Advance(player,null,grid).Count == 0, "route switch clears planned points");
         var guide = new CampaignGuide();
         guide.Enter("G5_11", 1);

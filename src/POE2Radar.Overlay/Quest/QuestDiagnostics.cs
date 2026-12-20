@@ -19,7 +19,7 @@ internal sealed class QuestDiagnostics(string config)
     private static readonly string Build = typeof(QuestSession).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? Version;
     private int? _pid;
-    private (string State, string View, string? Target, int Points, bool Drawn)? _previous;
+    private (string State, string View, string? Target, int Points, bool Drawn, string? Reason)? _previous;
 
     public void Start(int selectedPid = 0)
     {
@@ -34,14 +34,14 @@ internal sealed class QuestDiagnostics(string config)
     }
 
     public void Route(string state, string view, Objective? target = null, int points = 0,
-        int segments = 0, double? endGap = null)
+        int segments = 0, double? endGap = null, string? reason = null)
     {
-        var next = (state, view, target?.Id, points, segments > 0);
+        var next = (state, view, target?.Id, points, segments > 0, reason);
         if (_previous == next) return;
         _previous = next;
         Append("route", route: new
         {
-            state, view, points, segments,
+            state, reason, view, points, segments,
             targetX = target?.Grid.X, targetY = target?.Grid.Y, endGap
         });
     }

@@ -20,6 +20,7 @@ public sealed class PathPlanner
     private AStar? _astar;
     private int _gridWidth;
     private int _gridHeight;
+    public string? LastFailure { get; private set; }
 
     /// <summary>
     /// Plan a smoothed, draw-only path from <paramref name="start"/> to <paramref name="goal"/>
@@ -30,7 +31,11 @@ public sealed class PathPlanner
         Poe2Live.TerrainData terrain, (int x, int y) start, (int x, int y) goal,
         int maxNodes = 1_000_000)
     {
-        if (terrain.Width <= 0 || terrain.Height <= 0) return Array.Empty<(int, int)>();
+        if (terrain.Width <= 0 || terrain.Height <= 0)
+        {
+            LastFailure = "empty-grid";
+            return Array.Empty<(int, int)>();
+        }
 
         if (_astar is null || _gridWidth != terrain.Width || _gridHeight != terrain.Height)
         {
@@ -47,6 +52,7 @@ public sealed class PathPlanner
             maxNodes,
             flatCost: true);
 
+        LastFailure = _astar.LastFailure;
         if (!path.Found || path.Cells.Count == 0) return Array.Empty<(int, int)>();
 
         var smoothed = PathSmoother.Smooth(reader, path.Cells, minWalkable: 1);

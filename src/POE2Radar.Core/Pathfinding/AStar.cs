@@ -41,6 +41,14 @@ public sealed class AStar
     private readonly int[]   _generation;
     private int _currentGen;
 
+    internal string? LastFailure { get; private set; }
+
+    private Path Failed(string reason)
+    {
+        LastFailure = reason;
+        return Path.NoPath;
+    }
+
     public int Width  => _width;
     public int Height => _height;
 
@@ -62,6 +70,7 @@ public sealed class AStar
         ICellReader pf, PathCell start, PathCell goal,
         int maxNodes = 200_000, bool flatCost = false)
     {
+        LastFailure = null;
         if (pf.Width != _width || pf.Height != _height)
             throw new ArgumentException($"Reader dims {pf.Width}x{pf.Height} != A* dims {_width}x{_height}");
 
@@ -70,7 +79,7 @@ public sealed class AStar
 
         if (pf.Read(sx, sy) == 0) (sx, sy) = SnapToWalkable(pf, sx, sy);
         bool blockedGoal = pf.Read(gx, gy) == 0;
-        if (pf.Read(sx, sy) == 0) return Path.NoPath;
+        if (pf.Read(sx, sy) == 0) return Failed("blocked-start");
 
         int minimumDistance = int.MaxValue;
         if (blockedGoal)
@@ -78,7 +87,7 @@ public sealed class AStar
                 for (int x = Math.Max(0, gx-32); x <= Math.Min(_width-1, gx+32); x++)
                     if (pf.Read(x,y) != 0)
                         minimumDistance = Math.Min(minimumDistance, (x-gx)*(x-gx)+(y-gy)*(y-gy));
-        if (minimumDistance == int.MaxValue && blockedGoal) return Path.NoPath;
+        if (minimumDistance == int.MaxValue && blockedGoal) return Failed("blocked-goal-window");
 
         unchecked { _currentGen++; }
         if (_currentGen == 0) { Array.Clear(_generation); _currentGen = 1; }
@@ -133,7 +142,9 @@ public sealed class AStar
             }
         }
 
-        return bestIdx >= 0 ? ReconstructPath(bestIdx, _gScore[bestIdx]) : Path.NoPath;
+        if (bestIdx >= 0) return ReconstructPath(bestIdx, _gScore[bestIdx]);
+        return Failed(dequeued > maxNodes ? "node-budget" :
+            blockedGoal ? "disconnected-goal-window" : "disconnected-goal");
     }
 
     /// <summary>

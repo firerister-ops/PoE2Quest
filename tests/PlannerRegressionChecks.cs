@@ -7,6 +7,24 @@ internal static class PlannerRegressionChecks
 {
     public static void Run(Action<bool,string> check)
     {
+        var disconnected = new byte[100 * 100];
+        disconnected[101] = 1;
+        var sample = new Poe2Live.TerrainData(disconnected, 100, 100);
+        var probe = new PathPlanner();
+        probe.Plan(sample, (1, 1), (80, 80));
+        check(probe.LastFailure == "blocked-goal-window", "no walkable cells near the target");
+        disconnected[8081] = 1;
+        probe.Plan(sample, (1, 1), (80, 80));
+        check(probe.LastFailure == "disconnected-goal-window", "approach cells are unreachable");
+        disconnected[8080] = 1;
+        probe.Plan(sample, (1, 1), (80, 80));
+        check(probe.LastFailure == "disconnected-goal", "walkable goal is isolated");
+        Array.Fill(disconnected, (byte)1);
+        probe.Plan(sample, (1, 1), (80, 80), maxNodes: 1);
+        check(probe.LastFailure == "node-budget", "search budget exhaustion distinguished from disconnection");
+        probe.Plan(sample, (1, 1), (80, 80));
+        check(probe.LastFailure == null, "successful plan clears prior reason");
+
         var grid = new byte[80*80];
         var terrain = new Poe2Live.TerrainData(grid,80,80);
         var planner = new PathPlanner();

@@ -166,7 +166,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                 if (hidden != null)
                 {
                     renderer.Clear();
-                    log.Route(stateCode, hidden, goal, points.Count, endGap: route.EndGap);
+                    log.Route(stateCode, hidden, goal, points.Count, endGap: route.EndGap, reason: route.NoPathReason);
                 }
                 else
                 {
@@ -180,7 +180,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                         camera, highlight);
                     var view = map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
-                    log.Route(stateCode, view, goal, points.Count, renderer.DrawnSegments, route.EndGap);
+                    log.Route(stateCode, view, goal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason);
                 }
             }
             if (stop.WaitHandle.WaitOne(25)) return;
@@ -214,6 +214,8 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
     private string? _target;
     private int _revision;
     private string _result = "planning";
+    private string? _noPathReason;
+    public string? NoPathReason => State == "no-path" ? _noPathReason : null;
     public string State { get; private set; } = "no-target";
     public double? EndGap { get; private set; }
 
@@ -221,6 +223,7 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
     {
         _target = null;
         _revision++;
+        _noPathReason = null;
         _result = "planning";
         EndGap = null;
         _tracker = new();
@@ -244,6 +247,7 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
             foreach (var result in results)
                 if (result.TargetId == request)
                 {
+                    _noPathReason = result.NoPathReason;
                     if (result.Failure != null) log?.Error("planner", result.Failure);
                     _result = result.Failure != null ? "planner-error" :
                         result.Waypoints.Count == 0 ? "no-path" : "ready";
