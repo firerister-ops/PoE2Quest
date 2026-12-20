@@ -5,6 +5,7 @@ G1_9,G1_9,tombExit,,entity,ExitTransition_Tomb,Выход из гробницы 
 G1_11,G1_11,crowbell,,label,Crowbell Start (+2 Passive),Crowbell Start · начало боя (+2)
 G1_11,G1_12,freythorn,!mists,label,Freythorn,Freythorn · три ритуала и босс
 G1_12,G1_12,mists,,label,The King in the Mists (30 Spirit + Spirit Gem Level 4),Алтарь Короля в Туманах
+G1_12,G1_11,freythornExit,SpiritDraught1,label,Hunting Grounds,В Охотничьи угодья → фермы Огама
 G1_13_1,G1_13_1,lute,!Lute,label,Una's Lute (+2 Passive),Забрать лютню Уны
 G1_13_2,G1_13_2,tools,!CraftingBenchTools,label,Renly's Tools (Salvaging Bench),Инструменты Ренли · разбор вещей
 G1_15,G1_15,candlemass,!ManorGargoyleDrop,label,Candlemass (+20 Max Life),Candlemass · применить награду +20 HP

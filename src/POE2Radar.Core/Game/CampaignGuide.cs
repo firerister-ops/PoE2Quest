@@ -370,6 +370,7 @@ public sealed partial class CampaignGuide
             return null;
         if (_area == Freythorn)
         {
+            ObserveTravel(player, entities);
             _current = FreythornGoal(player, marks, entities);
             _pendingTransition = null;
             _nearby = null;

@@ -56,7 +56,7 @@ public sealed partial class OverlayRenderer : IDisposable
     public void Draw(Vec player, Poe2Live.MapUi map, uint hash, Poe2Live.TerrainData? terrain,
         IReadOnlyList<Poe2Live.Landmark> marks, IReadOnlyList<(int x, int y)> points,
         POE2Radar.Core.Game.Vector3? world, float[]? camera, Poe2Live.TravelHighlight? highlight = null,
-        string? hint = null)
+        string? hint = null, string? objective = null, float? experienceBarTop = null)
     {
         DrawnSegments = 0;
         var ctx = new RenderContext(_window.Width, _window.Height, world, camera,
@@ -120,11 +120,25 @@ public sealed partial class OverlayRenderer : IDisposable
                 rt.FillRectangle(new Rect(left, top, width, 23), _caption);
                 rt.DrawTextLayout(new Vec(left+8, top+3), layout, _gold);
             }
+            if (objective != null)
+            {
+                using var label = _window.DWriteFactory.CreateTextLayout("Текущая цель · " + objective,
+                    _font, Math.Max(1, _window.Width - 32), 42);
+                float width = MathF.Ceiling(label.Metrics.Width) + 16;
+                float height = MathF.Ceiling(label.Metrics.Height) + 6;
+                float left = (_window.Width - width) / 2;
+                float top = ObjectiveCaptionTop(_window.Height, experienceBarTop, height);
+                rt.FillRectangle(new Rect(left, top, width, height), _caption);
+                rt.DrawTextLayout(new Vec(left + 8, top + 3), label, _gold, DrawTextOptions.Clip);
+            }
         }
         finally { rt.EndDraw(); }
         _window.Present();
         _visible = true;
     }
+
+    internal static float ObjectiveCaptionTop(int height, float? experienceBarTop, float captionHeight)
+        => Math.Max(0, (experienceBarTop ?? height - 18) - captionHeight - 6);
 
     public void Dispose()
     {

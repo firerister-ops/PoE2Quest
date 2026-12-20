@@ -12,32 +12,44 @@ public sealed partial class Poe2Live
 
     public readonly record struct TravelHighlight(Vec TopLeft, Vec Size, string Label);
 
+    private IEnumerable<nint> VisibleUiChildren(nint parent)
+    {
+        if (parent == 0 || !ChildSpan(parent, out var first, out var count)) yield break;
+        for (int i = 0; i < count; ++i)
+        {
+            var node = Ptr(first + 8 * i);
+            if (node != 0 && IsVisible(node) && Ptr(node + Ui.Parent) == parent) yield return node;
+        }
+    }
+
+    private nint VisibleUiChild(nint parent, string name, int index)
+    {
+        if (parent == 0) return 0;
+        if (index >= 0 && ChildSpan(parent, out var first, out var count) && index < count)
+        {
+            var prepared = Ptr(first + 8 * index);
+            if (prepared != 0 && Ptr(prepared + Ui.Parent) == parent && ReadStdWString(prepared + ElementName) == name)
+                return IsVisible(prepared) ? prepared : 0;
+        }
+        return VisibleUiChildren(parent).FirstOrDefault(n => ReadStdWString(n + ElementName) == name);
+    }
+
+    public float? ReadExperienceBarTop(nint state, int height)
+    {
+        var root = Ptr(state + Poe2.InGameState.UiRoot);
+        var hud = VisibleUiChild(root, "HUD", 103);
+        var bar = VisibleUiChild(hud, "experience_bar", 0);
+        if (bar == 0 || !_reader.TryReadStruct<Vec>(bar + Ui.RelativePos, out var barPosition)
+            || !_reader.TryReadStruct<Vec>(hud + Ui.RelativePos, out var hudPosition)
+            || !_reader.TryReadStruct<float>(bar + PixelScale, out var scale)) return null;
+        float top = (barPosition.Y + hudPosition.Y) * scale;
+        return scale is > 0 and <= 1 && top >= height / 2f && top <= height ? top : null;
+    }
+
     public TravelHighlight? ReadTravelHighlight(nint state, CampaignCue cue, int width, int height)
     {
         var root = Ptr(state + Poe2.InGameState.UiRoot);
         if (root == 0) return null;
-
-        IEnumerable<nint> Children(nint parent)
-        {
-            if (parent == 0 || !ChildSpan(parent, out var first, out var count)) yield break;
-            for (int i = 0; i < count; ++i)
-            {
-                var node = Ptr(first + 8 * i);
-                if (node != 0 && IsVisible(node) && Ptr(node + Ui.Parent) == parent) yield return node;
-            }
-        }
-
-        nint Named(nint parent, string name, int index)
-        {
-            if (parent == 0) return 0;
-            if (index >= 0 && ChildSpan(parent, out var first, out var count) && index < count)
-            {
-                var prepared = Ptr(first + 8 * index);
-                if (prepared != 0 && Ptr(prepared + Ui.Parent) == parent && ReadStdWString(prepared + ElementName) == name)
-                    return IsVisible(prepared) ? prepared : 0;
-            }
-            return Children(parent).FirstOrDefault(n => ReadStdWString(n + ElementName) == name);
-        }
 
         TravelHighlight? Bounds(nint node, bool absolute)
         {
@@ -61,26 +73,26 @@ public sealed partial class Poe2Live
             return new(position, size, cue.Label);
         }
 
-        var panel = Named(root, "WorldScreen", Poe2.AtlasPanel.UiRootChildIndex);
+        var panel = VisibleUiChild(root, "WorldScreen", Poe2.AtlasPanel.UiRootChildIndex);
         if (cue.Area == null)
         {
             if (panel != 0) return null;
-            var hud = Named(root, "HUD", 103);
-            var right = Named(hud, "HUDRight", 10);
-            var button = Named(right, "create_portal_button", 8);
+            var hud = VisibleUiChild(root, "HUD", 103);
+            var right = VisibleUiChild(hud, "HUDRight", 10);
+            var button = VisibleUiChild(right, "create_portal_button", 8);
             // The button class changed while the visible, named HUD chain
             // and its bounds stayed intact. Named checks ownership on each hop.
             return button != 0 ? Bounds(button, false) : null;
         }
-        var control = Named(panel, "map_control", 0);
+        var control = VisibleUiChild(panel, "map_control", 0);
         if (control == 0) return null;
         TravelHighlight? selected = null;
-        foreach (var canvas in Children(control))
+        foreach (var canvas in VisibleUiChildren(control))
         {
             // Canvas and marker classes can move together. Follow the visible owned
             // map layers and require a unique interactive destination on screen.
-            foreach (var layer in Children(canvas))
-            foreach (var marker in Children(layer))
+            foreach (var layer in VisibleUiChildren(canvas))
+            foreach (var marker in VisibleUiChildren(layer))
             {
                 if (!_reader.TryReadStruct<uint>(marker + Ui.Flags, out var flags) || (flags & Interactive) == 0 ||
                     !_reader.TryReadStruct<byte>(marker + TravelAvailable, out var unlocked) || unlocked != 1) continue;

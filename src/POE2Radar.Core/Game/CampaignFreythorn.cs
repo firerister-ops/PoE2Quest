@@ -24,6 +24,14 @@ public sealed partial class CampaignGuide
             _passed.Add("mists");
             return drop;
         }
+        if (Known("SpiritDraught1"))
+        {
+            var exit = _rules.Single(r => r.Key == "freythornExit");
+            var gates = marks.Where(mark => TileMatches(exit, mark)).Take(2).ToArray();
+            if (gates.Length != 1) return null;
+            var gate = new Goal(exit, "t:" + gates[0].Key, gates[0].Center);
+            return RefineExit(player, gate) ?? gate;
+        }
         if (Known("mists")) return null;
 
         var king = entities.Where(e => e.HasLife && e.Grid != Vec.Zero &&

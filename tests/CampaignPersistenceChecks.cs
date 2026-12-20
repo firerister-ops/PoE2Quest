@@ -107,7 +107,7 @@ static class CampaignPersistenceChecks
             var ritual = Forest("G1_12", 107, "Skull");
             ritual.Next(here, [mistMark], []);
             ritual.ObserveItems(["SpiritDraught1"]);
-            check(ritual.Next(here, [mistMark], []) == null && ritual.ObjectiveText == "Разбить череп +30 духа" &&
+            check(ritual.Next(here, [mistMark], []) == null && ritual.ObjectiveText == "Разбить череп +30 духа · В Охотничьи угодья → фермы Огама" &&
                 !ritual.RewardObserved("mists"), "Freythorn: keep use instruction without claiming spirit");
             ritual.ObserveItems([]);
             var freythornBranch = Tile("freythornBranch", 220) with { CuratedName = "Freythorn" };

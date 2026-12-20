@@ -68,9 +68,25 @@ internal static class FreythornChecks
             var skull = At(1300, 690, 1510, "Metadata/Items/QuestItems/Gallows/Act1/SpiritDraught1");
             check(guide.Next(skull.Grid, [], [phaseThree with { HpCur = 0 }, skull]) == "e:1300",
                 "Freythorn: the dropped skull takes priority");
+            var exitTile = new Poe2Live.Landmark("CanopySpireTransition_01",
+                "Metadata/Terrain/Woods/Canopy/Features/CanopySpireTransition_01.tdt", new(1334, 851), 9, "Hunting Grounds");
+            var exit = At(4, 1348, 853, "Metadata/MiscellaneousObjects/AreaTransition_Animate");
+            check(guide.Next(skull.Grid, [exitTile], [exit]) == null && guide.ObjectiveText == "Подберите череп +30 духа",
+                "Freythorn: boss death alone does not skip the skull");
             guide.ObserveItems(["SpiritDraught1"]);
-            check(guide.Next(skull.Grid, [], [first, final]) == null && guide.ObjectiveText == "Разбить череп +30 духа",
-                "Freythorn: tell the player to use the skull after pickup");
+            check(guide.Next(skull.Grid, [exitTile], [exit]) == "e:4" &&
+                guide.ObjectiveText == "Разбить череп +30 духа · В Охотничьи угодья → фермы Огама",
+                "Freythorn: show the use instruction and refine the exit to the actual gate");
+            guide.ObserveItems([]);
+            guide = Open(12, 27);
+            check(guide.Next(skull.Grid, [exitTile], []) == "t:" + exitTile.Key,
+                "Freythorn: restore the route to the exit after reconnecting with no gate entity");
+            guide.SetProgress("crowbell", true);
+            guide.Enter("G1_11", 26);
+            var farm = new Poe2Live.Landmark("Bramble_Cnr_transition_01",
+                "Metadata/Terrain/Woods/HuntingGrounds/Bramble_Cnr_transition_01.tdt", new(816, 1541), 9);
+            check(guide.Next(exit.Grid, [farm], []) == "t:" + farm.Key,
+                "Freythorn: returning to the Hunting Grounds continues to Ogham Farmlands");
         }
         finally { directory.Delete(recursive: true); }
     }

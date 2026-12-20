@@ -19,7 +19,7 @@ public sealed partial class CampaignGuide
             "G1_4" => ["Waypoint_LongActivationRadius", "AreaTransition_Animate"],
             "G1_6" => ["Waypoint", "AreaTransition_Animate"],
             "G1_5" => ["CheckpointBoss_Rustking", "QuestChestBase", "TheRustKingBoss"],
-            "G1_7" or "G1_11" or "G5_10" or "G5_15" or "G6_1" => ["AreaTransition_Animate"],
+            "G1_7" or "G1_11" or "G1_12" or "G5_10" or "G5_15" or "G6_1" => ["AreaTransition_Animate"],
             "G3_2_2" => ["AreaTransition_Animate", "WaterLevelLeverA1", "WaterLevelLeverA3", "WaterLevelLeverA4",
                 "WaterLevelLeverL4", "WaterLevelLeverL6", "WaterLevelLeverL1", "WaterLevelLeverF3",
                 "WaterLevelLever_FinalLever"],

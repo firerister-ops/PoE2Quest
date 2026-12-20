@@ -427,6 +427,12 @@ internal static class QuestWindowChecks
                         renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [], null, null,
                             new Poe2Live.TravelHighlight(new Vec(120,100), new Vec(36,24), caption));
                     Check(overlay.PumpMessages(), "portal and waypoint captions rendered " + pass);
+                    Check(OverlayRenderer.ObjectiveCaptionTop(912, 895.5f, 23) == 866.5f,
+                        "objective caption sits above the measured experience bar " + pass);
+                    renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [], null, null,
+                        objective: "В Охотничьи угодья → фермы Огама", experienceBarTop: overlay.Height - 16);
+                    Check(overlay.PumpMessages() && renderer.DrawnSegments == 0,
+                        "objective caption is visible without a route line " + pass);
                     foreach (var onMap in new[] { true, false })
                         renderer.Draw(new(100,100), new Poe2Live.MapUi(onMap,0,0,1), 1, null, [], [], null, null,
                             hint: "Ищите ржавые обелиски · соберите 3 руны");
