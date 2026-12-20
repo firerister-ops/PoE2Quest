@@ -1,4 +1,5 @@
 using POE2Radar.Overlay;
+using POE2Radar.Overlay.Native;
 using POE2Radar.Core.Game;
 using System.IO;
 using System.Windows;
@@ -295,10 +296,22 @@ internal static class QuestWindowChecks
         Check(true, "closing cancels active session");
 
         var saved = new QuestWindow(directory, fake);
+        bool activated = false;
+        saved.Activated += (_, _) => activated = true;
         saved.RestoreMinimized(secondClient.Pid);
+        saved.Show();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var handle = new System.Windows.Interop.WindowInteropHelper(saved).Handle;
+        uint Styles() => (uint)OverlayNative.GetWindowLongPtrW(handle, OverlayNative.GWL_EXSTYLE);
+        Check(!activated && !OverlayNative.IsForeground(handle) && (Styles() & OverlayNative.WS_EX_NOACTIVATE) != 0,
+            "restart: showing minimized panel never activates it");
         Check(!saved.ShowActivated && saved.WindowState == WindowState.Minimized &&
             (saved.Client.SelectedItem as QuestClient)?.Pid == secondClient.Pid,
             "restart: retain selected PID without activation");
+        saved.WindowState = WindowState.Normal;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check((Styles() & OverlayNative.WS_EX_NOACTIVATE) == 0,
+            "restart: user restore re-enables activation");
         saved.Mode.SelectedIndex = 2;
         saved.LifeKey.Text = "Q";
         saved.ManaKey.Text = "E";

@@ -3,6 +3,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
+using POE2Radar.Overlay.Native;
 
 namespace POE2Radar.Overlay;
 
@@ -72,6 +74,21 @@ public partial class QuestWindow : Window
     {
         ShowActivated = false;
         WindowState = WindowState.Minimized;
+        // A minimized WPF window can still become the foreground fallback when
+        // another window closes. Keep it on the taskbar and opt out until restored.
+        const uint AppWindow = 0x00040000;
+        var handle = new WindowInteropHelper(this).EnsureHandle();
+        var original = (uint)OverlayNative.GetWindowLongPtrW(handle, OverlayNative.GWL_EXSTYLE);
+        var added = (OverlayNative.WS_EX_NOACTIVATE | AppWindow) & ~original;
+        OverlayNative.SetWindowLongPtrW(handle, OverlayNative.GWL_EXSTYLE, (nint)(original | added));
+        StateChanged += ResumeActivation;
+        void ResumeActivation(object? sender, EventArgs e)
+        {
+            if (WindowState == WindowState.Minimized) return;
+            StateChanged -= ResumeActivation;
+            var style = (uint)OverlayNative.GetWindowLongPtrW(handle, OverlayNative.GWL_EXSTYLE);
+            OverlayNative.SetWindowLongPtrW(handle, OverlayNative.GWL_EXSTYLE, (nint)(style & ~added));
+        }
         RefreshClients(this, EventArgs.Empty);
         Client.SelectedItem = Client.Items.OfType<QuestClient>().FirstOrDefault(c => c.Pid == pid);
         if (Client.SelectedIndex < 0) ShowError($"Клиент PID {pid} закрыт. Выберите другой клиент.");
