@@ -75,7 +75,7 @@ internal sealed class QuestSession(string config) : IQuestSession
         using var route = new QuestRoute(log);
         RiverbankApproach? river = null;
         var hotkey = new RouteHotkey();
-        nint hwnd = 0;
+        nint hwnd = 0, lastPlayer = 0;
         (nint Address, uint Hash, string Code, string Character, string League) zone = default;
         Poe2Live.TerrainData? terrain = null;
         IReadOnlyList<Poe2Live.Landmark>? previousMarks = null;
@@ -103,6 +103,7 @@ internal sealed class QuestSession(string config) : IQuestSession
             }
             else if (!live.TryResolve(out var state, out var area, out var player))
             {
+                lastPlayer = 0;
                 log.Route("unavailable", "loading");
                 grants.Reset(guide);
                 guide.Enter("", 0);
@@ -127,7 +128,11 @@ internal sealed class QuestSession(string config) : IQuestSession
                     _manual = null;
                     previousMarks = null;
                     live.InvalidateLandmarks();
-                    route.Reset();
+                }
+                if (changed || player != lastPlayer)
+                {
+                    lastPlayer = player;
+                    route.BeginVisit();
                 }
 
                 bool identified = guide.SelectCharacter(character, league);
@@ -194,6 +199,11 @@ internal sealed class QuestSession(string config) : IQuestSession
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
                     log.Route(stateCode, view, goal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason);
                 }
+                if (route.ConsumeTerrainRefresh() && live.Terrain(area) is { } refreshed)
+                {
+                    terrain = refreshed;
+                    route.Reset();
+                }
             }
             if (stop.WaitHandle.WaitOne(25)) return;
         }
@@ -239,6 +249,24 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
     private RouteTracker _tracker = new();
     private string? _target;
     private int _revision;
+    private bool _canRefreshTerrain;
+
+    // A respawn can reuse the same zone and target. The first terrain snapshot
+    // can still be disconnected, even though its dimensions are valid.
+    public void BeginVisit()
+    {
+        Reset();
+        _canRefreshTerrain = true;
+    }
+
+    public bool ConsumeTerrainRefresh()
+    {
+        if (!_canRefreshTerrain || NoPathReason is not ("disconnected-goal" or "disconnected-goal-window"))
+            return false;
+        _canRefreshTerrain = false;
+        return true;
+    }
+
     private string _result = "planning";
     private string? _noPathReason;
     public string? NoPathReason => State == "no-path" ? _noPathReason : null;

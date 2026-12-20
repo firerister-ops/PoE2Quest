@@ -264,6 +264,26 @@ internal static class QuestWindowChecks
         await Until(() => { route.Advance(player, objective, blocked); return route.State == "no-path"; });
         Check(route.EndGap == null && route.NoPathReason == "blocked-start", "failed plan reports the blocked start and clears the previous endpoint");
         Check(route.Advance(player,null,grid).Count == 0, "route switch clears planned points");
+
+        var split = new Poe2Live.TerrainData((byte[])grid.Walkable.Clone(), 64, 64);
+        Array.Clear(split.Walkable, 30 * 64, 64);
+        route.BeginVisit();
+        await Until(() => { route.Advance(player, objective, split); return route.State == "no-path"; });
+        Check(route.NoPathReason == "disconnected-goal" && route.ConsumeTerrainRefresh(),
+            "checkpoint: disconnected snapshot requests fresh terrain");
+        route.Reset();
+        await Until(() => route.Advance(player, objective, grid).Count > 0);
+        Check(route.State == "ready" && route.EndGap == 0 && !route.ConsumeTerrainRefresh(),
+            "checkpoint: fresh terrain restores the same goal");
+        route.BeginVisit();
+        await Until(() => { route.Advance(player, objective, blocked); return route.State == "no-path"; });
+        Check(!route.ConsumeTerrainRefresh(), "checkpoint: other failures do not consume the refresh");
+        route.Reset();
+        await Until(() => { route.Advance(player, objective, split); return route.State == "no-path"; });
+        Check(route.ConsumeTerrainRefresh(), "checkpoint: another load re-arms recovery");
+        route.Reset();
+        await Until(() => { route.Advance(player, objective, split); return route.State == "no-path"; });
+        Check(!route.ConsumeTerrainRefresh(), "checkpoint: real disconnection stays blocked without a refresh loop");
         var guide = new CampaignGuide();
         guide.Enter("G5_11", 1);
         Check(guide.UsesEntities && guide.WantsEntity("Metadata/Objects/KeyBustDispenser4") &&
