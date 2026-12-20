@@ -1,12 +1,15 @@
 # PoE2 Quest
 
-**Публичная бета · в разработке · Windows x64 · Path of Exile 2, ветка 1.0**
+Помощник по шести актам кампании Path of Exile 2. Показывает ближайшую цель и рисует путь к ней поверх игры. Если координаты цели пока неизвестны, остаётся текстовая подсказка. Персонажем управляете вы.
 
-Квест-хелпер для шести актов кампании. Показывает ближайшую цель и рисует путь к ней поверх игры. Если координаты цели пока неизвестны, остаётся текстовая подсказка. Персонажем управляете вы.
+**Публичная бета** · Windows x64 · Path of Exile 2, ветка 1.0
 
-Проект основан на [POE2Radar от Sikaka](https://github.com/Sikaka/POE2Radar). Спасибо Sikaka и участникам проекта за основу радара, работу с картой и отрисовку маршрутов. Квест-хелпер развивается отдельно. [Исходная версия с маршрутом кампании](https://github.com/firerister-ops/POE2Radar/tree/4765e83d22b2f763286ab20eda81864660ad399b) · [Лицензия MIT](LICENSE).
+**[Скачать v0.1.0-beta.1 (ZIP)](https://github.com/firerister-ops/PoE2Quest/releases/download/v0.1.0-beta.1/PoE2Quest-v0.1.0-beta.1-win-x64.zip)** · [Все выпуски](https://github.com/firerister-ops/PoE2Quest/releases) · [Discord AI Bot Forge](https://discord.gg/TaUVDVVXDK)
 
-**[Скачать PoE2 Quest v0.1.0-beta.1 для Windows x64](https://github.com/firerister-ops/PoE2Quest/releases/download/v0.1.0-beta.1/PoE2Quest-v0.1.0-beta.1-win-x64.zip)** · [Все выпуски](https://github.com/firerister-ops/PoE2Quest/releases)
+<p align="center">
+  <img src="images/quest.png" width="420" alt="Панель PoE2 Quest с текущей целью, выбором клиента и настройками маршрута">
+  <br><em>Панель из ветки beta с примером цели первого акта. В beta.1 набор настроек отличается.</em>
+</p>
 
 ## Первый запуск
 
@@ -73,5 +76,9 @@ dotnet run --project tests/CampaignGuide.Tests.csproj -c Quest -p:Platform=x64
 Исполняемый файл находится в `src/POE2Radar.Overlay/bin/x64/Quest/net10.0-windows/`. При запуске этой сборки оставьте DLL рядом с ним. В тестах используются локальные примеры. Для повтора внешней телеметрии передайте `--replay` с каталогом сеанса, содержащим `timeline.jsonl`, и путём выходного CSV.
 
 Для упаковки автономной версии выполните `./publish.ps1` в PowerShell 7. Архив появится в папке `artifacts`.
+
+## Благодарности и лицензия
+
+Проект основан на [POE2Radar от Sikaka](https://github.com/Sikaka/POE2Radar). Спасибо Sikaka и участникам проекта за основу радара, работу с картой и отрисовку маршрутов. Квест-хелпер развивается отдельно. [Исходная версия с маршрутом кампании](https://github.com/firerister-ops/POE2Radar/tree/4765e83d22b2f763286ab20eda81864660ad399b) · [Лицензия MIT](LICENSE).
 
 [Сторонние компоненты](THIRD-PARTY-NOTICES.md)
