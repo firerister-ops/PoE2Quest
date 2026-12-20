@@ -45,7 +45,8 @@ public sealed partial class OverlayRenderer : IDisposable
 
     public void Draw(Vec player, Poe2Live.MapUi map, uint hash, Poe2Live.TerrainData? terrain,
         IReadOnlyList<Poe2Live.Landmark> marks, IReadOnlyList<(int x, int y)> points,
-        POE2Radar.Core.Game.Vector3? world, float[]? camera, Poe2Live.TravelHighlight? highlight = null)
+        POE2Radar.Core.Game.Vector3? world, float[]? camera, Poe2Live.TravelHighlight? highlight = null,
+        string? hint = null)
     {
         DrawnSegments = 0;
         var ctx = new RenderContext(_window.Width, _window.Height, world, camera,
@@ -86,6 +87,14 @@ public sealed partial class OverlayRenderer : IDisposable
             }
             else DrawPathsWorld(rt, ctx);
 
+            if (hint != null)
+            {
+                using var text = _window.DWriteFactory.CreateTextLayout(hint, _font, _window.Width, 24);
+                float width = Math.Min(_window.Width, MathF.Ceiling(text.Metrics.Width) + 16);
+                float left = (_window.Width - width) / 2;
+                rt.FillRectangle(new Rect(left, 32, width, 23), _caption);
+                rt.DrawTextLayout(new Vec(left + 8, 35), text, _gold);
+            }
             if (highlight is { } h)
             {
                 var p = h.TopLeft;

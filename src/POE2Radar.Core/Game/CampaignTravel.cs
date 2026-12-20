@@ -40,7 +40,7 @@ public sealed partial class CampaignGuide
             "G2_13" => ["SanctumRelicDevice", "SanctumEntranceTransition", "MultiplexPortal"],
             "G2_7" => ["TitanBoss"],
             "G3_town" => ["TimePortal", "TimePortalPast", "AreaTransition_Animate",
-                "WaypointTimePresent", "MultiplexPortal", "LowerDoorTransition", "SunkenCityEntrance",
+                "WaypointTimePresent", "WaypointTimePast", "MultiplexPortal", "LowerDoorTransition", "SunkenCityEntrance",
                 "AlvaZigguratEncampmentZigguratKeyHeld", "DoryaniZigguratEndgameSequence", "DoryaniZigguratEncampment"],
             "G3_5" => ["ChaosTempleTransition"],
             "G3_10_Airlock" => ["AreaTransition_Animate", "DoorUltimatum", "Waypoint"],
@@ -120,11 +120,22 @@ public sealed partial class CampaignGuide
                 if (a.Name == waypoint && Vec.DistanceSquared(player, a.Grid) <= Near * Near)
                     _reached.Add(forest ? "grelwoodWaypoint" : "tangleWaypoint");
         }
+        // An empty frame during loading is not evidence that a portal disappeared.
+        if (_area.EndsWith("_town", StringComparison.Ordinal) && entities.Any(e =>
+            IsTownWaypoint(e.Metadata) && e.Grid != Vec.Zero) &&
+            !entities.Any(e => NameMatches(e.Metadata, "MultiplexPortal") && e.Grid != Vec.Zero))
+        {
+            // The caravan portal leaves the loaded area at the far end of town.
+            // Retire it only when its own vicinity is visible again.
+            foreach (var portal in _anchors.Values.Where(a => a.Name == "MultiplexPortal" &&
+                Vec.Distance(player, a.Grid) <= 8 * 23).ToArray())
+                _anchors.Remove(portal.Id);
+        }
         // Only a unique portal at the arrival point is evidence of a possible return.
-        if (_area.EndsWith("_town", StringComparison.Ordinal) && _legs.Add("arrived") &&
+        if (_area.EndsWith("_town", StringComparison.Ordinal) && !_legs.Contains("arrived") &&
             _anchors.Values.Count(a => a.Name == "MultiplexPortal") == 1 &&
             _anchors.Values.Any(a => a.Name == "MultiplexPortal" && Vec.Distance(player, a.Grid) <= Near))
-            _legs.Add("viaPortal");
+            _legs.UnionWith(["arrived", "viaPortal"]);
     }
 
     private Goal? Travel(Vec player, IReadOnlyList<Poe2Live.Landmark> marks, IReadOnlyList<Poe2Live.EntityDot> entities)
@@ -187,6 +198,27 @@ public sealed partial class CampaignGuide
             var south = _anchors.Values.Where(a => a.Name == "AreaTransition_Animate" && a.Grid.Y > town.Center.Y)
                 .OrderByDescending(a => a.Grid.Y).FirstOrDefault();
             return south.Id == 0 ? null : Point(south, "southExit");
+        }
+
+        if (ResumeFromTown)
+        {
+            var destination = ReturnWaypoint(_origin);
+            var reminder = _area == "G5_town" ? Hideaway() : null;
+            var prefix = reminder == null ? "" : reminder + " · ";
+            // A return portal goes straight to the departure position. A waypoint
+            // in that same zone is the shortest alternative by zone transitions.
+            if (_legs.Contains("viaPortal") && Find("MultiplexPortal") != null)
+            {
+                var back = Portal(destination ?? _origin);
+                return back == null ? null : back with { Rule = back.Rule with { Hint = prefix + back.Rule.Hint } };
+            }
+            if (destination != null)
+            {
+                var waypoint = Find("Waypoint") ?? (_origin is "G3_14" or "G3_16" or "G3_17"
+                    ? Find("WaypointTimePast") ?? Find("WaypointTimePresent")
+                    : Find("WaypointTimePresent") ?? Find("WaypointTimePast"));
+                return Point(waypoint, "resumeWaypoint", prefix + "Путевая точка → " + destination);
+            }
         }
 
         switch (_area)

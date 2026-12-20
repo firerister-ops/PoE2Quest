@@ -321,6 +321,51 @@ static class CampaignPersistenceChecks
             locked.Enter("G6_1", 3);
             check(locked.Next(here, dreams, []) == "t:" + dreams[0].Key,
                 "persistence: character switch saves outstanding changes before replacing memory");
+            foreach (var zone in new[] { "G1_5", "G2_4_2", "G3_5", "G4_3_1", "G5_13", "G6_2" })
+            {
+                var city = zone[..3] + "town";
+                var sale = Forest(zone, 101, zone);
+                if (zone == "G1_5")
+                {
+                    sale.ObserveItems(["RunedArtifact1", "RunedArtifact2"]);
+                    check(sale.Next(here, [], []) == null && sale.SearchHint?.Contains("3 руны") == true,
+                        "town: two runes still require the third obelisk");
+                    check(sale.Next(here, [], [Dot("QuestChestBase", 30, 430)]) == "e:30" &&
+                        sale.SearchHint == null, "town: Red Vale switches from caption to measured goal");
+                }
+                sale.Enter(city, 102);
+                var tp = Dot("MultiplexPortal", 40, 100);
+                var wp = Dot(zone[1] == '3' ? "WaypointTimePresent" : "Waypoint", 41, 420);
+                sale.Next(here, [], []);
+                sale.Next(tp.Grid, [], [tp, wp]);
+                var restartSale = Forest(city, 102, zone);
+                var vendor = new V(400, 100);
+                check(restartSale.Next(vendor, [], [tp, wp]) == "e:40" &&
+                    restartSale.ObjectiveKey == "returnPortal" && restartSale.TravelCue() == null,
+                    "town: " + zone + " resumes via arrival portal after cold restart");
+                check(restartSale.Next(vendor, [], [wp]) == "e:40",
+                    "town: " + zone + " distant vendor does not retire unloaded portal");
+                check(restartSale.Next(new V(145, 100), [], [wp]) == "e:41" && restartSale.TravelCue()?.Area == zone,
+                    "town: " + zone + " expired portal uses direct waypoint and matching menu node");
+                var noPortal = new CampaignGuide();
+                noPortal.Enter(zone, 13);
+                noPortal.Enter(city, 11);
+                check(noPortal.Next(here, [], [wp, Dot("AreaTransition_Animate", 42, 110)]) == "e:41" &&
+                    noPortal.TravelCue()?.Area == zone, "town: " + zone + " direct waypoint before walking");
+            }
+            var trialEnd = Forest("Sanctum_1_Foyer_3", 1, "AfterTrial");
+            trialEnd.Enter("G2_13", 2);
+            trialEnd.Enter("G2_town", 3);
+            var arrival = Dot("MultiplexPortal", 60, 100);
+            trialEnd.Next(here, [], [arrival]);
+            check(trialEnd.Next(new V(200,100), [], [arrival]) == null && trialEnd.ObjectiveKey != "returnPortal",
+                "town: finished ascension does not send the player back to the trial");
+            var church = Forest("G4_8a", 12, "Church");
+            church.Next(here, [], [Dot("ClericArastas", 44, 99), Dot("ChurchFrontDoor", 46, 140)]);
+            var afterChurch = Forest("G4_town", 13, "Church");
+            afterChurch.Next(here, [], [arrival]);
+            check(afterChurch.Next(new V(200,100), [], [arrival]) == null && afterChurch.ObjectiveKey != "returnPortal",
+                "town: Arastas keeps its onward leg when restarted before town entry");
             var town = new CampaignGuide(temporary);
             town.SelectCharacter("Town", "League");
             town.Enter("G1_5", 1);

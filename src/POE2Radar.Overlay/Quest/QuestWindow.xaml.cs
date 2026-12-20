@@ -69,7 +69,7 @@ public partial class QuestWindow : Window
     }
 
     // A maintenance restart preserves the selected client without taking focus.
-    // Start remains explicit. Normal launches still show the panel in Auto mode.
+    // Resume only the running client passed by the updater. Normal launches wait for Start.
     internal void RestoreMinimized(int pid)
     {
         ShowActivated = false;
@@ -92,6 +92,16 @@ public partial class QuestWindow : Window
         RefreshClients(this, EventArgs.Empty);
         Client.SelectedItem = Client.Items.OfType<QuestClient>().FirstOrDefault(c => c.Pid == pid);
         if (Client.SelectedIndex < 0) ShowError($"Клиент PID {pid} закрыт. Выберите другой клиент.");
+        else
+        {
+            // UI Automation's Invoke on the minimized Start button gives the window focus.
+            Loaded += ResumeSession;
+            void ResumeSession(object sender, RoutedEventArgs args)
+            {
+                Loaded -= ResumeSession;
+                ToggleSession(sender, args);
+            }
+        }
     }
 
     private QuestSettings _saved = new();

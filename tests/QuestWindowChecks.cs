@@ -300,7 +300,9 @@ internal static class QuestWindowChecks
         saved.Activated += (_, _) => activated = true;
         saved.RestoreMinimized(secondClient.Pid);
         saved.Show();
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await Until(() => saved.Target.Items.Count == 3);
+        Check(!saved.Client.IsEnabled && saved.Start.Content.ToString() == "Стоп" &&
+            fake.LastClient?.Pid == secondClient.Pid, "restart: resume the same PID without invoking a UI button");
         var handle = new System.Windows.Interop.WindowInteropHelper(saved).Handle;
         uint Styles() => (uint)OverlayNative.GetWindowLongPtrW(handle, OverlayNative.GWL_EXSTYLE);
         Check(!activated && !OverlayNative.IsForeground(handle) && (Styles() & OverlayNative.WS_EX_NOACTIVATE) != 0,
@@ -320,6 +322,7 @@ internal static class QuestWindowChecks
         saved.ShieldPct.Text = "44";
         saved.Flasks.IsChecked = true;
         saved.Close();
+        await Until(() => !saved.IsVisible);
         var reopened = new QuestWindow(directory, fake);
         Check(fake.Settings is { Flasks: true, Mode: "Either", LifeMs: 1234, ManaMs: 999,
             ShieldPct: 44, LifeKey: 81, ManaKey: 69 }, "flasks: edited settings survive restart");
@@ -399,6 +402,11 @@ internal static class QuestWindowChecks
                         renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [], null, null,
                             new Poe2Live.TravelHighlight(new Vec(120,100), new Vec(36,24), caption));
                     Check(overlay.PumpMessages(), "portal and waypoint captions rendered " + pass);
+                    foreach (var onMap in new[] { true, false })
+                        renderer.Draw(new(100,100), new Poe2Live.MapUi(onMap,0,0,1), 1, null, [], [], null, null,
+                            hint: "Ищите ржавые обелиски · соберите 3 руны");
+                    Check(overlay.PumpMessages() && renderer.DrawnSegments == 0,
+                        "Red Vale: search caption without a fabricated line " + pass);
                     renderer.Clear();
                     Check(overlay.PumpMessages(), "terrain, tile, map and world lines rendered " + pass);
                 }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);

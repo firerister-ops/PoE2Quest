@@ -201,7 +201,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     var camera = world ? live.CameraMatrix(state) : null;
                     renderer.Draw(grid, map, hash, settings.Reveal ? terrain : null,
                         settings.Tiles ? marks : [], points, world ? live.PlayerWorld(player) : null,
-                        camera, highlight);
+                        camera, highlight, automatic && settings.Route ? guide.SearchHint : null);
                     var view = map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
                     log.Route(stateCode, view, goal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason);

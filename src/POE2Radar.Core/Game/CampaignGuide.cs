@@ -286,10 +286,14 @@ public sealed partial class CampaignGuide
         _nearby = null;
         if (area != _area)
         {
+            bool completedTrial = _area == "G2_13" && _origin == "Sanctum_1_Foyer_3";
             _origin = _area;
             bool atTower = _legs.Contains("atTower");
+            bool atChurch = _legs.Contains("arastasCleric");
             _legs.Clear();
+            if (completedTrial) _legs.Add("completedTrial");
             if (_origin == "G2_3" && atTower) _legs.Add("returnGate");
+            if (_origin == "G4_8a" && atChurch) _legs.Add("leftChurch");
         }
         else if (_instance != instance)
         {
