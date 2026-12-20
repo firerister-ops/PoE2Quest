@@ -87,7 +87,11 @@ internal sealed class RecordedScene(CampaignGuide guide, string area)
             foreach (var cluster in Cluster(points, 2))
             {
                 var center = new V((float)(cluster.Average(c => c.x) * 23), (float)(cluster.Average(c => c.y) * 23));
-                Marks.Add(new(Path.GetFileNameWithoutExtension(path), path, center, cluster.Count, label));
+                var name = Path.GetFileNameWithoutExtension(path);
+                Marks.Add(new(name, path, center, cluster.Count, label)
+                {
+                    RiverTiles = area == "G1_1" && name == "EncampmentFront_01" ? cluster : null
+                });
             }
         }
     }

@@ -231,6 +231,7 @@ internal static class QuestWindowChecks
         using var route = new QuestRoute();
         var grid = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,64*64).ToArray(),64,64);
         PlannerRegressionChecks.Run(Check);
+        RiverbankChecks.Run(Check);
         ReplayChecks.Run(directory, Check);
         var player = new Vec(8,9);
         Check(route.Advance(player, objective, null).Count == 0 && route.State == "terrain-unavailable",

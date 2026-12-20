@@ -73,6 +73,7 @@ internal sealed class QuestSession(string config) : IQuestSession
         using var window = OverlayWindow.Create();
         using var renderer = new OverlayRenderer(window);
         using var route = new QuestRoute(log);
+        RiverbankApproach? river = null;
         nint hwnd = 0;
         (nint Address, uint Hash, string Code, string Character, string League) zone = default;
         Poe2Live.TerrainData? terrain = null;
@@ -118,6 +119,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                 {
                     zone = identity;
                     terrain = null;
+                    river = null;
                     _manual = null;
                     previousMarks = null;
                     live.InvalidateLandmarks();
@@ -149,6 +151,12 @@ internal sealed class QuestSession(string config) : IQuestSession
                 }
                 var id = manual ?? (automatic ? guide.Next(grid, marks, entities) : null);
                 var goal = Resolve(id, marks, entities);
+                if (automatic && settings.Route && code == "G1_1" && guide.ObjectiveKey == "river" &&
+                    goal?.Tile is { } camp && terrain != null)
+                {
+                    river ??= new RiverbankApproach();
+                    goal = goal with { Grid = river.Resolve(camp, terrain, grid) };
+                }
                 if (goal == null && automatic && id != null && guide.StaticTarget(id) is Vec anchor)
                     goal = new(id, guide.ObjectiveKey!, anchor);
                 log.Goal(manual != null ? "manual" : automatic ? guide.ObjectiveKey : null);
@@ -194,7 +202,7 @@ internal sealed class QuestSession(string config) : IQuestSession
         if (id.StartsWith("t:", StringComparison.Ordinal))
         {
             foreach (var m in marks)
-                if (id.AsSpan(2).SequenceEqual(m.Key)) return new(id, m.CuratedName ?? m.Name, m.Center);
+                if (id.AsSpan(2).SequenceEqual(m.Key)) return new(id, m.CuratedName ?? m.Name, m.Center, m);
         }
         else if (id.StartsWith("e:", StringComparison.Ordinal) && uint.TryParse(id.AsSpan(2), out uint number))
         {
@@ -205,7 +213,7 @@ internal sealed class QuestSession(string config) : IQuestSession
     }
 }
 
-internal sealed record Objective(string Id, string Label, Vec Grid);
+internal sealed record Objective(string Id, string Label, Vec Grid, Poe2Live.Landmark? Tile = null);
 
 internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
 {

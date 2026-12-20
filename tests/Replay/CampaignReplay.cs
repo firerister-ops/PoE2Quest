@@ -28,7 +28,7 @@ internal sealed class CampaignReplay(TextWriter output, string profile)
     public void Run(IEnumerable<string> runs)
     {
         _guide.SelectCharacter("Replay", "Recorded");
-        output.WriteLine("visit,visit_id,area,line,utc,objective,player_x,player_y,goal_x,goal_y,event,sampled,exact_mask,terrain,terrain_utc,terrain_hash,terrain_end_x,terrain_end_y,sampled_offset,exact_mask_offset,observed_at,area_scope");
+        output.WriteLine("visit,visit_id,area,line,utc,objective,player_x,player_y,goal_x,goal_y,event,sampled,exact_mask,terrain,terrain_utc,terrain_hash,terrain_end_x,terrain_end_y,sampled_offset,exact_mask_offset,observed_at,area_scope,tile,tile_count,closest_axis_gap,closest_distance");
         foreach (var run in runs) ReadRun(run);
         Console.WriteLine($"visits={_visits} ticks={_ticks} actTicks={_actTicks} targets={_targets} restartDifferences=0");
         Console.WriteLine($"legs={_legs} sampledLines={_sampled} exactMaskLines={_exact} terrainQueries={_grids} terrainLines={_gridLines}");
@@ -112,7 +112,7 @@ internal sealed class CampaignReplay(TextWriter output, string profile)
     }
 
     private sealed record Query(int Line, MovementSample Sample, string Key, V Goal,
-        bool First, TerrainArchive.Entry? Grid, DateTimeOffset Observed);
+        bool First, TerrainArchive.Entry? Grid, DateTimeOffset Observed, Poe2Live.Landmark? Tile);
 
     private void Step(Visit v, TerrainArchive archive, int line, MovementSample sample, DateTimeOffset observed)
     {
@@ -136,9 +136,10 @@ internal sealed class CampaignReplay(TextWriter output, string profile)
         var grid = archive.At(v.Id, v.Scope, observed);
         if (!first && grid == v.LastGrid) return;
         v.LastGrid = grid;
-        var goal = QuestSession.Resolve(target, marks, entities)?.Grid ?? _guide.StaticTarget(target)
+        var resolved = QuestSession.Resolve(target, marks, entities);
+        var goal = resolved?.Grid ?? _guide.StaticTarget(target)
             ?? throw new InvalidDataException($"Unresolved {target} in visit {v.Number}, line {line}");
-        v.Queries.Add(new(line, sample, _guide.ObjectiveKey!, goal, first, grid, observed));
+        v.Queries.Add(new(line, sample, _guide.ObjectiveKey!, goal, first, grid, observed, resolved?.Tile));
     }
 
     private void Finish(Visit v, TerrainArchive archive)
@@ -172,14 +173,30 @@ internal sealed class CampaignReplay(TextWriter output, string profile)
             if (q.Grid != null)
             {
                 _grids++;
-                real = RouteCheck.Plan(_planner, archive.Read(q.Grid), ((int)player.X, (int)player.Y),
-                    ((int)q.Goal.X, (int)q.Goal.Y));
+                var terrain = archive.Read(q.Grid);
+                var target = v.Area == "G1_1" && q.Key == "river" && q.Tile is { } camp
+                    ? new RiverbankApproach().Resolve(camp, terrain, player) : q.Goal;
+                real = RouteCheck.Plan(_planner, terrain, ((int)player.X, (int)player.Y),
+                    ((int)target.X, (int)target.Y));
                 if (real.HasLine) _gridLines++;
             }
+            // Observed movement is positive evidence only. A large gap does not prove a wall.
+            int? axis = null;
+            float closest = float.PositiveInfinity;
+            if (q.Tile != null)
+                foreach (var sample in v.Track)
+                {
+                    if (sample.Dead || sample.Player == V.Zero || sample.Utc < q.Sample.Utc) continue;
+                    int gap = Math.Max(Math.Abs((int)sample.Player.X - (int)q.Goal.X),
+                                       Math.Abs((int)sample.Player.Y - (int)q.Goal.Y));
+                    axis = Math.Min(axis ?? int.MaxValue, gap);
+                    closest = Math.Min(closest, V.Distance(sample.Player, q.Goal));
+                }
             output.WriteLine(string.Join(',', v.Number, v.Id, v.Area, q.Line, q.Sample.Utc.ToString("O"), q.Key,
                 (int)player.X, (int)player.Y, (int)q.Goal.X, (int)q.Goal.Y, q.First ? "start" : "grid",
                 sampled, exact, real.Status, q.Grid?.Utc.ToString("O"), q.Grid?.Hash, real.X, real.Y,
-                sampledOffset, exactOffset, q.Observed.ToString("O"), v.Scope));
+                sampledOffset, exactOffset, q.Observed.ToString("O"), v.Scope, q.Tile?.Name, q.Tile?.TileCount,
+                axis, axis == null ? "" : closest.ToString("0.##", CultureInfo.InvariantCulture)));
         }
     }
 }

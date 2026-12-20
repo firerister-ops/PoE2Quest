@@ -91,6 +91,8 @@ public sealed partial class Poe2Live
     /// <paramref name="Name"/> is the derived-from-path fallback.</summary>
     public readonly record struct Landmark(string Name, string Path, System.Numerics.Vector2 Center, int TileCount, string? CuratedName = null)
     {
+        public IReadOnlyList<(int X, int Y)>? RiverTiles { get; init; }
+
         /// <summary>Stable per-CLUSTER identity for nav selection. A tile path can now yield several
         /// landmarks (one per spatial cluster — e.g. each stair-up section of a multi-level dungeon),
         /// so the path alone is ambiguous; qualify it with the integer centroid, which is stable per
@@ -858,7 +860,10 @@ public sealed partial class Poe2Live
                 foreach (var (tx, ty) in cluster) { sx += tx; sy += ty; }
                 var center = new System.Numerics.Vector2(
                     (float)(sx / cluster.Count * cell), (float)(sy / cluster.Count * cell));
-                result.Add(new Landmark(name, path, center, cluster.Count, curated));
+                result.Add(new Landmark(name, path, center, cluster.Count, curated)
+                {
+                    RiverTiles = areaCode == "G1_1" && name == "EncampmentFront_01" ? cluster : null
+                });
             }
         }
         return result;
