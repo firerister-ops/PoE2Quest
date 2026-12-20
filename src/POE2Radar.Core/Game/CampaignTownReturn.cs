@@ -83,7 +83,8 @@ public sealed partial class CampaignGuide
         _ => ZoneGuide.Shared.Area(area) is { Waypoint: true } zone ? zone.Name : null
     };
 
-    public string? SearchHint => _area == "G1_5" && IsCampaign && !_suppressed &&
-        !Known("rust") && !Known("RunedArtifact3") && _current == null && _nearby == null
-        ? "Ищите ржавые обелиски · соберите 3 руны" : null;
+    public string? SearchHint => !IsCampaign || _suppressed ? null :
+        TreePending ? TreeHint :
+        _area == "G1_5" && !Known("rust") && !Known("RunedArtifact3") && _current == null && _nearby == null
+            ? "Ищите ржавые обелиски · соберите 3 руны" : null;
 }

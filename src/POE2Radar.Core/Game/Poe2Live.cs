@@ -63,6 +63,8 @@ public sealed partial class Poe2Live
         int HpCur, int HpMax, bool Poi, byte Reaction, Rarity Rarity, bool Opened, bool IconComplete = false,
         IReadOnlyList<string>? Mods = null, string? ItemArt = null, bool ItemIdentified = true, string? ItemName = null)
     {
+        public bool? CanTarget { get; init; }
+
         // ItemName (positional): a dropped item's rendered BASE-TYPE display name (Base +0x10 → +0x30),
         // e.g. "Greater Orb of Augmentation". The price key for NON-uniques (currency/runes/essences),
         // where one .dds art is shared across tiers so art can't disambiguate. Null for non-items / unread.
@@ -439,7 +441,10 @@ public sealed partial class Poe2Live
 
             var (poi, iconComplete) = ReadIcon(entity);
             dots.Add(new EntityDot(id, entity, g, wv, cat, meta, hpCur, hpMax,
-                poi, ReadReaction(entity), rarity, opened, iconComplete, mods, itemArt, itemIdentified, itemName));
+                poi, ReadReaction(entity), rarity, opened, iconComplete, mods, itemArt, itemIdentified, itemName)
+            {
+                CanTarget = includeMetadata != null && CampaignGuide.IsTreeStake(meta) ? ReadCanTarget(entity) : null
+            });
         }
         return dots;
     }
@@ -451,6 +456,14 @@ public sealed partial class Poe2Live
         _renderAddr.Remove(entity); _lifeAddr.Remove(entity); _posAddr.Remove(entity);
         _ompAddr.Remove(entity); _chestAddr.Remove(entity); _category.Remove(entity);
         _meta.Remove(entity); _iconAddr.Remove(entity); _rarity.Remove(entity); _mods.Remove(entity); _itemIdent.Remove(entity); _questDrops.Remove(entity);
+    }
+
+    private bool? ReadCanTarget(nint entity)
+    {
+        var component = ResolveComponent(entity, "Targetable");
+        return component != 0 && Ptr(component + Poe2.Targetable.Owner) == entity &&
+            _reader.TryReadStruct<byte>(component + Poe2.Targetable.CanTarget, out var value) && value <= 1
+            ? value == 1 : null;
     }
 
     /// <summary>

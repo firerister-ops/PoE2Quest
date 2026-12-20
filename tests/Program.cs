@@ -361,7 +361,9 @@ static void ReplayRegressions()
     var wood = Tile("GrimtangleTransitionDown_02",117);
     var roots = Tile("OldForestToGrimTangle_02_metatile",500);
     g.Next(start,[wood,roots],[]);
-    Check(g.Next(start,[wood,roots],[])=="t:"+roots.Key, "I: tree edge exposes roots");
+    Check(g.Next(start,[wood,roots],[])==null && g.SearchHint != null, "I: tree edge cannot release the Hooded One");
+    g.ObserveQuestStep("The Mysterious Shade", "Travel to the Grim Tangle");
+    Check(g.Next(start,[wood,roots],[])=="t:"+roots.Key, "I: tracker confirms the onward journey");
     g.Enter("G1_11",4);
     var bell = Tile("bell",800,"Crowbell Arena (+2 Passive)");
     var ritual = Tile("ritual",120,"Freythorn");

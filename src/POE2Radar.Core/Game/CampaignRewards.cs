@@ -4,7 +4,7 @@ public sealed partial class CampaignGuide
 {
     internal bool NeedsTrackedReturns => IsCampaign && _area switch
     {
-        "G1_1" => true,
+        "G1_1" or "G1_4" => true,
         "G1_town" => !RequirementKnown("Lute") || !RequirementKnown("CraftingBenchTools"),
         "G4_town" or "G4_11_1b" => !RequirementKnown("GreatWhiteOneDrop") && !Known("KaomTotem"),
         _ => false
@@ -15,6 +15,11 @@ public sealed partial class CampaignGuide
     public void ObserveQuestStep(string quest, string objective)
     {
         if (!IsCampaign) return;
+        if (_area == "G1_4")
+        {
+            ObserveTreeStep(quest, objective);
+            return;
+        }
         if (_area == "G1_1" && quest == "Reaching Clearfell")
         {
             // Tracker can recover a missed death. A lagging kill instruction

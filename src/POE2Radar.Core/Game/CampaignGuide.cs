@@ -123,6 +123,7 @@ public sealed partial class CampaignGuide
     public bool WantsEntity(string metadata)
     {
         if (_area == "G1_1") return NameMatches(metadata, Miller);
+        if (_area == "G1_4" && IsTreeStake(metadata)) return true;
         if (WantsEncounter(metadata)) return true;
         if (metadata == WorldItem) return _drops != null;
         if (IsCampaignItem(metadata)) return _drops?.ContainsKey(Path.GetFileName(metadata)) == true;
@@ -190,6 +191,8 @@ public sealed partial class CampaignGuide
                 // Earlier versions retired this moving boss merely by getting close.
                 _reached.Remove("darkMists");
                 _visited.UnionWith(saved.Visited ?? []);
+                // Old saves counted the tree tile as a completed interaction.
+                if (_reached.Remove("tree") && _visited.Contains("G1_7")) _passed.Add("tree");
                 _items.UnionWith(saved.Items ?? []);
                 _area = saved.Area;
                 _instance = saved.Instance;
@@ -336,6 +339,15 @@ public sealed partial class CampaignGuide
         ObjectiveText = null;
         if (!IsCampaign || _suppressed || player == Vec.Zero || (_progressDirectory != null && _character.Length == 0))
             return null;
+        if (TreePending)
+        {
+            _current = TreeGoal(player, marks, entities);
+            _pendingTransition = null;
+            _nearby = null;
+            ObjectiveText = TreeHint;
+            SaveProgress();
+            return _current?.Id;
+        }
         if (_area == "G1_1")
         {
             var miller = MillerGoal(marks, entities);

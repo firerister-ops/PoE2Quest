@@ -372,11 +372,11 @@ public static class Poe2
         public const int IsBoss = 0x27; // ⚠ INVALID — pointer high-byte, 0 even for a Unique boss; use Rarity
     }
 
-    /// <summary>Targetable component (name confirmed live: "Targetable"). ⚠ The fork's field offsets
-    /// did NOT validate: +0x18 read a constant 144 (0x90) across every monster (2026-06-03), so it is
-    /// NOT the IsTargetable bool. Offsets need rediscovery.</summary>
+    /// <summary>PoeScope 1.0 Targetable fields, verified on the three Tree of Souls stakes.</summary>
     public static class Targetable
     {
+        public const int Owner = 0x08;
+        public const int CanTarget = 0x69;
         public const int Attackable   = 0x17; // ⚠ unconfirmed (read 0); likely wrong
         public const int IsTargetable = 0x18; // ⚠ INVALID — read constant 144, not a bool; rediscover
     }

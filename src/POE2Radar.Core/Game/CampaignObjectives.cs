@@ -10,10 +10,18 @@ public sealed partial class CampaignGuide
     {
         if (!_inArea) return;
         var previous = BookSource is { } source && _held.Contains(source.Item) ? source.Item : null;
+        bool hadSpikes = _area == "G1_4" && _held.Contains("Spikes");
         _held.Clear();
         _held.UnionWith(items);
         if (previous != null && !_held.Contains(previous)) ObserveItemChange(previous);
         _items.UnionWith(_held);
+        if (_held.Contains("Spikes"))
+        {
+            _passed.Add("spikes");
+            _passed.Remove("tree");
+        }
+        // Only a change between complete bag snapshots in this zone can show consumption.
+        else if (hadSpikes) _passed.Add("tree");
         // Reaching Kaimana on the island does not prove a hand-in. An actual fin in
         // Kingsmarch reopens this leg once per visit, including after a saved approach.
         if (_area == "G4_town" && _held.Contains("GreatWhiteOneDrop") && _legs.Add("local/fin"))

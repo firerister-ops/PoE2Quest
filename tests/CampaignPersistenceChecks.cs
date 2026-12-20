@@ -136,6 +136,53 @@ static class CampaignPersistenceChecks
             back.Enter("G1_6", 11);
             check(back.Next(here, [intro, grave], [innerPoint]) == "t:" + grave.Key,
                 "grelwood: later visit continues to the cemetery");
+            // Recreate dev.10 progress after Una. Visiting the cave for its waypoint is not a release.
+            var old = Forest("G1_4", 12, "Tree");
+            old.ObserveItems(["Spikes"]);
+            var path = Directory.GetFiles(Path.Combine(temporary, "forest"), "*.json")
+                .Single(file => System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!["character"]!.GetValue<string>() == "Tree");
+            var legacyTree = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+            legacyTree["reached"] = new System.Text.Json.Nodes.JsonArray("tree", "grelwoodWaypoint", "tangleWaypoint");
+            legacyTree["visited"] = new System.Text.Json.Nodes.JsonArray("G1_4", "G1_5", "G1_6", "G1_town");
+            legacyTree["pending"] = "roots";
+            File.WriteAllText(path, legacyTree.ToJsonString());
+            var seals = Forest("G1_4", 12, "Tree");
+            static Poe2Live.EntityDot Stake(int i, int x) => Dot("TreeOfSoulsNailStake" + i, (uint)(200 + i), x)
+                with { CanTarget = true };
+            var one = Stake(1, 359);
+            var two = Stake(2, 340);
+            var three = Stake(3, 312);
+            check(seals.WantsEntity(three.Metadata) && !seals.WantsEntity(Stake(4, 310).Metadata) &&
+                seals.Next(here, forest, []) == "t:" + tree.Key &&
+                seals.Next(tree.Center, forest, [one, two, three]) == "e:203",
+                "tree: repair dev.10 and use the nearest available stake");
+            seals.ObserveItems(["Spikes"]);
+            seals.ObserveQuestStep("Secrets in the Dark", "Stab the Rune Spikes into the Tree of Souls");
+            seals.ObserveQuestStep("The Mysterious Shade", "The roots are impassable for now");
+            check(seals.Next(three.Grid, forest, [three, two, one]) == "e:203" &&
+                seals.Next(tree.Center, forest, [three with { CanTarget = false }, two, one]) == "e:202" &&
+                seals.Next(one.Grid, forest, [three with { CanTarget = null }]) == null &&
+                seals.Next(tree.Center, forest, [two with { CanTarget = false }, one]) == "e:201" &&
+                seals.Next(one.Grid, forest, [one with { CanTarget = false }]) == null &&
+                seals.SearchHint?.Contains("три древние руны") == true,
+                "tree: proximity, disabled and unknown states cannot unlock the exit");
+            seals.Enter("", 0);
+            seals = Forest("G1_4", 13, "Tree");
+            seals.ObserveItems([]);
+            check(seals.Next(tree.Center, forest, []) == null &&
+                seals.Next(tree.Center, forest, [one with { Id = 401 }]) == "e:401",
+                "tree: restore after relog, empty initial bag and fresh entity IDs");
+            seals.ObserveQuestStep("Secrets in the Dark", "Speak to Una");
+            check(seals.Next(here, forest, [one]) == "t:" + cave.Key &&
+                Forest("G1_4", 14, "Tree").Next(here, forest, []) == "t:" + cave.Key,
+                "tree: confirmed release survives a restart");
+            var direct = Forest("G1_4", 15, "TreeOnly");
+            direct.ObserveQuestStep("Secrets in the Dark", "Stab the Rune Spikes into the Tree of Souls");
+            check(direct.Next(here, forest, [two]) == "e:202", "tree: tracker can recover a missed town visit");
+            direct.ObserveItems(["Spikes"]);
+            direct.ObserveItems([]);
+            check(direct.Next(tree.Center, forest, []) == "t:" + cave.Key,
+                "tree: spent spikes in the same visit with a hidden tracker");
             var directory = Path.Combine(temporary, "progress");
             static Poe2Live.Landmark Tile(string name, int x) =>
                 new(name, "Metadata/Terrain/" + name + ".tdt", new V(x, 100), 1);
