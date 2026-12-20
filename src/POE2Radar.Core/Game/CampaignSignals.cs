@@ -106,6 +106,40 @@ public sealed partial class CampaignGuide
         return result;
     }
 
+    private const string MillerHint = "Убейте Миллера";
+    private bool MillerCleared => _legs.Contains("local/millerDown") || _legs.Contains("local/millerExit");
+
+    // The gate is already streamed while the Miller is alive. Neither it nor
+    // reaching the camp proves a kill. Never carry a moving target across visits.
+    private Goal? MillerGoal(IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
+    {
+        foreach (var e in entities)
+        {
+            if (!NameMatches(e.Metadata, Miller) || !e.HasLife) continue;
+            if (e.HpCur == 0)
+            {
+                _legs.Add("local/millerDown");
+                return null;
+            }
+            if (!e.IsAlive) continue;
+            _legs.Remove("local/millerDown");
+            _legs.Remove("local/millerExit");
+            if (e.Grid != Vec.Zero) return Signal(e, "miller", MillerHint);
+        }
+        if (MillerCleared) return null;
+
+        // Both captured visits start the boss at (1314,305) on this exact
+        // 6 x 12 footprint. Never project that spawn onto an unknown layout.
+        Vec point;
+        if (_current is { Rule.Key: "miller" } last) point = last.Grid;
+        else if (UniqueTile(marks, "EncampmentFront_01")?.RiverTiles is { Count: 72 } tiles &&
+                 tiles.All(t => t.X is >= 57 and <= 62 && t.Y is >= 6 and <= 17))
+            point = new(1314, 305);
+        else return null;
+        return new(new(_area, _area, TravelStage, [], "miller", "entity", Miller, MillerHint),
+            "miller:position", point);
+    }
+
     private Goal? LocalGoal(Vec player, IReadOnlyList<Mark> marks)
     {
         Goal Fixed(Anchor a, string key, string hint) =>

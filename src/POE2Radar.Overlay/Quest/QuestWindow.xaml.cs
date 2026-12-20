@@ -37,7 +37,7 @@ public sealed record QuestClient(int Pid, string Name, DateTime Started)
 public interface IQuestSession
 {
     QuestClient[] Clients();
-    void Run(QuestClient client, CancellationToken stop, Action<QuestView> update);
+    void Run(QuestClient client, CancellationToken stop, Action<QuestView> update, Action toggleRoute);
     QuestSettings Settings { set; }
     string? Manual { set; }
 }
@@ -151,8 +151,13 @@ public partial class QuestWindow : Window
         ShowError("");
         try
         {
+            void ToggleRoute() => Dispatcher.InvokeAsync(() =>
+            {
+                if (_running == owner && !owner.IsCancellationRequested)
+                    Route.IsChecked = Route.IsChecked != true;
+            });
             await Task.Factory.StartNew(() => _session.Run(client, owner.Token, view =>
-                Dispatcher.InvokeAsync(() => { if (_running == owner) UpdateView(view); })),
+                Dispatcher.InvokeAsync(() => { if (_running == owner) UpdateView(view); }), ToggleRoute),
                 CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
         catch (Exception ex) { ShowError(ex.Message); }

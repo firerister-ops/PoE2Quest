@@ -34,11 +34,11 @@ internal sealed class QuestSession(string config) : IQuestSession
         return clients.OrderBy(c => c.Pid).ToArray();
     }
 
-    public void Run(QuestClient client, CancellationToken stop, Action<QuestView> update)
+    public void Run(QuestClient client, CancellationToken stop, Action<QuestView> update, Action toggleRoute)
     {
         var log = new QuestDiagnostics(config);
         log.Start(client.Pid);
-        try { RunCore(client, stop, update, log); }
+        try { RunCore(client, stop, update, toggleRoute, log); }
         catch (Exception ex) { log.Error("session", ex); throw; }
         finally { log.Stop(); }
     }
@@ -54,7 +54,7 @@ internal sealed class QuestSession(string config) : IQuestSession
         }
     }
 
-    private void RunCore(QuestClient client, CancellationToken stop, Action<QuestView> update, QuestDiagnostics log)
+    private void RunCore(QuestClient client, CancellationToken stop, Action<QuestView> update, Action toggleRoute, QuestDiagnostics log)
     {
         using var process = Attach(client);
         using var game = System.Diagnostics.Process.GetProcessById(process.ProcessId);
@@ -74,6 +74,7 @@ internal sealed class QuestSession(string config) : IQuestSession
         using var renderer = new OverlayRenderer(window);
         using var route = new QuestRoute(log);
         RiverbankApproach? river = null;
+        var hotkey = new RouteHotkey();
         nint hwnd = 0;
         (nint Address, uint Hash, string Code, string Character, string League) zone = default;
         Poe2Live.TerrainData? terrain = null;
@@ -91,6 +92,9 @@ internal sealed class QuestSession(string config) : IQuestSession
         {
             if (game.HasExited) throw new InvalidOperationException("Игра закрыта.");
             if (hwnd == 0) hwnd = OverlayNative.FindWindowForProcess(process.ProcessId);
+            var focused = OverlayNative.IsForeground(hwnd);
+            if (hotkey.Pressed(focused, focused && OverlayNative.GetAsyncKeyState(RouteHotkey.Key) < 0))
+                toggleRoute();
             if (!window.TrackGameWindow(hwnd))
             {
                 hwnd = 0;
@@ -170,7 +174,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     goal == null && automatic && guide.ObjectiveText != null ? "hint-only" :
                     route.State;
                 var hidden = code.Length == 0 ? "zone-unavailable" : grid == Vec.Zero ? "position-unavailable" :
-                    !OverlayNative.IsForeground(hwnd) ? "background" : null;
+                    !focused ? "background" : null;
                 if (hidden != null)
                 {
                     renderer.Clear();
@@ -210,6 +214,20 @@ internal sealed class QuestSession(string config) : IQuestSession
                 if (entity.Id == number) return new(id, Path.GetFileName(entity.Metadata), entity.Grid);
         }
         return null;
+    }
+}
+
+internal struct RouteHotkey
+{
+    internal const int Key = 0xC0; // VK_OEM_3 (backtick / Ё)
+    private bool _armed;
+
+    internal bool Pressed(bool focused, bool down)
+    {
+        // Require a release in this client after Start or a focus change.
+        bool pressed = focused && down && _armed;
+        _armed = focused && !down;
+        return pressed;
     }
 }
 

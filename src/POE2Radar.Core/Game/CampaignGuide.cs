@@ -33,7 +33,7 @@ public sealed partial class CampaignGuide
     public string? ObjectiveKey => (_current ?? _nearby)?.Rule.Key;
     public Action<string, Exception>? ProgressError { get; set; }
 
-    // Only fixed objects already located in this visit can survive gaps in entity snapshots.
+    // Fixed objects and the Riverbank encounter's last known point within this visit.
     public Vec? StaticTarget(string id) =>
         _inArea && !_suppressed && _current is { } g && g.Id == id && g.Rule.Selector == "entity"
         && (g.Rule.Stage == TravelStage || g.Rule.Key is "mausoleumExit" or "tombExit" or "una" or "renly" or "navali"
@@ -117,10 +117,12 @@ public sealed partial class CampaignGuide
         _ => null
     };
 
+    private const string Miller = "SwollenMillerBoss";
     private bool _fighting;
-    public bool UsesEntities => Active && (_drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
+    public bool UsesEntities => Active && (_area == "G1_1" || _drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
     public bool WantsEntity(string metadata)
     {
+        if (_area == "G1_1") return NameMatches(metadata, Miller);
         if (metadata == WorldItem) return _drops != null;
         if (IsCampaignItem(metadata)) return _drops?.ContainsKey(Path.GetFileName(metadata)) == true;
         foreach (var rule in _rules)
@@ -328,6 +330,19 @@ public sealed partial class CampaignGuide
         ObjectiveText = null;
         if (!IsCampaign || _suppressed || player == Vec.Zero || (_progressDirectory != null && _character.Length == 0))
             return null;
+        if (_area == "G1_1")
+        {
+            var miller = MillerGoal(marks, entities);
+            if (!MillerCleared)
+            {
+                _current = miller;
+                _nearby = null;
+                _pendingTransition = null;
+                ObjectiveText = MillerHint;
+                SaveProgress();
+                return miller?.Id;
+            }
+        }
         // A missing entity snapshot during combat cannot unlock a cemetery exit.
         if (Boss is { } boss && !_passed.Contains(boss.Key))
             foreach (var e in entities)

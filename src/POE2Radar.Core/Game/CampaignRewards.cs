@@ -4,16 +4,27 @@ public sealed partial class CampaignGuide
 {
     internal bool NeedsTrackedReturns => IsCampaign && _area switch
     {
+        "G1_1" => true,
         "G1_town" => !RequirementKnown("Lute") || !RequirementKnown("CraftingBenchTools"),
         "G4_town" or "G4_11_1b" => !RequirementKnown("GreatWhiteOneDrop") && !Known("KaomTotem"),
         _ => false
     };
 
-    // Only the recorded English objectives that directly identify a return item.
+    // Match exact English tracker steps in their campaign area.
     // These are directions, never inventory entries or proof of a hand-in.
     public void ObserveQuestStep(string quest, string objective)
     {
         if (!IsCampaign) return;
+        if (_area == "G1_1" && quest == "Reaching Clearfell")
+        {
+            // Tracker can recover a missed death. A lagging kill instruction
+            // cannot override a directly observed corpse in this instance.
+            if (objective is "Enter the logging encampment" or "Open the Passive Skill Screen" or "Spend your Passive Skill Point")
+                _legs.Add("local/millerExit");
+            else if (objective is "Kill the Bloated Miller and end his rage" or "Search for the Miller and find safety in Clearfell")
+                _legs.Remove("local/millerExit");
+            return;
+        }
         var item = (quest, objective) switch
         {
             ("The Lost Lute", "Return Una's Lute to her") => "Lute",

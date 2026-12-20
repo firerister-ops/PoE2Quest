@@ -81,6 +81,7 @@ public sealed partial class CampaignGuide
 
     private string? AreaHint(string? key) => _area switch
     {
+        "G1_1" => "Войти в Клирфелл",
         "G1_town" when _origin == "G1_9" && _legs.Contains("viaPortal") && !Known("asinia") =>
             "Вернуться через портал в гробницу Азинии",
         "G1_town" when Known("count") => "Незнакомец → акт II",

@@ -17,16 +17,18 @@ internal static class QuestWindowChecks
         public QuestSettings Settings { get; set; } = new();
         public string? Manual { get; set; }
         public Action<QuestView>? Publish;
+        public Action? ToggleRoute;
         public bool Fail;
         public QuestClient[] Available = [];
         public QuestClient? LastClient;
         public QuestClient[] Clients() => Available;
-        public void Run(QuestClient client, CancellationToken stop, Action<QuestView> update)
+        public void Run(QuestClient client, CancellationToken stop, Action<QuestView> update, Action toggleRoute)
         {
             LastClient = client;
             if (client != QuestClient.Automatic)
                 client.VerifyStart(Available.FirstOrDefault(c => c.Pid == client.Pid)?.Started);
             if (Fail) throw new InvalidOperationException("Игра Path of Exile 2 не найдена.");
+            ToggleRoute = toggleRoute;
             Publish = update;
             update(new("Тестовый герой", "Cemetery of the Eternals", "Asinia",
                 [Choice.Automatic, new("t:one", "Asinia"), new("t:two", "Mausoleum")]));
@@ -188,6 +190,22 @@ internal static class QuestWindowChecks
         await Until(() => target.Items.Count == 3);
         Check(start.Content.ToString() == "Стоп" && Control<TextBlock>("Objective").Text == "Asinia", "connected quest view");
         Check(fake.LastClient == secondClient && !clients.IsEnabled, "start binds only the selected PID until stop");
+        var key = new RouteHotkey();
+        Check(!key.Pressed(false, true) && !key.Pressed(true, true) && !key.Pressed(true, false),
+            "hotkey: ignore background and a key held on focus");
+        Check(key.Pressed(true, true) && !key.Pressed(true, true) && !key.Pressed(true, false)
+            && key.Pressed(true, true), "hotkey: one toggle per press");
+        var original = fake.Settings;
+        fake.ToggleRoute!();
+        await Until(() => !fake.Settings.Route);
+        var savedSettings = System.Text.Json.JsonSerializer.Deserialize<QuestSettings>(
+            File.ReadAllText(Path.Combine(directory, "quest_settings.json")));
+        Check(Control<CheckBox>("Route").IsChecked == false && savedSettings == original with { Route = false },
+            "hotkey: only the route checkbox and its saved setting change");
+        fake.ToggleRoute();
+        await Until(() => fake.Settings.Route);
+        Check(fake.Settings == original && Control<CheckBox>("Route").IsChecked == true,
+            "hotkey: second press restores the line");
         target.IsDropDownOpen = true;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         Check(((FrameworkElement)target.ItemContainerGenerator.ContainerFromIndex(2)).IsVisible, "manual target dropdown opens");
@@ -204,6 +222,9 @@ internal static class QuestWindowChecks
         await Until(() => start.Content.ToString() == "Старт");
         Check(Control<TextBlock>("Character").Text == "—", "stop clears session");
         Check(clients.IsEnabled && clients.SelectedItem as QuestClient == secondClient, "stop retains client selection");
+        fake.ToggleRoute();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check(fake.Settings == original, "hotkey: stopped session cannot toggle the route");
         fake.Available = [firstClient];
         Click();
         await Until(() => Control<TextBlock>("Error").IsVisible);
@@ -231,7 +252,7 @@ internal static class QuestWindowChecks
         using var route = new QuestRoute();
         var grid = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,64*64).ToArray(),64,64);
         PlannerRegressionChecks.Run(Check);
-        RiverbankChecks.Run(Check);
+        RiverbankChecks.Run(Check, directory);
         ReplayChecks.Run(directory, Check);
         var player = new Vec(8,9);
         Check(route.Advance(player, objective, null).Count == 0 && route.State == "terrain-unavailable",
