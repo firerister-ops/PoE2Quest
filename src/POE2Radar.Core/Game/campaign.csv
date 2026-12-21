@@ -14,7 +14,7 @@ G1_8,G1_7,1,,mausoleum,label,MausoleumBoss_ArenaFloor
 G1_9,G1_7,1,,tomb,label,Asinia
 G1_11,G1_13_1,1,,farm,tile,Bramble_Cnr_transition_01
 G1_13_1,G1_13_2,1,,village,label,Ogham Village
-G1_13_2,G1_14,1,,block,label,Executioner's Block
+G1_13_2,G1_14,1,CraftingBenchTools,block,label,Executioner's Block
 G1_14,G1_15,1,,manor,label,Oghams Manor
 G1_15,G1_15,1,,count,label,Throne of the Wolf
 G2_1,G2_town,1,,rath,label,Raiders Cliffs

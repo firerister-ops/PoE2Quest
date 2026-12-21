@@ -810,6 +810,36 @@ static class CampaignPersistenceChecks
             check(tracked.Next(here, [], [Person("KaruiMedicineWomanKingsmarch", 29, 300)]) == "e:29",
                 "tracker: fin return to Kaimana");
 
+            const string forgePath = "Metadata/Terrain/Woods/Village/Blacksmith.tdt";
+            var workshop = new Poe2Live.Landmark("Blacksmith", forgePath, new(1058, 1541), 225,
+                CustomLandmarkData.TryMatch("G1_13_2", forgePath));
+            var block = new Poe2Live.Landmark("VillageArena_02", "VillageArena_02.tdt", new(1000, 2260), 30,
+                "Executioner's Block");
+            var smithingTools = Dot("CraftingBenchTools", 101, 1058) with
+            {
+                Metadata = "Metadata/Items/QuestItems/Gallows/CraftingBenchTools", Grid = new(1015, 1473)
+            };
+            var village = Forest("G1_13_2", 12, "Forge");
+            check(village.Next(block.Center, [block], []) == null &&
+                village.ObjectiveText?.Contains("мастерскую Ренли") == true,
+                "forge: missing workshop shows a search hint instead of leading to the boss");
+            check(village.Next(block.Center, [block, workshop], []) == "t:" + workshop.Key &&
+                village.Next(workshop.Center, [block, workshop], []) == "t:" + workshop.Key,
+                "forge: match the recorded workshop and keep it when approached");
+            village = Forest("G1_13_2", 12, "Forge");
+            check(village.Next(workshop.Center, [block, workshop], [smithingTools]) == "e:101",
+                "forge: restart keeps the tools ahead of the arena and prefers the actual item");
+            village.ObserveItems(["CraftingBenchTools"]);
+            check(village.Next(workshop.Center, [block, workshop], [smithingTools]) == "t:" + block.Key,
+                "forge: after pickup continue to the arena even if the old drop is still visible");
+            village = Forest("G1_13_2", 13, "Forge");
+            check(village.Next(workshop.Center, [block, workshop], []) == "t:" + block.Key,
+                "forge: saved pickup restores the arena without the tracker");
+            var trackedForge = Forest("G1_13_2", 14, "TrackedForge");
+            trackedForge.ObserveQuestStep("Finding the Forge", "Bring the tools back to Renly");
+            check(trackedForge.Next(workshop.Center, [block, workshop], [smithingTools]) == "t:" + block.Key,
+                "forge: the confirmed return step also advances the village route");
+
             var logPath = Path.Combine(temporary, "Client.txt");
             const string firstGrant = ": You have received 2 Passive Skill Points.";
             const string secondGrant = ": You have received 2 Weapon Set Passive Skill Points.";

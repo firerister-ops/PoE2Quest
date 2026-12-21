@@ -205,6 +205,8 @@ public sealed partial class CampaignGuide
                 _reached.Remove("crowbell");
                 // Older guides marked the arena tile as a completed boss.
                 _reached.Remove("mists");
+                // Older versions treated arriving at the workshop as picking up the tools.
+                _reached.Remove("tools");
                 if (saved.Checkpoints is { } checkpoints && checkpoints.GameSession == _gameSession)
                     foreach (var visit in checkpoints.Visits) _checkpointVisits[visit.Area] = visit;
                 if (saved.Freythorn is { } ritual && ritual.GameSession == _gameSession)
@@ -656,7 +658,7 @@ public sealed partial class CampaignGuide
                 return current.Id;
             }
             else if ((current.Rule.Area == current.Rule.Destination || current.Rule.Key is "mausoleum" or "tomb") &&
-                     Arrived(current, player))
+                     current.Rule.Key != "tools" && Arrived(current, player))
             {
                 // Local waypoint reached. Quest/reward state remains unknown.
                 _reached.Add(current.Rule.Key);

@@ -146,6 +146,7 @@ public sealed partial class CampaignGuide
         "G1_12" when Known("SpiritDraught1") => "В Охотничьи угодья → фермы Огама",
         "G1_12" when Known("mists") => "Подберите череп +30 духа",
         "G1_12" => "Найдите алтарь Короля в Туманах",
+        "G1_13_2" when key == null && !RequirementKnown("CraftingBenchTools") => "Найдите мастерскую Ренли · заберите инструменты",
         "G2_town" => Caravan(),
         "G2_3a" => "Вернуться в караван → каменоломня Маудун",
         "G2_10_2" when _passed.Contains("rudja") => "Освободить Рису → караван",

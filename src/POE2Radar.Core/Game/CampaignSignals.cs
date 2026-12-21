@@ -62,6 +62,7 @@ public sealed partial class CampaignGuide
                 if (e.Grid == Vec.Zero || !IsCampaignItem(e.Metadata)) continue;
                 var item = Path.GetFileName(e.Metadata);
                 if (!_drops.TryGetValue(item, out var label) || _held.Contains(item)) continue;
+                if (item == "CraftingBenchTools" && RequirementKnown(item)) continue;
                 if (BookSource is { } source && source.Item == item && RewardObserved(source.Key)) continue;
                 float distance = Vec.DistanceSquared(e.Grid, player);
                 if (distance >= best) continue;

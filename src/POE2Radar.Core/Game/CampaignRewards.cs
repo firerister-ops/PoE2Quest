@@ -6,6 +6,7 @@ public sealed partial class CampaignGuide
     {
         "G1_1" or "G1_4" or "G1_7" => true,
         "G1_town" => !RequirementKnown("Lute") || !RequirementKnown("CraftingBenchTools"),
+        "G1_13_2" => !RequirementKnown("CraftingBenchTools"),
         "G4_town" or "G4_11_1b" => !RequirementKnown("GreatWhiteOneDrop") && !Known("KaomTotem"),
         _ => false
     };
