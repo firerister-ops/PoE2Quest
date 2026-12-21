@@ -405,8 +405,35 @@ internal static class TrackerChecks
             check(fresh.Next(here,[],[stormNpc,table])=="e:587" && fresh.ObjectiveKey=="horn",
                 "II horn hand-in is a separate Zarka visit");
             fresh.ObserveQuestStep(trail,"Use the Desert Map to return to the Sandstorm at the Halani Gates");
-            check(fresh.Next(here,[],[stormNpc,table])==null && fresh.ObjectiveKey=="sandstorm",
-                "II actual sandstorm map instruction releases Zarka");
+            var front = Tile("caravan_front_01", 552);
+            check(fresh.Next(here,[front],[stormNpc,table,exit])=="e:31" && fresh.ObjectiveKey=="sandstorm" &&
+                fresh.TravelCue() is { Area:"G2_3s", Expedition:true },
+                "II return to the sandstorm map marker, not the normal Halani exit or Deshar");
+            fresh = Load("freshOrbala","G2_town",2);
+            fresh.ObserveCaravanExit(["The Halani Gates"]);
+            check(fresh.Next(here,[front],[stormNpc,exit])=="t:"+front.Key && fresh.TravelCue()?.Area=="G2_3s",
+                "II sandstorm survives restart and ignores a same-name exit when the table is out of range");
+            fresh.ObserveQuestStep(trail,"Use the Horn of the Vastiri to clear the Sandstorm");
+            var clearStorm = Dot("ClearSandstorm",589,676);
+            check(fresh.WantsEntity(clearStorm.Metadata) && fresh.Next(here,[front],[table,exit,clearStorm])=="e:589" &&
+                fresh.TravelCue()==null && fresh.ObjectiveKey=="useHorn","II horn object at bow, not the table or exit");
+            check(fresh.Next(here,[front],[table])=="e:589" && fresh.StaticTarget("e:589")==clearStorm.Grid,
+                "II keep the fixed horn through a missing entity frame");
+            fresh = Load("freshOrbala","G2_town",3);
+            fresh.ObserveQuestStep(trail,"Use the Desert Map to return to the Sandstorm");
+            check(fresh.Next(here,[front],[table,exit])==null && fresh.ObjectiveKey=="useHorn" && fresh.TravelCue()==null,
+                "II stale tracker or table cannot restart the trip or invent a horn location");
+            check(fresh.Next(here,[front],[clearStorm with {Id=591},table])=="e:591",
+                "II resolve the horn again in the new instance");
+            fresh.ObserveQuestStep(trail,"Speak to Asala");
+            check(fresh.Next(here,[front],[Dot("MarakethMatriarchCouncil",590),table])=="e:590" &&
+                fresh.ObjectiveKey=="afterHorn" && fresh.TravelCue()==null,"II Asala after horn before Deshar");
+            fresh.ObserveQuestStep(trail,"Use the Desert Map to travel to Deshar");
+            check(fresh.Next(here,[front],[table,exit,stormNpc])=="e:31" && fresh.TravelCue()?.Area=="G2_8",
+                "II after Asala route to Deshar");
+            fresh.ObserveCaravanExit(["Deshar"]);
+            check(fresh.Next(here,[front],[table,exit])=="e:32" && fresh.TravelCue()==null,
+                "II leave for Deshar only after caravan arrival");
             var asc=Load("barya","G2_2");
             var gatesTile=Tile("The Halani Gates");
             var balbala=Dot("Balbala",601) with {HpCur=0,HpMax=10};

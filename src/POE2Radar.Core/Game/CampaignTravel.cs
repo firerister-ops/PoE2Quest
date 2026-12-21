@@ -34,7 +34,7 @@ public sealed partial class CampaignGuide
             "G1_town" => ["AreaTransition_Animate", "Renly", "Una", "Waypoint", "MultiplexPortal"],
             "G2_1" => ["MarakethVastiriOutskirts", "AreaTransition_Animate"],
             "G2_town" => ["MarakethMatriarchWalk", "MarakethMatriarchCouncil", "RisuCouncil", "RisuCaravan",
-                "MarakethMystic", "HoodedMentorReveal", "MapTable", "ExitTransition", "Waypoint", "MultiplexPortal"],
+                "MarakethMystic", "HoodedMentorReveal", "MapTable", "ClearSandstorm", "ExitTransition", "Waypoint", "MultiplexPortal"],
             "G2_3" => ["MultiplexPortal", "AreaTransition_Animate", "Checkpoint"],
             "G2_6" => ["MedallionUI"],
             "G3_4" => ["SnakeLadyPotionChest"],
@@ -200,6 +200,13 @@ public sealed partial class CampaignGuide
                 .OrderByDescending(a => a.Grid.Y).FirstOrDefault();
             return south.Id == 0 ? null : Point(south, "southExit");
         }
+
+        // Travel to the barrier and sounding the horn both happen in G2_town.
+        // The table stays visible at the barrier, well behind the horn interaction.
+        if (InCaravan && _step?.Key == "sandstorm")
+            return Point(Find("MapTable"), "sandstorm") ?? Mark("caravan_front_01", "sandstorm");
+        if (InCaravan && _step?.Key == "useHorn")
+            return Point(Find("ClearSandstorm"), "useHorn");
 
         if (ResumeFromTown && _step?.Key is not ("toMawdun" or "toHalani" or "townRisu" or "townAsala" or "toTraitor" or "exitTraitor" or "toDeshar" or "toDreadnought" or "toArastas" or "toNgakanu" or "toOriath"))
         {

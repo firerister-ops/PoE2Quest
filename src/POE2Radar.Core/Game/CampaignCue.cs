@@ -60,6 +60,9 @@ public sealed partial class CampaignGuide
         static CampaignCue Map(string code, string name) => new(code, "Сюда · " + name);
         static CampaignCue Home(string reason) => new(null, "В город · " + reason);
 
+        // The two Halani nodes share a label. Only G2_3s moves the caravan to the storm.
+        if (ActiveStage is { Key: "sandstorm" })
+            return new("G2_3s", "Сюда · Песчаная буря", Expedition: true);
         if (ActiveStage is { } stage) return stage.Home is { } reason ? Home(reason) : null;
 
         // Menu destinations follow the selected leg. Never pick an arbitrary open map node.
