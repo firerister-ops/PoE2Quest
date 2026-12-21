@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoE2 Quest · граф кампании</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10171b;color:#e9eced;font:15px/1.53 "Segoe UI",sans-serif}header,main{max-width:1430px;margin:auto;padding:20px 4vw}header{border-bottom:1px solid #354044}
+h1,h2,h3,p{margin:0 0 10px}h1{font:normal clamp(27px,4vw,40px) Georgia,serif}h2{font-size:21px}h3{font-size:16px}a,b,.num{color:#f2ca88}small,.dim{color:#a7bac3}small{display:block;font-size:13px}button,input,select{font:inherit;border:1px solid #435058;border-radius:6px;color:inherit;background:#1a242a;padding:8px 11px;text-align:left;cursor:pointer}input{cursor:text}button:hover,button.on{border-color:#e8bc78;background:#322d26;color:#ffddaa}button:focus-visible{outline:2px solid #9de0ef}
+nav,.row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}nav button{padding:7px 17px}
+main{display:grid;grid-template-columns:290px minmax(0,1fr);gap:26px}aside{min-width:0}input,select{width:100%;margin-bottom:10px}#list{max-height:74vh;overflow:auto}#list button{width:100%;margin-bottom:5px;overflow-wrap:anywhere}
+.panel{padding:18px;border:1px solid #334249;background:#172126;border-radius:10px;margin-bottom:16px}.flow{display:grid;grid-template-columns:1fr 22px 1.3fr 22px 1fr;align-items:center;text-align:center;margin:15px 0}.flow div{min-width:0}.flow button{width:100%;margin:3px 0;overflow-wrap:anywhere}.flow .middle{border:1px solid #dfb977;background:#292722;padding:16px;text-align:left;border-radius:6px}.flow .middle small{color:#edcc96}#states{margin-top:13px}article{padding:12px 15px;border-left:3px solid #42535b;background:#182227;margin-bottom:6px;overflow-wrap:anywhere}article.active{border-color:#e3bb75;background:#25261f}article.pick{border-color:#71dbc4;box-shadow:inset 0 0 0 1px #71dbc4}.tag{border-radius:4px;padding:3px 7px;background:#283840;color:#ccdae0;font-size:13px;overflow-wrap:anywhere}button.flag{color:#98decc;font:13px/1.4 Consolas,monospace;padding:4px 7px;overflow-wrap:anywhere;max-width:100%}button.neg{color:#f2a59a}button.flag.on{background:#38515a;border-color:#9bd2e7}#flags{margin:9px 0;color:#9be0ca;overflow-wrap:anywhere}summary{cursor:pointer;color:#f2ca88}details{margin-top:12px}#headline{overflow-wrap:anywhere}footer{margin-top:18px;color:#a7bac3}
+@media(max-width:850px){main{grid-template-columns:1fr;gap:12px}#list{max-height:165px}.flow{display:block}.flow>span{display:block;transform:rotate(90deg)}.flow .middle{margin:5px 0}nav button{padding:6px 11px}}
+</style>
+<header><small>POE2 QUEST &nbsp; / &nbsp; QUESTSTATES 1.0.0.3</small>
+<h1>Граф кампании</h1>
+<p class="dim">6 актов · 97 записей заданий · 1 276 условий выбора этапа</p><nav id="acts"></nav></header>
+<main><aside>
+<select id="mode" aria-label="Раздел"><option value="route">Маршрут и развилки</option><option value="all">Все задания акта</option></select>
+<input id="query" type="search" aria-label="Поиск" placeholder="Задание, NPC или флаг">
+<div id="list"></div></aside>
+<section><div id="flow"></div>
+<div id="headline"></div>
+<div class="row"><button id="dialog">Только диалоги</button><button id="reset">Сбросить флаги</button></div>
+<details open><summary>Как читать граф</summary>
+<p>Стрелки показывают маршрут. Золотая полоса выделяет относящиеся к нему строки. Выходы из одного узла могут быть альтернативами или параллельными ветвями. Условие объединения указано в следующем узле.</p>
+<p>Номер строки — ссылка на этап, а не требование пройти все предыдущие строки. Нажми на флаг, чтобы задать его в модели. «+» требует наличия, «−» требует отсутствия. Из подходящих строк выбирается первая по приоритету Order, начиная с нуля. Бирюзовая рамка показывает результат. Пустой набор флагов означает, что все они выключены.</p>
+<p>Ключи хелпера показывают привязку к правилам трекера. Само наличие этапа в справочнике не доказывает обязательность разговора или наличие линии. Модель работает локально и не читает игровой клиент.</p></details>
+<div id="flags"></div><div id="states"></div>
+<footer>Данные условий — <a href="https://tabletopcore.io/poe2/latest/questflags/">QuestStates</a>. Порядок пути — <a href="https://docs.google.com/spreadsheets/d/1LOIlPJMwnFPm_HiMhc2HtS5dT5FngrlMtxy3epnrlw8/edit?gid=1474498037">памятка I–IV</a> и <a href="https://github.com/firerister-ops/PoE2Quest/tree/beta/docs">разборы кампании</a>.</footer>
+</section></main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+const $=id=>document.getElementById(id), {quests,route}=JSON.parse($('data').textContent);
+const qi=new Map(quests.map(q=>[q.id,q])), ri=new Map(route.map(r=>[r.id,r]));
+let act=2, node=ri.get('orbala'), q=qi.get(node.quest), only=false;
+const flags=new Set(), titles={gate:'Сюжетный диалог',route:'Маршрут',reward:'Награда или открытие',parallel:'Параллельная ветвь',all:'Нужны все ветви',count:'Три из четырёх',if:'По условию'};
+function el(tag,txt='',cls=''){let e=document.createElement(tag);e.className=cls;e.textContent=txt;return e}
+function btn(label,fn,cls=''){const b=el('button',label,cls);b.onclick=fn;return b}
+function choose(n,quest){
+ node=n;q=quest||qi.get(n.quest);
+ if(act!==q.act){act=q.act;$('query').value=''}
+ $('mode').value=n?'route':'all';only=false;render();
+}
+function byAct(i){act=i;$('query').value='';if($('mode').value==='route')choose(route.find(r=>r.act===act));else choose(null,quests.find(x=>x.act===act))}
+function menu(){
+ const list=$('list'),term=$('query').value.toLowerCase().trim();list.replaceChildren();
+ const isRoute=$('mode').value==='route';
+ for(const item of (isRoute?route:quests).filter(x=>x.act===act)){
+  const src=isRoute?qi.get(item.quest):item;
+  if(term && !(JSON.stringify(item)+(isRoute?src.name:'')).toLowerCase().includes(term))continue;
+  const b=btn(isRoute?item.label:item.name,()=>isRoute?choose(item):choose(null,item),item===(isRoute?node:q)?'on':'');
+  b.append(el('small',isRoute?titles[item.kind]:item.id+' · '+item.states.length));list.append(b)
+ }
+ if(!list.children.length)list.append(el('small','Совпадений в этом акте нет'))
+}
+function ties(rows){
+ const box=el('div');for(const r of rows)box.append(btn((act===r.act?'':'Акт '+r.act+' · ')+r.label,()=>choose(r)));
+ if(!rows.length)box.append(el('small','Край ветви'));return box
+}
+function drawFlow(){
+ const box=$('flow');box.replaceChildren();
+ if(!node){
+  const rs=route.filter(r=>r.quest===q.id);
+  if(rs.length)box.append(el('small','Узлы маршрута'),ties(rs));return
+ }
+ const mid=el('div','','middle');mid.append(el('small',titles[node.kind]),el('h3',node.label));
+ const g=el('div','','flow');g.append(ties(route.filter(r=>r.next.includes(node.id))),el('span','→'),mid,el('span','→'),ties(node.next.map(id=>ri.get(id))));box.append(g)
+}
+function detail(){
+ const hit=q.states.slice().reverse().find(s=>s.yes.every(f=>flags.has(f))&&s.no.every(f=>!flags.has(f)));
+ $('flags').textContent=(flags.size?'Включены '+Array.from(flags).join(' · '):'Все флаги выключены')+'  →  '+(hit?'этап '+hit.i:'нет совпадения');
+ $('dialog').className=only?'on':'';
+ const rows=$('states');rows.replaceChildren();
+ const sorted=q.states.filter(s=>!only||s.dialog);
+ if(node)sorted.sort((a,b)=>Number(node.steps.includes(b.i))-Number(node.steps.includes(a.i)));
+ for(const s of sorted){
+  const a=el('article','',(node?.steps.includes(s.i)?'active ':'')+(s===hit?'pick':''));
+  const line=el('div','','row');line.append(el('b','#'+s.i),el('strong',s.name),el('small','Order '+s.order));
+  if(s.dialog)line.append(el('span','Диалог','tag'));
+  if(s.done)line.append(el('span','Финал','tag'));
+  for(const k of s.keys)line.append(el('span',k,'tag'));a.append(line);
+  if(s.pins.length)a.append(el('small',s.pins.join(' · ')));
+  const fbox=el('div','','row');for(const [prefix,fs] of [['+',s.yes],['−',s.no]])for(const f of fs){
+   const b=btn(prefix+' '+f,()=>{flags.has(f)?flags.delete(f):flags.add(f);detail()},'flag '+(prefix==='−'?'neg ':'')+(flags.has(f)?'on':''));
+   b.setAttribute('aria-pressed',String(flags.has(f)));fbox.append(b)
+  }
+  if(!fbox.children.length)fbox.append(el('small','Без условий по флагам'));a.append(fbox);rows.append(a)
+ }
+ if(!sorted.length)rows.append(el('p',q.states.length?'В выборке нет явных диалогов.':'В таблице для задания нет этапов. Последовательность неизвестна.'))
+}
+function render(){
+ $('acts').replaceChildren(...[1,2,3,4,5,6].map(i=>btn('Акт '+i,()=>byAct(i),i===act?'on':'')));
+ menu();drawFlow();
+ $('headline').replaceChildren(el('small',q.id+' · '+q.type+' · этапов '+q.states.length),el('h2',q.name));
+ detail()
+}
+$('mode').onchange=()=>byAct(act);$('query').oninput=menu;
+$('dialog').onclick=()=>{only=!only;detail()};
+$('reset').onclick=()=>{flags.clear();detail()};render();
+</script></html>

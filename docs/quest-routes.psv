@@ -1,0 +1,82 @@
+act|id|kind|quest|steps|label|next
+1|miller|route|TheMiller|1-4|Миллер → Клирфелл|wood,renly
+1|renly|reward|TheMiller|5-7|Ренли · награда за Миллера|
+1|wood|route|TreeOfSouls|1-10|Грелвуд · дерево, точка и ранняя точка в Грим Тангле → Красная долина|runes,una0
+1|una0|if|TreeOfSouls|3-5|Уна у дерева, если нужна подсказка о рунах|runes
+1|runes|route|TreeOfSouls|11-20|Три обелиска в любом порядке → Ржавый король → все три руны|spikes
+1|spikes|gate|TreeOfSouls|20-22|Ренли · выковать и забрать шипы|tree
+1|tree|route|TreeOfSouls|22-29|Вставить все три шипа у Дерева душ|una1
+1|una1|gate|TreeOfSouls|30-32|Уна · после освобождения Скрытного|roots
+1|roots|if|ReviveHoodedMentor|1-7|Грим Тангл · позвать Уну у закрытых корней. Проверить бой перед выходом|draven,asinia
+1|draven|parallel|GraveyardFight|7-11,12-16|Дравен · забрать ключ|cemetery
+1|asinia|parallel|GraveyardFight|2-6,17-20|Азиния · забрать ключ|cemetery
+1|cemetery|all|GraveyardFight|21-24|Оба ключа → ворота → Лахланн|ring
+1|ring|gate|ReviveHoodedMentor|9-12|Кольцо → Уна → дождаться воскрешения Скрытного|hunt,ritual,tools,lute
+1|ritual|reward|TheOutcast|1-5|Фрейтон · три ритуала → Король → череп|
+1|tools|reward|RenlysTools|1-5|Инструменты в Огаме → Ренли|
+1|lute|reward|UnaLute|1-7|Лютня на ферме → Уна|
+1|hunt|route|TheExecutioner|1-6|Угодья → ферма → деревня → Палач → рычаг|leitis
+1|leitis|gate|TheExecutioner|7-9|Лейтис у клетки и в Клирфелле · проверять смену задания|count
+1|count|route|TheIronCount|1-6|Поместье → Геонор → возврат в город|east
+1|east|gate|TheIronCount|7-8|Скрытный → переход на восток|rath
+2|rath|route|CaravanRescue|1-5|Бурголом → Зарка|board
+2|board|gate|CaravanRescue|5-7|Посадка в караван|mawdun,closed
+2|closed|if|OpenTheDesertGates|1-6|Скрытный и Асала у закрытых ворот, если соответствующий шаг активен|mawdun
+2|mawdun|route|OpenTheDesertGates|6-11|Каменоломня → шахта → Руджа → освободить Рису|risu
+2|risu|gate|OpenTheDesertGates|11-16|Рису · опросить в шахте и в караване|passage,halani0
+2|halani0|if|OpenTheDesertGates|13-16|Закрытые ворота и реплика Асалы · ветка подсказок, прямой вход на Тропу имеет приоритет|passage
+2|passage|route|OpenTheDesertGates|17|Тропа изменницы|halani,barya
+2|barya|reward|AscentToPower|1-6|Балбала → забрать барью|trial
+2|halani|route|OpenTheDesertGates|18-22|Асала у ворот → Яманра у башни → проход|storm
+2|storm|gate|OpenTheDesertGates|23|Дойти до бури. Когда появится возврат, портал → Зарка|orbala,trial
+2|orbala|gate|OpenTheDesertGates|24-25|Асала · расспросить об Орбале. Этот шаг открывает три ветви рога|tusks,water,ruby
+2|trial|reward|AscentToPower|5-8|Зарка → карта каравана → открыть Сехемы. Испытание по желанию|
+2|tusks|parallel|StealTheMastodonTusks|1-8|Бесплодные земли → Костяные ямы → оба босса → бивни → Зарка|horn
+2|water|parallel|BurnTheWaterGoddess|1-12|Кет → Азариан → богиня воды → огонь → эссенция → Зарка|horn
+2|ruby|parallel|PryTheFlameRuby|1-10|Долина титанов → печати → грот → Залмарат → рубин → Зарка|horn
+2|horn|all|OpenTheDesertGates|26|Проверить три условия сдачи. Забрать рог у Зарки|blow
+2|blow|route|OpenTheDesertGates|27-28|Карта каравана → песчаная буря → использовать рог|deshar
+2|deshar|gate|OpenTheDesertGates|29-30|Асала после рога → карта → Дешар|tor
+2|tor|route|OpenTheDesertGates|31-35|Тропа скорби → Тор Гул|dread
+2|dread|gate|OpenTheDesertGates|36-39|Асала после Тор Гула → Дредноут → Яманра|south
+2|south|gate|OpenTheDesertGates|40-43|Скрытный на северо-западе каравана → Асала → болота|vaal
+3|vaal|route|SearchForTheVaalRepository|1-7|Болота → Зиккурат → Скрытный о воде → руины|chimera,advice
+3|advice|if|SearchForTheVaalRepository|8-11|Альва и Серви о ядрах, если вход к каналам найден раньше ядра|chimera
+3|chimera|route|SearchForTheVaalRepository|11-18|Заражённые пустоши → Химера → Машинариум|sanctum,chaos
+3|chaos|reward|Ultimatum|1-6|Забрать ультиматум и открыть Храм Хаоса в любом порядке. Внутри пауза|
+3|sanctum|gate|SearchForTheVaalRepository|19-27|Святилище Джиквани → вызвать Альву → генераторы → Зикоатль → ядро|drain
+3|drain|route|SearchForTheVaalRepository|28-32|Каменный алтарь → каналы → спустить воду → Альва в лагере|idol
+3|idol|gate|SearchForTheVaalRepository|33-40|Королева Скверны → идол → Альва → открыть Копек|kopec
+3|kopec|gate|SearchForTheVaalRepository|41-47|Кецули → вызвать Альву и поговорить → временные врата|viper
+3|viper|route|SearchForTheVaalRepository|48-55|Утзаал → Вайпер → освободить Альву → Аггорат → Дориани|zig
+3|zig|gate|SearchForTheVaalRepository|56-63|Сверить эпоху Зиккурата → Дориани → Альва → Кингсмарш|ship
+4|ship|gate|FindTheSpearPieces|1-7|Дориани → Альва → грамота у Рога → Макору → отплытие|siren,shrike,prison,kin
+4|siren|parallel|FindTheSpearPieces|8,15,22|Поющие пещеры · Сирена|pieces
+4|shrike|parallel|FindTheSpearPieces|9,16,23|Остров Сорокопута|pieces
+4|prison|parallel|FindTheSpearPieces|10,17,24|Одиночное заключение · Узник|pieces
+4|kin|parallel|FindTheSpearPieces|11,18,25|Вулканические пещеры · гигант|pieces
+4|pieces|count|FindTheSpearPieces|12-27|Три части из четырёх. По трекеру дождаться Скрытного или поговорить с ним. После третьей сверить место беседы|arastas
+4|arastas|gate|FindTheSpearPieces|28-33|Макору после третьей части → Арастас → проповедник|excavate
+4|excavate|route|FindTheSpearPieces|34-42|Засада → Торвиан → раскопки → Бенедикт|forged
+4|forged|gate|FindTheSpearPieces|43-49|Дождаться перековки → Скрытный при активной реплике → Родри → отплытие на Нгакану|tavakai
+4|tavakai|route|FindTheSpearPieces|50-55|Сердце племени → Тавакаи → сцена исцеления → Кингсмарш|oriath
+4|oriath|gate|FindTheSpearPieces|56-58|Скрытный после исцеления → Макору → Ориат|cedrus
+5|cedrus|gate|Act5SiegeOfOriath|1-9|Освободить Седруса, поговорить → Одиг → убежище|interrogate
+5|interrogate|gate|Act5SiegeOfOriath|10-15|Седрус и Скрытный в убежище → трущобы → Цистерны|vial,pantheon
+5|vial|reward|Act5WaterWheel|1-12|Колесо → Эльвиниен → забрать и применить флакон +5% максимума здоровья. Общая строка завершения не доказывает применение|
+5|pantheon|route|Act5SiegeOfOriath|16-26|Крысиный король → площадь → Пантеон → позвать Седруса и Скрытного → Невинность|crypt,estates
+5|crypt|reward|Act5BlightedGraveyard|4-15|Эльвиниен до боя → гниль → взять и применить череп → Эльвиниен после боя. Сверить награду отдельно|
+5|estates|gate|Act5SiegeOfOriath|27-36|Сады → поместья → вызвать Седруса и Эльвиниен → Седрус у ворот → Эльвиниен внутри|busts
+5|busts|route|Act5SiegeOfOriath|37-46|Четыре бюста в любом порядке → постаменты → Сиро → подземелье → Колыбель|ceremony
+5|ceremony|gate|Act5SiegeOfOriath|47-55|Вызвать Седруса и поговорить → церемония → Эсси → Паулий → саркофаг|transfer
+5|transfer|gate|Act5SiegeOfOriath|56-60|Невинность → дождаться переноса → Скрытный → Невинность|magnus
+5|magnus|route|Act5SiegeOfOriath|61-69|Нерон → террасы → Магнус → рычаг морских ворот → площадь|lumerius
+5|lumerius|gate|Act5SiegeOfOriath|70-74|Скрытный перед боем → Лумериус → сцена Орианы и Зверя|dreams
+6|dreams|gate|A6Beast|1-10|Скрытный в городе и на просторах → найти входы в сны|asala6,doryani6,tavakai6
+6|asala6|parallel|A6Asala|1-9|Сон Асалы → босс → кокон → поговорить с Асалой|ori
+6|doryani6|parallel|A6Doryani|1-9|Сон Дориани → босс → кокон → поговорить с Дориани|ori
+6|tavakai6|parallel|A6Tavakai|1-9|Сон Тавакаи → босс → кокон → поговорить с Тавакаи|ori
+6|ori|all|A6Beast|11-14|Проверить спасение троих → Скрытный → открыть сон Орианы|fractured
+6|fractured|gate|A6Beast|15-18|Поговорить с Орианой → выслушать → победить → Владения Зверя|beast
+6|beast|route|A6Beast|19-23|Нексус → Зверь → дождаться Скрытного|end
+6|end|gate|A6Beast|24-32|Дориани после Зверя → сверить награду и переход в Зиккурат. Дальше эпилог|

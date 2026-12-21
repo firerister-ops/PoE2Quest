@@ -4,6 +4,7 @@ Source: https://tabletopcore.io/poe2/latest/questflags/ (data.js). Parse as JSON
 """
 import argparse
 import csv
+import graphlib
 import json
 import re
 from collections import defaultdict
@@ -86,3 +87,101 @@ for key, pins in sorted(aliases.items()):
 lines.extend(['        _ => false', '    };', '}', ''])
 emit(GAME / 'CampaignPins.g.cs', '\n'.join(lines))
 print('Keys with alternate HUD instructions:', len(aliases))
+
+
+# The order column is evaluation priority. It cannot establish that the previous
+# row must be played. Model a decision list and keep the speed route separate.
+
+routes = list(csv.DictReader((ROOT / 'docs/quest-routes.psv').read_text(encoding='utf-8-sig').splitlines(), delimiter='|'))
+nodes = {r['id']: r for r in routes}
+assert len(nodes) == len(routes)
+for r in routes:
+    r['act'] = int(r['act'])
+    q = by_id[r['quest']]
+    assert r['act'] == q['raw']['Act']
+    r['next'] = r['next'].split(',') if r['next'] else []
+    assert all(t in nodes for t in r['next'])
+    steps = []
+    for span in r['steps'].split(','):
+        bounds = [int(x) for x in span.split('-')]
+        assert 1 <= bounds[0] <= bounds[-1] <= len(q['states'])
+        steps.extend(range(bounds[0], bounds[-1]+1))
+    r['steps'] = steps
+list(graphlib.TopologicalSorter({k:r['next'] for k,r in nodes.items()}).static_order())
+assert set(nodes) - {x for r in routes for x in r['next']} == {'miller'}
+
+
+def action(s):
+    if s['done']:
+        return 'Завершение'
+    title = s['raw']['MapPinsText'] or s['msg']
+    # Preserve names of actors and destinations for lookup, not dialogue text.
+    parts = title.split()
+    nouns = ' '.join(dict.fromkeys(x for x in parts[1:] if x[0].isupper() and x not in ('The', 'A', 'An', 'Your', 'You', 'To')))
+    verb = (parts or [''])[0]
+    phrase = {
+        'Speak':'Разговор', 'Talk':'Разговор', 'Ask':'Спросить', 'Consult':'Совет',
+        'Defeat':'Победить', 'Search':'Искать', 'Use':'Использовать', 'Enter':'Войти',
+        'Find':'Найти', 'Summon':'Позвать', 'Explore':'Исследовать', 'Take':'Забрать',
+        'Pick':'Подобрать', 'Return':'Вернуться', 'Travel':'Перейти', 'Loot':'Собрать',
+        'Gather':'Собрать', 'Witness':'Дождаться сцены', 'Activate':'Активировать',
+        'Investigate':'Осмотреть', 'Complete':'Завершить', 'Locate':'Найти', 'Touch':'Коснуться',
+        'Open':'Открыть', 'Collect':'Собрать', 'Reach':'Дойти', 'Kill':'Убить', 'Follow':'Следовать',
+        'Bring':'Принести', 'Place':'Установить', 'Slay':'Убить', 'Meet':'Встретить',
+        'Free':'Освободить', 'Assist':'Помочь', 'Survive':'Выжить', 'Consume':'Применить',
+        'Listen':'Выслушать', 'Obtain':'Получить', 'Insert':'Вставить', 'Sail':'Отплыть',
+        'Retrieve':'Забрать', 'Fight':'Бой', 'Destroy':'Уничтожить', 'Recreate':'Воссоздать'
+    }.get(verb, verb or 'Этап')
+    return phrase + (' · ' + nouns if nouns else '')
+
+
+records = []
+for q in quests:
+    states = []
+    for i, s in enumerate(reversed(q['states']), 1):
+        assert len(q['states']) - i == s['o']
+        assert not set(s['present']).intersection(s['missing'])
+        text = (s['msg'] + ' ' + s['raw']['MapPinsText']).lower()
+        dialog = bool(re.search(r'\b(speak|talk|ask|consult|tell|question|listen to)\b', text))
+        states.append(dict(i=i, order=s['o'], name=action(s), yes=s['present'], no=s['missing'],
+                           dialog=dialog, pins=s['pins'], done=s['done'], keys=linked[q['id'], i]))
+    records.append(dict(id=q['id'], act=q['raw']['Act'], name=q['n'], type=q['type'], states=states))
+
+assert len(records) == 97 and sum(len(q['states']) for q in records) == 1276
+
+
+def select(qid, flags):
+    # Unknown observations in a game session are not false flags. This function
+    # only models complete, synthetic flag sets for offline checks.
+    for s in by_id[qid]['states']:
+        if set(s['present']) <= flags and not flags.intersection(s['missing']):
+            return len(by_id[qid]['states']) - s['o']
+    return None
+
+
+trail = 'OpenTheDesertGates'
+flags = set()
+for i, flag in [(23,'DesertSandstormSeen'),(24,'ZarkaHornQuestGiven'),(25,'AsalaA2HornOfVastiriQuestGiveSeen')]:
+    flags.add(flag)
+    assert select(trail, flags) == i
+for quest in ('PryTheFlameRuby','StealTheMastodonTusks','BurnTheWaterGoddess'):
+    assert select(quest, flags) == 1
+parts = {'EyeOfTheTitanUsed','EssenceOfTheWaterGodUsed','MastodonTusksUnavailable'}
+for item in parts:
+    assert select(trail, flags | (parts - {item})) == 25
+assert select(trail, flags | parts) == 26
+assert select(trail, {'DefectorTalkedToAtGates','LockedGateSeen'}) != 13
+assert select('Act5BlightedGraveyard', {'Act5SummonElwynianBlightedCrypt'}) == 5
+assert select('Act5BlightedGraveyard', {'GemcrustSkullUsed','Act5BlightedCoreFightComplete'}) == 12
+for q in records:
+    for s in q['states']:
+        assert s['order'] == len(q['states']) - s['i']
+
+def pack(obj):
+    return json.dumps(obj, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
+
+template = (ROOT / 'tools/quest_graph.html').read_text(encoding='utf-8-sig')
+emit(ROOT / 'docs/quest-graph.html', template.replace('/*DATA*/', pack({'quests':records,'route':routes})))
+print('Route nodes, links:', len(nodes), sum(len(r['next']) for r in routes))
+print('Quests, with states, dialogues, linked states:', len(records), sum(bool(q['states']) for q in records),
+      sum(s['dialog'] for q in records for s in q['states']), sum(bool(v) for v in linked.values()))

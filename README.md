@@ -4,6 +4,8 @@
 
 **Публичная бета** · Windows x64 · Path of Exile 2, ветка 1.0
 
+[Граф кампании и диалоги](docs/quest-graph.md) · [Скачать интерактивный граф для браузера](https://raw.githubusercontent.com/firerister-ops/PoE2Quest/beta/docs/quest-graph.html)
+
 **[Скачать v0.1.0-beta.1 (ZIP)](https://github.com/firerister-ops/PoE2Quest/releases/download/v0.1.0-beta.1/PoE2Quest-v0.1.0-beta.1-win-x64.zip)** · [Все выпуски](https://github.com/firerister-ops/PoE2Quest/releases) · [Discord AI Bot Forge](https://discord.gg/TaUVDVVXDK)
 
 <p align="center">
