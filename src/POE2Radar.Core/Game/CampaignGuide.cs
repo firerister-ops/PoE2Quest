@@ -120,9 +120,10 @@ public sealed partial class CampaignGuide
 
     private const string Miller = "SwollenMillerBoss";
     private bool _fighting;
-    public bool UsesEntities => Active && (_area == "G1_1" || _encounter != null || _drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
+    public bool UsesEntities => Active && (CanUseCheckpoints || _area == "G1_1" || _encounter != null || _drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
     public bool WantsEntity(string metadata)
     {
+        if (CanUseCheckpoints && CheckpointKind(metadata, out _)) return true;
         if (_area == "G1_1") return NameMatches(metadata, Miller);
         if (_area == "G1_4" && IsTreeStake(metadata)) return true;
         if (WantsEncounter(metadata)) return true;
@@ -160,6 +161,7 @@ public sealed partial class CampaignGuide
         _reached.Clear();
         _visited.Clear();
         _items.Clear();
+        _checkpointVisits.Clear();
         _freythornAltars.Clear();
         _freythornCompleted.Clear();
         _freythornInstance = 0;
@@ -203,6 +205,8 @@ public sealed partial class CampaignGuide
                 _reached.Remove("crowbell");
                 // Older guides marked the arena tile as a completed boss.
                 _reached.Remove("mists");
+                if (saved.Checkpoints is { } checkpoints && checkpoints.GameSession == _gameSession)
+                    foreach (var visit in checkpoints.Visits) _checkpointVisits[visit.Area] = visit;
                 if (saved.Freythorn is { } ritual && ritual.GameSession == _gameSession)
                 {
                     _freythornInstance = ritual.Instance;
@@ -244,6 +248,8 @@ public sealed partial class CampaignGuide
                 Reached = _reached.Order(StringComparer.Ordinal).ToArray(),
                 Visited = _visited.Order(StringComparer.Ordinal).ToArray(),
                 Items = _items.Order(StringComparer.Ordinal).ToArray(),
+                Checkpoints = _checkpointVisits.Count == 0 ? null : new(_gameSession,
+                    _checkpointVisits.Values.OrderBy(v => v.Area, StringComparer.Ordinal).ToArray()),
                 Freythorn = _freythornCompleted.Count == 0 ? null : new(_gameSession, _freythornInstance,
                     _freythornCompleted.Order().ToArray())
             });

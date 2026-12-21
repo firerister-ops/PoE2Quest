@@ -362,6 +362,10 @@ public sealed partial class Poe2Live
     /// entity for the area's lifetime; the per-tick cost is then ~1 pointer read per entity.
     /// </summary>
     public List<EntityDot> Entities(nint areaInstance, nint localPlayer = 0, Func<string, bool>? includeMetadata = null)
+        => Entities(areaInstance, localPlayer, includeMetadata, null);
+
+    public List<EntityDot> Entities(nint areaInstance, nint localPlayer, Func<string, bool>? includeMetadata,
+        System.Numerics.Vector2? checkpointPlayer)
     {
         if (areaInstance != _entCacheKey)
         {
@@ -443,7 +447,9 @@ public sealed partial class Poe2Live
             dots.Add(new EntityDot(id, entity, g, wv, cat, meta, hpCur, hpMax,
                 poi, ReadReaction(entity), rarity, opened, iconComplete, mods, itemArt, itemIdentified, itemName)
             {
-                CanTarget = includeMetadata != null && (CampaignGuide.IsTreeStake(meta) || CampaignGuide.IsDruid(meta))
+                CanTarget = includeMetadata != null && (CampaignGuide.IsTreeStake(meta) || CampaignGuide.IsDruid(meta)
+                    || checkpointPlayer is { } pos && System.Numerics.Vector2.DistanceSquared(pos, g) <= 23 * 23
+                        && CampaignGuide.CheckpointKind(meta, out _))
                     ? ReadCanTarget(entity) : null
             });
         }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using POE2Radar.Core.Game;
+using POE2Radar.Core.Pathfinding;
 using Vortice.Direct2D1;
 using Vortice.DirectWrite;
 using Vortice.Mathematics;
@@ -56,7 +57,8 @@ public sealed partial class OverlayRenderer : IDisposable
     public void Draw(Vec player, Poe2Live.MapUi map, uint hash, Poe2Live.TerrainData? terrain,
         IReadOnlyList<Poe2Live.Landmark> marks, IReadOnlyList<(int x, int y)> points,
         POE2Radar.Core.Game.Vector3? world, float[]? camera, Poe2Live.TravelHighlight? highlight = null,
-        string? hint = null, string? objective = null, float? experienceBarTop = null)
+        string? hint = null, string? objective = null, float? experienceBarTop = null,
+        CheckpointShortcut? checkpoint = null)
     {
         DrawnSegments = 0;
         var ctx = new RenderContext(_window.Width, _window.Height, world, camera,
@@ -94,6 +96,9 @@ public sealed partial class OverlayRenderer : IDisposable
                         _text, DrawTextOptions.Clip);
                 }
                 DrawPaths(rt, ctx, player, center, scale);
+                if (highlight == null && checkpoint is { } warp &&
+                    Vec.DistanceSquared(player, new(warp.From.X, warp.From.Y)) <= 23 * 23)
+                    highlight = CheckpointHighlight(warp.To, player, center, scale, ctx.WindowWidth, ctx.WindowHeight);
             }
             else DrawPathsWorld(rt, ctx);
 
@@ -135,6 +140,18 @@ public sealed partial class OverlayRenderer : IDisposable
         finally { rt.EndDraw(); }
         _window.Present();
         _visible = true;
+    }
+
+    internal static Poe2Live.TravelHighlight? CheckpointHighlight(CampaignCheckpoint point, Vec player,
+        Vec center, float scale, int width, int height)
+    {
+        var p = Project(new(point.X, point.Y), player, center, scale);
+        var inset = new Vec(8, 8);
+        if (!float.IsFinite(p.X) || !float.IsFinite(p.Y) ||
+            p.X < inset.X || p.Y < inset.Y || p.X + inset.X >= width || p.Y + inset.Y >= height)
+            return null;
+        // Anchor to the projected checkpoint on the local map, independent of WorldScreen nodes.
+        return new(p - inset, inset * 2, point.IsWaypoint ? "Сюда · путевая точка" : "Сюда · чекпоинт");
     }
 
     internal static float ObjectiveCaptionTop(int height, float? experienceBarTop, float captionHeight)

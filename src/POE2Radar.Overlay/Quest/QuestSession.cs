@@ -1,5 +1,6 @@
 using POE2Radar.Core;
 using POE2Radar.Core.Game;
+using CheckpointShortcut = POE2Radar.Core.Pathfinding.CheckpointShortcut;
 using POE2Radar.Overlay.Native;
 using POE2Radar.Overlay.Navigation;
 using Vec = System.Numerics.Vector2;
@@ -156,7 +157,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                 }
                 var manual = _manual;
                 IReadOnlyList<Poe2Live.EntityDot> entities = settings.Quests && manual is null && guide.UsesEntities
-                    ? live.Entities(area, player, guide.WantsEntity) : [];
+                    ? live.Entities(area, player, guide.WantsEntity, grid) : [];
                 bool automatic = manual is null && settings.Quests && identified;
                 if (changed || !automatic || !guide.IsCampaign) grants.Reset(guide);
                 if (automatic && guide.IsCampaign)
@@ -164,6 +165,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     live.ObserveQuestItems(area, guide);
                     grants.Poll(guide, Environment.TickCount64);
                     live.ObserveTrackedReturns(state, guide);
+                    if (terrain != null) guide.ObserveCheckpointApproaches(grid, entities, terrain);
                 }
                 var id = manual ?? (automatic ? guide.Next(grid, marks, entities) : null);
                 var goal = Resolve(id, marks, entities);
@@ -176,7 +178,12 @@ internal sealed class QuestSession(string config) : IQuestSession
                 if (goal == null && automatic && id != null && guide.StaticTarget(id) is Vec anchor)
                     goal = new(id, guide.ObjectiveKey!, anchor);
                 log.Goal(manual != null ? "manual" : automatic ? guide.ObjectiveKey : null);
-                var points = route.Advance(grid, settings.Route ? goal : null, terrain);
+                var points = route.Advance(grid, settings.Route ? goal : null, terrain,
+                    automatic ? guide.Checkpoints : null);
+                var shortcut = route.Shortcut;
+                var routeGoal = shortcut is { } warp
+                    ? new Objective("checkpoint:" + warp.From.Id, "Чекпоинт", new(warp.From.ApproachX, warp.From.ApproachY))
+                    : goal;
                 Publish(new QuestView(character.Length == 0 ? "—" : character, live.AreaName(area),
                     (automatic ? guide.ObjectiveText : null) ?? goal?.Label ?? "—", choices));
                 var stateCode = !settings.Route ? "line-disabled" :
@@ -190,7 +197,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                 if (hidden != null)
                 {
                     renderer.Clear();
-                    log.Route(stateCode, hidden, goal, points.Count, endGap: route.EndGap, reason: route.NoPathReason);
+                    log.Route(stateCode, hidden, routeGoal, points.Count, endGap: route.EndGap, reason: route.NoPathReason);
                 }
                 else
                 {
@@ -202,13 +209,16 @@ internal sealed class QuestSession(string config) : IQuestSession
                     var (caption, portal) = PortalCaption(cue, highlight);
                     var camera = world ? live.CameraMatrix(state) : null;
                     var objective = automatic ? guide.ObjectiveText ?? cue?.Label ?? goal?.Label ?? "—" : goal?.Label;
+                    if (shortcut is { } warpStep && objective != null)
+                        objective = (Vec.DistanceSquared(grid, new(warpStep.From.X, warpStep.From.Y)) <= 23 * 23
+                            ? "Откройте чекпоинт · " : "Через чекпоинт · ") + objective;
                     renderer.Draw(grid, map, hash, settings.Reveal ? terrain : null,
                         settings.Tiles ? marks : [], points, world ? live.PlayerWorld(player) : null,
                         camera, highlight, caption ?? (automatic && settings.Route ? guide.SearchHint : null),
-                        objective, objective == null ? null : live.ReadExperienceBarTop(state, window.Height));
+                        objective, objective == null ? null : live.ReadExperienceBarTop(state, window.Height), shortcut);
                     var view = map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
-                    log.Route(stateCode, view, goal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal);
+                    log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal);
                 }
                 if (route.ConsumeTerrainRefresh() && live.Terrain(area) is { } refreshed)
                 {
@@ -266,6 +276,8 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
     private RouteTracker _tracker = new();
     private string? _target;
     private int _revision;
+    private Vec _previousPlayer;
+    public CheckpointShortcut? Shortcut { get; private set; }
     private bool _canRefreshTerrain;
 
     // A respawn can reuse the same zone and target. The first terrain snapshot
@@ -293,6 +305,8 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
     public void Reset()
     {
         _target = null;
+        _previousPlayer = Vec.Zero;
+        Shortcut = null;
         _revision++;
         _noPathReason = null;
         _result = "planning";
@@ -300,13 +314,20 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
         _tracker = new();
     }
 
-    public IReadOnlyList<(int x, int y)> Advance(Vec player, Objective? goal, Poe2Live.TerrainData? terrain)
+    public IReadOnlyList<(int x, int y)> Advance(Vec player, Objective? goal, Poe2Live.TerrainData? terrain,
+        IReadOnlyList<CampaignCheckpoint>? checkpoints = null)
     {
-        if (_target != goal?.Id)
+        // A warp can keep the quest, instance and even the loaded player object.
+        var arrival = Shortcut is { } active ? new Vec(active.To.ApproachX, active.To.ApproachY) : (Vec?)null;
+        bool reachedArrival = arrival is { } point && Vec.DistanceSquared(player, point) <= 23 * 23 &&
+            Vec.DistanceSquared(_previousPlayer, point) > 23 * 23;
+        if (_target != goal?.Id || reachedArrival ||
+            _previousPlayer != Vec.Zero && Vec.DistanceSquared(player, _previousPlayer) > 96 * 96)
         {
             Reset();
             _target = goal?.Id;
         }
+        _previousPlayer = player;
         if (goal is null || terrain is null || player == Vec.Zero)
         {
             State = goal is null ? "no-target" : terrain is null ? "terrain-unavailable" : "position-unavailable";
@@ -319,6 +340,7 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
                 if (result.TargetId == request)
                 {
                     _noPathReason = result.NoPathReason;
+                    Shortcut = result.Shortcut;
                     if (result.Failure != null) log?.Error("planner", result.Failure);
                     _result = result.Failure != null ? "planner-error" :
                         result.Waypoints.Count == 0 ? "no-path" : "ready";
@@ -326,16 +348,18 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
                 }
         var cells = new POE2Radar.Core.Pathfinding.TerrainCellReader(terrain);
         _tracker.Maintain(player, cells);
-        if (!_tracker.ReplanInFlight && _tracker.ShouldReplan(player, goal.Grid))
+        Vec leg = Shortcut is { } warp ? new(warp.From.ApproachX, warp.From.ApproachY) : goal.Grid;
+        if (!_tracker.ReplanInFlight && _tracker.ShouldReplan(player, leg))
         {
             _tracker.MarkReplanRequested(player);
-            _planner.Enqueue(new(request, terrain, ((int)player.X, (int)player.Y), ((int)goal.Grid.X, (int)goal.Grid.Y)));
+            _planner.Enqueue(new(request, terrain, ((int)player.X, (int)player.Y), ((int)goal.Grid.X, (int)goal.Grid.Y),
+                checkpoints));
         }
         var points = _tracker.CurrentPoints;
         // Maintain discards a nonempty route if the next segment crosses a wall.
         State = points.Count == 0 && _result == "ready" ? "segment-blocked" : _result;
         EndGap = points.Count == 0 ? null :
-            Math.Round(Vec.Distance(goal.Grid, new Vec(points[^1].x, points[^1].y)), 2);
+            Math.Round(Vec.Distance(leg, new Vec(points[^1].x, points[^1].y)), 2);
         return points;
     }
 

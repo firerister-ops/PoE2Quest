@@ -22,12 +22,14 @@ public sealed class BackgroundReplanner : IDisposable
     /// <summary>A replan request: plan a route for <paramref name="TargetId"/> from start to goal on a
     /// snapshotted (immutable) terrain grid.</summary>
     public readonly record struct Request(
-        string TargetId, Poe2Live.TerrainData Terrain, (int x, int y) Start, (int x, int y) Goal);
+        string TargetId, Poe2Live.TerrainData Terrain, (int x, int y) Start, (int x, int y) Goal,
+        IReadOnlyList<CampaignCheckpoint>? Checkpoints = null);
 
     /// <summary>A finished route: the smoothed waypoints for <paramref name="TargetId"/> toward
     /// <paramref name="Goal"/>.</summary>
     public readonly record struct Result(
-        string TargetId, (float x, float y) Goal, IReadOnlyList<(int x, int y)> Waypoints, Exception? Failure = null, string? NoPathReason = null);
+        string TargetId, (float x, float y) Goal, IReadOnlyList<(int x, int y)> Waypoints, Exception? Failure = null, string? NoPathReason = null,
+        CheckpointShortcut? Shortcut = null);
 
     // Only the worker thread ever touches this planner → its A* buffers are never used concurrently.
     private readonly PathPlanner _planner = new();
@@ -98,8 +100,11 @@ public sealed class BackgroundReplanner : IDisposable
 
                 try
                 {
-                    var waypoints = _planner.Plan(req.Terrain, req.Start, req.Goal);
-                    _results.Enqueue(new Result(req.TargetId, (req.Goal.x, req.Goal.y), waypoints, NoPathReason: _planner.LastFailure));
+                    var (waypoints, shortcut, failure) = CheckpointPath.Plan(_planner, req.Terrain, req.Start,
+                        req.Goal, req.Checkpoints);
+                    var destination = shortcut is { } warp ? (warp.From.ApproachX, warp.From.ApproachY) : req.Goal;
+                    _results.Enqueue(new Result(req.TargetId, (destination.Item1, destination.Item2), waypoints,
+                        NoPathReason: failure, Shortcut: shortcut));
                 }
                 catch (Exception ex)
                 {

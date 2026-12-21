@@ -18,6 +18,7 @@ internal sealed class CampaignProgress
     [JsonPropertyName("reached")] public string[]? Reached { get; init; }
     [JsonPropertyName("visited")] public string[]? Visited { get; init; }
     [JsonPropertyName("items")] public string[]? Items { get; init; }
+    [JsonPropertyName("checkpoints")] public CheckpointProgress? Checkpoints { get; init; }
     [JsonPropertyName("freythorn")] public FreythornProgress? Freythorn { get; init; }
 }
 

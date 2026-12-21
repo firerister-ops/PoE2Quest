@@ -15,7 +15,7 @@
     <ProjectReference Include="../src/POE2Radar.Overlay/POE2Radar.Overlay.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(Configuration)' != 'Quest'">
-    <Compile Remove="QuestWindowChecks.cs;PlannerRegressionChecks.cs;RiverbankChecks.cs;Replay/**/*.cs" />
+    <Compile Remove="QuestWindowChecks.cs;CheckpointChecks.cs;PlannerRegressionChecks.cs;RiverbankChecks.cs;Replay/**/*.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../src/POE2Radar.Core/POE2Radar.Core.csproj" />
