@@ -136,7 +136,7 @@ internal static class TravelUiChecks
             Link(body,heading,info);
             Link(heading,Label("title_label","The Trail of Corruption"));
             Link(info,entry);
-            Link(entry,Label("quest_info","Talk to the Defector"));
+            Link(entry,Label("quest_info","Question the Faridun Defector"));
             var guide=new CampaignGuide();
             guide.Enter("G2_10_2",1);
             live.ObserveTrackedReturns(state,guide);

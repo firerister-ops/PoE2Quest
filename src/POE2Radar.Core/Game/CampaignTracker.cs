@@ -46,6 +46,10 @@ public sealed partial class CampaignGuide
         new(title, 9, "Quest Complete", "Задание выполнено", "rescued", "Вернитесь в Искажённые просторы", Advance: branch)
     ];
 
+    // A kill is enough to look for the prisoner, never to send the player home.
+    private static readonly Step RescueRisu = new(Trail, 11, "Question the Faridun Defector",
+        "Поговорите с отступницей", "freeRisu", "Освободите Рису и поговорите с ней", Advance: "rudja");
+
     private static readonly Dictionary<string, Step[]> Stages = new()
     {
         ["G1_7"] = [
@@ -58,8 +62,7 @@ public sealed partial class CampaignGuide
             new("Earning Passage", 5, "Speak to Zarka", "Поговорите с Заркой", "toZarka", Advance: RathDown),
             new("Earning Passage", 6, "Enter the Ardura Caravan", "Взойдите на караван Ардура", "toCaravan", Advance: CaravanOpen)],
         ["G2_10_2"] = [
-            new(Trail, 11, "Talk to the Defector", "Поговорите с отступницей", "freeRisu",
-                "Освободите Рису и поговорите с ней", "Risu|RisuCage", Advance: "rudja"),
+            RescueRisu,
             new(Trail, 12, "Return to the Caravan with the Defector", "Вернитесь к каравану вместе с отступницей",
                 "returnRisu", "Вернитесь с Рису в караван", Advance: "rudja", Home: "Рису")],
         ["G2_3"] = [
@@ -270,6 +273,9 @@ public sealed partial class CampaignGuide
     private bool ObserveStage(string title, string objective)
     {
         if (!Stages.TryGetValue(_area, out var choices)) return false;
+        // The reference and the live English tracker describe the same step differently.
+        if (_area == "G2_10_2" && objective.Equals("Talk to the Defector", StringComparison.OrdinalIgnoreCase))
+            objective = RescueRisu.En;
         foreach (var s in choices)
         {
             if (!string.Equals(title, s.Quest, StringComparison.OrdinalIgnoreCase) ||
@@ -302,6 +308,8 @@ public sealed partial class CampaignGuide
             _step = s;
             _legs.Add(StagePrefix + s.Key);
             if (s.Advance != null) _passed.Add(s.Advance);
+            if (s.Key is "returnRisu" or "toHalani" or "townRisu" or "townAsala" or "toTraitor")
+                _passed.Add("risuReady");
             if (s.Key == "toDeshar") _passed.Add("desharOpen");
             if (s.Key == "enterExpanse") _legs.Add("dreamMentor");
             if (s.Key == "enterGrotto") _passed.UnionWith(["seal1", "seal2", "seal3"]);
@@ -339,11 +347,12 @@ public sealed partial class CampaignGuide
     }
 
     internal static bool StageInteraction(string name) =>
-        SealSwitch(name) || NameMatches(name, "Risu") || NameMatches(name, "KeySocket1") ||
+        SealSwitch(name) || NameMatches(name, "Risu") || NameMatches(name, "RisuCage") || NameMatches(name, "KeySocket1") ||
         NameMatches(name, "KeySocket2") || NameMatches(name, "KeySocket3") || NameMatches(name, "KeySocket4");
 
     private bool WantsStage(string metadata)
     {
+        if (_area == "G2_10_2" && (NameMatches(metadata, "RisuCage") || NameMatches(metadata, "Risu"))) return true;
         if (_step == null) return false;
         foreach (var name in _step.Names)
             if (NameMatches(metadata, name)) return true;
@@ -353,7 +362,10 @@ public sealed partial class CampaignGuide
     private static bool SealSwitch(string name) => NameMatches(name, "TitanValley_Switch")
         || NameMatches(name, "TitanValley_Switch2") || NameMatches(name, "TitanValley_Switch3");
 
-    private bool StageActive => _step is { Hint: not null } s && s.Key switch
+    private Step? ActiveStage => _step == null && _area == "G2_10_2" && _passed.Contains("rudja")
+        && !Known("risuReady") && !Known("G2_2") ? RescueRisu : TrackedStageActive ? _step : null;
+
+    private bool TrackedStageActive => _step is { Hint: not null } s && s.Key switch
     {
         "fightOdyg" => !Known("odyg"),
         "takeRuby" => !Known("ruby"),
@@ -371,6 +383,23 @@ public sealed partial class CampaignGuide
         if (s.Key is "takeCore" or "takeIdol" or "takeWater" or "takeSkull" or "fightOriana" or "findBeast" &&
             VisibleGoal(player, entities) is { } signal) return signal;
 
+        if (s.Key == "freeRisu")
+        {
+            // Both actors exist during the fight. Prefer the interaction the client
+            // actually exposes. Old recordings may have no targetability samples.
+            Dot? cage = null, prisoner = null;
+            foreach (var e in entities)
+            {
+                if (e.Grid == Vec.Zero || e.CanTarget == false) continue;
+                if (NameMatches(e.Metadata, "RisuCage") && !e.Opened && !e.IconComplete) cage = e;
+                if (NameMatches(e.Metadata, "Risu")) prisoner = e;
+            }
+            if (cage is { CanTarget: true } door)
+                return Signal(door, s.Key, "Откройте клетку Рису");
+            if (prisoner is { CanTarget: true } npc)
+                return Signal(npc, s.Key, "Поговорите с Рису");
+            return (cage ?? prisoner) is { } approach ? Signal(approach, s.Key, s.Hint!) : null;
+        }
         if (s.Key == "activeSeals")
         {
             // The tracker does not say which seal is left. Proximity is useful
@@ -392,7 +421,6 @@ public sealed partial class CampaignGuide
                 {
                     if (e.Grid == Vec.Zero || !NameMatches(e.Metadata, name)) continue;
                     if (s.Key == "placeBusts" && (e.Opened || e.IconComplete || e.CanTarget != true)) continue;
-                    if (s.Key == "freeRisu" && name == "Risu" && e.CanTarget == false) continue;
                     if (best == null || Vec.DistanceSquared(player, e.Grid) < Vec.DistanceSquared(player, best.Value.Grid))
                         best = e;
                 }

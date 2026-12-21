@@ -30,7 +30,7 @@ public sealed partial class CampaignGuide
     private volatile bool _suppressed;
     private const float Near = 17; // half diagonal of a 23x23 tile, in grid cells
 
-    public string? ObjectiveKey => (_current ?? _nearby)?.Rule.Key ?? (StageActive ? _step!.Key : null);
+    public string? ObjectiveKey => (_current ?? _nearby)?.Rule.Key ?? ActiveStage?.Key;
     public Action<string, Exception>? ProgressError { get; set; }
 
     // Fixed objects and the last known enemy position within this visit.
@@ -465,12 +465,12 @@ public sealed partial class CampaignGuide
                             _reached.Add(rule.Key);
         }
         ObserveTravel(player, entities);
-        if (StageActive)
+        if (ActiveStage is { } stage)
         {
-            _current = StageGoal(_step!, player, marks, entities);
+            _current = StageGoal(stage, player, marks, entities);
             _pendingTransition = null;
             _nearby = null;
-            ObjectiveText = _step!.Hint;
+            ObjectiveText = stage.Key == "freeRisu" ? _current?.Rule.Hint ?? stage.Hint : stage.Hint;
             SaveProgress();
             return _current?.Id;
         }

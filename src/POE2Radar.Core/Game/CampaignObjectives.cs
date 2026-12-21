@@ -161,7 +161,7 @@ public sealed partial class CampaignGuide
         "G2_town" => Caravan(),
         "G2_3a" when Known("rudja") => "Вернитесь в караван → Рису",
         "G2_3a" => "Вернуться в караван → каменоломня Маудун",
-        "G2_10_2" when _passed.Contains("rudja") => "Освободить Рису → караван",
+        "G2_10_2" when Known("risuReady") => "Вернитесь с Рису в караван",
         "G2_10_2" when key == null => "Руджа → освободить Рису → караван",
         "G2_3" when _legs.Contains("local/across") => "Асала → к буре → вернуться в караван",
         "G2_3" when _passed.Contains("tower") => "Найти проход через ворота к буре",

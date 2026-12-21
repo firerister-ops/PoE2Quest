@@ -54,7 +54,7 @@ public sealed partial class CampaignGuide
         static CampaignCue Map(string code, string name) => new(code, "Сюда · " + name);
         static CampaignCue Home(string reason) => new(null, "В город · " + reason);
 
-        if (StageActive) return _step?.Home is { } reason ? Home(reason) : null;
+        if (ActiveStage is { } stage) return stage.Home is { } reason ? Home(reason) : null;
 
         // Menu destinations follow the selected leg. Never pick an arbitrary open map node.
         var key = _current?.Rule.Key;
@@ -91,7 +91,6 @@ public sealed partial class CampaignGuide
             "G2_12" when _passed.Contains("jamanra") => Home("Скрытный"),
             "G2_9_2" when _passed.Contains("torgul") => Home("Асала"),
             "G2_1" when AfterRath && !CanBoard => Home("Зарка"),
-            "G2_10_2" when _passed.Contains("rudja") && !Known("G2_2") => Home("Рису"),
             "G2_5_2" when _held.Contains("MedallionHyenaClan") && _held.Contains("MedallionSerpentClan")
                 && Known("MastodonTusks") => Home(Known("water") ? "Долина титанов" : "Кет"),
             "G2_5_2" when _held.Contains("MastodonTusks") && !Known("G2_4_1") => Home("карта каравана"),

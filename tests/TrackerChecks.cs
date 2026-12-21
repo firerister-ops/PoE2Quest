@@ -49,6 +49,28 @@ internal static class TrackerChecks
                     check(restarted.WantsEntity(Dot(npc).Metadata) && restarted.Next(here, [tile], [Dot(npc)]) == "e:31",
                         id + " target observed after reload");
             }
+            var mine = Load("risu", "G2_10_2");
+            var cage = Dot("RisuCage", 38, 390) with {CanTarget=true};
+            var risu = Dot("Risu", 39, 389) with {CanTarget=false};
+            var rudja = Dot("RudjaDreadEngineer@18", 40) with {HpMax=100, HpCur=20};
+            var bunker = Tile("Munitions Bunker");
+            check(mine.WantsEntity(cage.Metadata) && mine.WantsEntity(risu.Metadata) &&
+                mine.Next(here,[bunker],[rudja,cage,risu])=="t:"+bunker.Key, "II captive does not skip Rudja");
+            check(mine.Next(here,[bunker],[rudja with {HpCur=0},cage,risu])=="e:38" &&
+                mine.TravelCue()==null, "II death with no tracker leads to cage, never to town");
+            mine = Load("risu","G2_10_2",2);
+            check(mine.Next(here,[],[])==null && mine.TravelCue()==null && mine.ObjectiveKey=="freeRisu",
+                "II reload without visible prisoner retains rescue");
+            mine.ObserveQuestStep(trail,"Question the Faridun Defector");
+            check(mine.Next(here,[],[risu,cage])=="e:38" && mine.ObjectiveText!.Contains("клетку"),
+                "II live tracker and closed cage");
+            check(mine.Next(here,[],[risu with {CanTarget=true},cage with {CanTarget=false}])=="e:39" &&
+                mine.ObjectiveText!.Contains("Поговорите") && mine.TravelCue()==null, "II free prisoner before return");
+            mine.ObserveQuestStep(trail,"Return to the Caravan with the Defector");
+            mine = Load("risu","G2_10_2",3);
+            mine.ObserveQuestStep(trail,"Question the Faridun Defector");
+            check(mine.Next(here,[],[risu,cage])==null && mine.TravelCue() is {Area:null} &&
+                mine.ObjectiveKey=="returnRisu", "II confirmed return survives restart and stale cage");
             var king = Load("king", "G2_12");
             var boss = Dot("PerennialKing@32") with { HpMax=118842, HpCur=0 };
             var dread = Tile("DreadnoughtArena");
