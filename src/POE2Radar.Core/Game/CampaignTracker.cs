@@ -50,6 +50,9 @@ public sealed partial class CampaignGuide
     private static readonly Step RescueRisu = new(Trail, 11, "Question the Faridun Defector",
         "Поговорите с отступницей", "freeRisu", "Освободите Рису и поговорите с ней", Advance: "rudja");
 
+    // Live English tracker appends the NPC to the short reference instruction.
+    private const string StormZarka = "Return to the Caravan and speak to Zarka";
+
     // Keep the tracker keys for dev.28 saves. Since 0.5.0 freeing Risu opens
     // Traitor's Passage without a visit to the closed Halani Gates. The Asala
     // instruction here proves the caravan conversation with Risu is over.
@@ -90,7 +93,7 @@ public sealed partial class CampaignGuide
         ["G2_3a"] = [.. RisuCaravanSteps.Select(s => CaravanReturn(s, portal: false))],
         ["G2_3"] = [
             new(Trail, 23, "Return to the Caravan", "Вернитесь к каравану", "stormReturn",
-                "Вернитесь в караван после бури", Advance: "tower", Home: "караван")],
+                "Вернитесь в караван и поговорите с Заркой", Advance: "tower", Home: "Зарка")],
         ["G2_4_3"] = [
             new("The City of Seven Waters", 6, "Talk to the Water Goddess", "Поговорите с богиней воды",
                 "talkWater", "Поговорите с богиней воды", "WaterGoddessUnnamed", "water", "keth"),
@@ -126,6 +129,7 @@ public sealed partial class CampaignGuide
             new(Trail, 7, "Explore the area", "Осмотрите область", "exitMawdun"),
             .. RisuCaravanSteps,
             new(Trail, 17, "Ascend Traitor's Passage", "Поднимитесь по Тропе изменницы", "exitTraitor"),
+            new(Trail, 23, StormZarka, null, "stormZarka", "Поговорите с Заркой", "MarakethMystic", Advance: "tower"),
             new(Trail, 24, "Speak to Asala", "Поговорите с Асалой", "afterStormFight", "Поговорите с Асалой", "MarakethMatriarchCouncil|MarakethMatriarchWalk"),
             new(Trail, 25, "Recreate the Horn of the Vastiri", null, "recreateHorn", Advance: "tower"),
             new(Trail, 26, "Take the Horn of the Vastiri", "Заберите Рог Вастири", "horn", "Заберите Рог Вастири у Зарки", "MarakethMystic"),
@@ -308,6 +312,8 @@ public sealed partial class CampaignGuide
         // The reference and the live English tracker describe the same step differently.
         if (_area == "G2_10_2" && objective.Equals("Talk to the Defector", StringComparison.OrdinalIgnoreCase))
             objective = RescueRisu.En;
+        if (_area == "G2_3" && objective.Equals(StormZarka, StringComparison.OrdinalIgnoreCase))
+            objective = "Return to the Caravan";
         foreach (var s in choices)
         {
             if (!string.Equals(title, s.Quest, StringComparison.OrdinalIgnoreCase) ||

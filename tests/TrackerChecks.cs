@@ -341,6 +341,41 @@ internal static class TrackerChecks
                     "II restore dev.28 map without visiting Asala or Halani");
             }
             const string trialQuest="Ascent to Power";
+            const string stormStep="Return to the Caravan and speak to Zarka";
+            const string trialStep="Return to the Ardura Caravan and speak to Zarka";
+            var stormGuide=Load("storm","G2_3");
+            stormGuide.SetProgress("tower",true);
+            var stormMarks=new[]{Tile("boss_arena",1200),Tile("CliffBorderOuter_Transition",100),
+                Tile("GatesSubcanyonTracks_Long_1",100),Tile("GatesSubcanyonTracks_Long_1",376),
+                Tile("GatesSubcanyonTracks_Long_1",652)};
+            var stormPoint=Dot("Checkpoint",389,455);
+            stormGuide.ObserveQuestStep(trialQuest,trialStep);
+            stormGuide.ObserveQuestStep("A Call to Arms","Travel to The Ardura Caravan");
+            stormGuide.ObserveQuestStep("Other",stormStep);
+            check(stormGuide.Next(here,stormMarks,[stormPoint])=="e:389" && stormGuide.TravelCue()==null,
+                "II trial and unrelated caravan instructions do not skip the storm");
+            stormGuide.ObserveQuestStep(trail,stormStep);
+            stormGuide.ObserveQuestStep(trialQuest,trialStep);
+            check(stormGuide.Next(here,stormMarks,[stormPoint])==null && stormGuide.ObjectiveKey=="stormReturn"
+                && stormGuide.TravelCue()?.Label=="В город · Зарка","II live tracker retires storm checkpoint");
+            stormGuide=Load("storm","G2_3",2);
+            check(stormGuide.Next(here,stormMarks,[stormPoint])==null && stormGuide.TravelCue()?.Label=="В город · Зарка",
+                "II keep storm portal through relog without tracker");
+            stormGuide.Enter("G2_town",3);
+            var stormNpc=Dot("MarakethMystic",587);
+            check(stormGuide.Next(here,[],[stormNpc,table,portal])=="e:587",
+                "II reported trial dialogue survives return to caravan");
+            stormGuide.ObserveQuestStep(trail,stormStep);
+            check(stormGuide.Next(stormNpc.Grid,[],[stormNpc,table])=="e:587" && stormGuide.ObjectiveKey=="stormZarka",
+                "II approach alone does not clear active Zarka instruction");
+            stormGuide.ObserveQuestStep(trail,"Speak to Asala");
+            stormGuide.ObserveQuestStep(trail,stormStep);
+            check(stormGuide.Next(here,[],[stormNpc,Dot("MarakethMatriarchCouncil",588)])=="e:588",
+                "II next story step releases Zarka and ignores stale return");
+            stormGuide.ObserveQuestStep(trail,"Recreate the Horn of the Vastiri");
+            stormGuide.ObserveQuestStep(trialQuest,"Use the Desert Map to travel to the Trial of the Sekhemas");
+            check(stormGuide.Next(here,[],[stormNpc,table])=="e:31" && stormGuide.TravelCue()?.Area=="G2_13",
+                "II caravan map follows conversations without a second trip to Zarka");
             var asc=Load("barya","G2_2");
             var gatesTile=Tile("The Halani Gates");
             var balbala=Dot("Balbala",601) with {HpCur=0,HpMax=10};
