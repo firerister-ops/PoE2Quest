@@ -177,6 +177,68 @@ internal static class TrackerChecks
             check(caravan.Next(here, [], [Dot("RisuCouncil")]) == "e:31", "II Risu at closed gates");
             caravan.ObserveQuestStep(trail,"Use the Desert Map to travel to Traitor's Passage");
             check(caravan.Next(here, [], [table]) == "e:31" && caravan.TravelCue()?.Area=="G2_2", "II after gates go to Passage");
+            const string gates = "Use the Desert Map to travel to the Halani Gates";
+            const string council = "Talk to Risu about the closed Gates";
+            const string passage = "Use the Desert Map to travel to Traitor's Passage";
+            var freed = risu with {CanTarget=true};
+            var councilRisu = Dot("RisuCouncil",40);
+            var asala = Dot("MarakethMatriarchCouncil",41);
+            var direct = Load("direct","G2_10_2");
+            direct.ObserveQuestStep(trail,"Talk to the Defector");
+            direct = Load("direct","G2_10_2");
+            direct.ObserveQuestStep("What Lies Sealed",gates);
+            check(direct.Next(here,[],[freed])=="e:39","II unrelated quest cannot complete dialogue");
+            direct.ObserveQuestStep(trail,gates);
+            direct.ObserveQuestStep("What Lies Sealed","Speak to Varric");
+            check(direct.Next(here,[],[freed,cage with {CanTarget=false}])==null &&
+                direct.ObjectiveKey=="toHalani" && direct.TravelCue() is {Area:null,Label:"В город · Ворота Халани"},
+                "II live 11 to 13 releases targetable Risu immediately");
+            direct = Load("direct","G2_10_2",2);
+            direct.ObserveQuestStep(trail,"Question the Faridun Defector");
+            check(direct.Next(here,[],[freed,cage])==null && direct.ObjectiveKey=="toHalani",
+                "II restart and stale objective cannot restore the prisoner");
+            direct = Load("direct","G2_town",3);
+            check(direct.Next(here,[],[councilRisu,asala,table,exit])=="e:31" &&
+                direct.TravelCue() is {Area:"G2_3a", Expedition:true},"II cold start in town preserves Halani map");
+            direct.ObserveCaravanExit(["Ворота Халани"]);
+            check(direct.Next(here,[],[table,exit])=="e:32" && direct.TravelCue()==null,
+                "II Halani exit replaces desert map");
+            direct.Enter("G2_3a",4);
+            direct.Next(here,[],[Dot("AreaTransition_Animate",42)]);
+            direct.ObserveQuestStep(trail,council);
+            check(direct.Next(here,[],[councilRisu])=="e:42",
+                "II reach caravan before Risu at gates");
+            direct.Enter("G2_town",5);
+            check(direct.Next(here,[],[table,councilRisu,asala])=="e:40","II gate instruction survives town load");
+            direct.ObserveQuestStep(trail,"Talk to Asala about Risu's information");
+            check(direct.Next(here,[],[table,councilRisu,asala])=="e:41","II release council Risu for Asala");
+            direct.ObserveQuestStep(trail,passage);
+            check(direct.Next(here,[],[table,councilRisu,asala,exit])=="e:31" &&
+                direct.TravelCue()?.Area=="G2_2","II release Asala for passage map");
+            direct.ObserveQuestStep(trail,"Ascend Traitor's Passage");
+            check(direct.Next(here,[],[table,exit with {CanTarget=false}])==null &&
+                direct.Next(here,[],[table,exit])=="e:32" && direct.TravelCue()==null,"II board enabled Passage exit only");
+            var localized=Load("localized","G2_town");
+            localized.ObserveQuestStep("След Порчи","Поднимитесь по Тропе изменницы");
+            check(localized.Next(here,[],[table,exit])=="e:32" && localized.ObjectiveText!.Contains("Путь предателя"),
+                "II localized instruction already requires the exit");
+            direct.Enter("G2_2",6);
+            direct.Next(here,[],[freed,table,exit]);
+            check(direct.ObjectiveKey is not ("exitTraitor" or "caravanExit" or "freeRisu"),"II leave caravan stage behind");
+
+            foreach (var instruction in new[]{council, "Поговорите с Асалой о предоставленных Рису сведениях", passage})
+            {
+                var early=Load("early"+instruction.Length,"G2_3a");
+                early.Enter("G2_10_2",2);
+                early.ObserveQuestStep(trail,"Talk to the Defector");
+                early.ObserveQuestStep(trail,instruction);
+                check(early.Next(here,[],[freed])==null && early.TravelCue() is {Area:null},
+                    "II early gates still leave mine for "+instruction);
+                early.Enter("G2_town",3);
+                check(early.Next(here,[],[councilRisu,asala,table])==
+                    (instruction==council ? "e:40" : instruction==passage ? "e:31" : "e:41") &&
+                    (instruction!=passage || early.TravelCue()?.Area=="G2_2"),"II early gates skip obsolete stops for "+instruction);
+            }
             var water=Load("Q066","G2_4_3");
             water.ObserveQuestStep("The City of Seven Waters","Talk to Zarka");
             water.Enter("G2_town",2);

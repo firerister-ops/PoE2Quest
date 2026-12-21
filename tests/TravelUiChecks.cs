@@ -142,6 +142,11 @@ internal static class TravelUiChecks
             live.ObserveTrackedReturns(state,guide);
             guide.Next(new V(100,100),[],[]);
             check(guide.ObjectiveKey=="freeRisu","world tracker text reaches campaign stage");
+            Link(entry,Label("quest_info","Use the Desert Map to travel to the Halani Gates"));
+            new Poe2Live(new MemoryReader(self),0).ObserveTrackedReturns(state,guide);
+            check(guide.Next(new V(100,100),[],[])==null && guide.ObjectiveKey=="toHalani" &&
+                guide.TravelCue() is {Area:null,Label:"В город · Ворота Халани"},
+                "world tracker jumps from prisoner to map while still in the mine");
             Marshal.WriteInt32(owner,0x168,0);
             guide=new CampaignGuide();
             guide.Enter("G2_10_2",1);

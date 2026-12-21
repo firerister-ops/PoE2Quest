@@ -23,7 +23,7 @@ public sealed partial class CampaignGuide
     private (string Code, string Name) CaravanDestination()
     {
         if (_step?.Key is "firstMap" or "toMawdun" or "exitMawdun") return ("G2_10_1", "Каменоломня Маудун");
-        if (_step?.Key == "toTraitor") return ("G2_2", "Путь предателя");
+        if (_step?.Key is "toTraitor" or "exitTraitor") return ("G2_2", "Путь предателя");
         if (_step?.Key == "toHalani") return ("G2_3a", "Ворота Халани");
         if (Known("torgul")) return ("G2_12", "Дредноут");
         if (Known("ruby")) return ("G2_8", "Дешар");

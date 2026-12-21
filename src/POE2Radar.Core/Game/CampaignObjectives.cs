@@ -245,7 +245,7 @@ public sealed partial class CampaignGuide
     private string Caravan()
     {
         if (AwaitingHorn) return "Зарка → рог Вастири → песчаная буря";
-        if (_step?.Key == "exitMawdun") return "Выйдите из каравана → Каменоломня Маудун";
+        if (_step?.Key is "exitMawdun" or "exitTraitor") return "Выйдите из каравана → " + CaravanDestination().Name;
         var next = Known("jamanra") ? "Незнакомец → Асала → акт III"
             : Known("torgul") ? "Дредноут"
             : Known("ruby") ? "Зарка → рог → Дешар"

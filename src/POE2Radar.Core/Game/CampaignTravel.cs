@@ -206,7 +206,7 @@ public sealed partial class CampaignGuide
             return south.Id == 0 ? null : Point(south, "southExit");
         }
 
-        if (ResumeFromTown && _step?.Key is not ("toMawdun" or "toHalani" or "toTraitor" or "toDeshar" or "toDreadnought" or "toArastas" or "toNgakanu" or "toOriath"))
+        if (ResumeFromTown && _step?.Key is not ("toMawdun" or "toHalani" or "toTraitor" or "exitTraitor" or "toDeshar" or "toDreadnought" or "toArastas" or "toNgakanu" or "toOriath"))
         {
             var destination = ReturnWaypoint(_origin);
             var reminder = _area == "G5_town" ? Hideaway() : null;
@@ -341,13 +341,14 @@ public sealed partial class CampaignGuide
                 var table = Find("MapTable");
                 // Many inactive exits share a position. Only a live, enabled exit for
                 // the requested area can replace the table. Never cache this decision.
-                if (_step?.Key == "exitMawdun" || _departure == destination.Code)
+                var leaving = _step?.Key is "exitMawdun" or "exitTraitor";
+                if (leaving || _departure == destination.Code)
                 {
                     var exits = entities.Where(e => NameMatches(e.Metadata, "ExitTransition") &&
                         e.CanTarget == true && e.Grid != Vec.Zero).DistinctBy(e => e.Grid).Take(2).ToArray();
                     if (exits is [var exit])
                         return Signal(exit, "caravanExit", "Выйдите из каравана → " + destination.Name);
-                    if (_step?.Key == "exitMawdun") return null;
+                    if (leaving) return null;
                 }
                 var direction = "Карта пустыни → " + destination.Name;
                 return Point(table, "caravanMap", direction)

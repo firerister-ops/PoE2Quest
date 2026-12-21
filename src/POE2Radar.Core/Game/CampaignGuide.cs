@@ -334,7 +334,10 @@ public sealed partial class CampaignGuide
             _origin = _area;
             bool atTower = _legs.Contains("atTower");
             bool atChurch = _legs.Contains("arastasCleric");
+            var caravanStep = area == "G2_town" && _origin is "G2_10_2" or "G2_3a"
+                ? RisuCaravanSteps.FirstOrDefault(s => _legs.Contains(StagePrefix + s.Key)) : null;
             _legs.Clear();
+            if (caravanStep != null) RememberStage(caravanStep);
             if (completedTrial) _legs.Add("completedTrial");
             if (_origin == "G2_3" && atTower) _legs.Add("returnGate");
             if (_origin == "G4_8a" && atChurch) _legs.Add("leftChurch");

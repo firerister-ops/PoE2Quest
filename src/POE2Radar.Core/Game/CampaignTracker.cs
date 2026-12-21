@@ -50,6 +50,33 @@ public sealed partial class CampaignGuide
     private static readonly Step RescueRisu = new(Trail, 11, "Question the Faridun Defector",
         "Поговорите с отступницей", "freeRisu", "Освободите Рису и поговорите с ней", Advance: "rudja");
 
+    // The tracker can advance before leaving the mine or the gates. The same
+    // instruction points to the way back outside town and to the actual stop inside.
+    private static readonly Step[] RisuCaravanSteps =
+    [
+        new(Trail, 13, "Use the Desert Map to travel to the Halani Gates", "Откройте карту пустыни и отправляйтесь к Воротам Халани", "toHalani", Advance: "rudja"),
+        new(Trail, 14, "Talk to Risu about the closed Gates", "Поговорите с Рису о закрытых Воротах",
+            "townRisu", "Поговорите с Рису о воротах", "RisuCouncil|RisuCaravan"),
+        new(Trail, 15, "Talk to Asala about Risu's information", "Поговорите с Асалой о предоставленных Рису сведениях",
+            "townAsala", "Поговорите с Асалой о Рису", "MarakethMatriarchCouncil|MarakethMatriarchWalk"),
+        new(Trail, 16, "Use the Desert Map to travel to Traitor's Passage", "Откройте карту пустыни и отправляйтесь к Тропе изменницы",
+            "toTraitor", Advance: "rudja"),
+    ];
+
+    private static Step CaravanReturn(Step step, bool portal)
+    {
+        var stop = step.Key switch
+        {
+            "toHalani" => "Ворота Халани",
+            "townRisu" => "Рису",
+            "townAsala" => "Асала",
+            "toTraitor" => "Путь предателя",
+            _ => throw new ArgumentOutOfRangeException(nameof(step))
+        };
+        return new(step.Quest, step.Order, step.En, step.Ru, step.Key, "Вернитесь в караван → " + stop,
+            Home: portal ? stop : null);
+    }
+
     private static readonly Dictionary<string, Step[]> Stages = new()
     {
         ["G1_7"] = [
@@ -64,7 +91,9 @@ public sealed partial class CampaignGuide
         ["G2_10_2"] = [
             RescueRisu,
             new(Trail, 12, "Return to the Caravan with the Defector", "Вернитесь к каравану вместе с отступницей",
-                "returnRisu", "Вернитесь с Рису в караван", Advance: "rudja", Home: "Рису")],
+                "returnRisu", "Вернитесь с Рису в караван", Advance: "rudja", Home: "Рису"),
+            .. RisuCaravanSteps.Select(s => CaravanReturn(s, portal: true))],
+        ["G2_3a"] = [.. RisuCaravanSteps.Where(s => s.Key != "toHalani").Select(s => CaravanReturn(s, portal: false))],
         ["G2_3"] = [
             new(Trail, 23, "Return to the Caravan", "Вернитесь к каравану", "stormReturn",
                 "Вернитесь в караван после бури", Advance: "tower", Home: "караван")],
@@ -101,13 +130,8 @@ public sealed partial class CampaignGuide
             new(Trail, 5, "Talk to Asala", "Поговорите с Асалой", "closedAsala", "Поговорите с Асалой у закрытых ворот", "MarakethMatriarchCouncil|MarakethMatriarchWalk"),
             new(Trail, 6, "Use the Desert Map to travel to Mawdun Quarry", "Откройте карту пустыни и отправляйтесь к Каменоломне Маудун", "toMawdun"),
             new(Trail, 7, "Explore the area", "Осмотрите область", "exitMawdun"),
-            new(Trail, 13, "Use the Desert Map to travel to the Halani Gates", "Откройте карту пустыни и отправляйтесь к Воротам Халани", "toHalani", Advance: "rudja"),
-            new(Trail, 14, "Talk to Risu about the closed Gates", "Поговорите с Рису о закрытых Воротах",
-                "townRisu", "Поговорите с Рису о воротах", "RisuCouncil|RisuCaravan"),
-            new(Trail, 15, "Talk to Asala about Risu's information", "Поговорите с Асалой о предоставленных Рису сведениях",
-                "townAsala", "Поговорите с Асалой о Рису", "MarakethMatriarchCouncil|MarakethMatriarchWalk"),
-            new(Trail, 16, "Use the Desert Map to travel to Traitor's Passage", "Откройте карту пустыни и отправляйтесь к Тропе изменницы",
-                "toTraitor", Advance: "rudja"),
+            .. RisuCaravanSteps,
+            new(Trail, 17, "Ascend Traitor's Passage", "Поднимитесь по Тропе изменницы", "exitTraitor"),
             new(Trail, 24, "Speak to Asala", "Поговорите с Асалой", "afterStormFight", "Поговорите с Асалой", "MarakethMatriarchCouncil|MarakethMatriarchWalk"),
             new(Trail, 25, "Recreate the Horn of the Vastiri", null, "recreateHorn", Advance: "tower"),
             new(Trail, 26, "Take the Horn of the Vastiri", "Заберите Рог Вастири", "horn", "Заберите Рог Вастири у Зарки", "MarakethMystic"),
@@ -265,6 +289,13 @@ public sealed partial class CampaignGuide
 
     // Only the stage identity survives a reload. Actor IDs and tile coordinates
     // are always resolved in the new scene. Enter clears legs on area changes.
+    private void RememberStage(Step s)
+    {
+        _legs.Add(StagePrefix + s.Key);
+        if (s.Key is "firstMap" or "toMawdun" or "exitMawdun" or "toHalani" or "toTraitor" or "exitTraitor" or "toDreadnought" or "toDeshar")
+            _legs.UnionWith(["risu", "asalaCamp", "zarka"]);
+    }
+
     private void RestoreStage()
     {
         _step = Stages.GetValueOrDefault(_area)?.FirstOrDefault(s => _legs.Contains(StagePrefix + s.Key));
@@ -306,15 +337,15 @@ public sealed partial class CampaignGuide
                 _legs.Remove(StagePrefix + prior.Key);
             }
             _step = s;
-            _legs.Add(StagePrefix + s.Key);
+            RememberStage(s);
             if (s.Advance != null) _passed.Add(s.Advance);
-            if (s.Key is "returnRisu" or "toHalani" or "townRisu" or "townAsala" or "toTraitor")
-                _passed.Add("risuReady");
+            if (s.Key is "returnRisu" or "toHalani" or "townRisu" or "townAsala" or "toTraitor" or "exitTraitor")
+                _passed.UnionWith(["rudja", "risuReady"]);
             if (s.Key == "toDeshar") _passed.Add("desharOpen");
             if (s.Key == "enterExpanse") _legs.Add("dreamMentor");
             if (s.Key == "enterGrotto") _passed.UnionWith(["seal1", "seal2", "seal3"]);
             if (s.Key == "returnCore") _passed.UnionWith(["sanctum", "barrens"]);
-            if (s.Key is "townRisu" or "townAsala" or "toTraitor") _passed.Add("closedGates");
+            if (s.Key is "townRisu" or "townAsala" or "toTraitor" or "exitTraitor") _passed.Add("closedGates");
             if (s.Key == "stormReturn") _legs.Remove("atTower");
             if (s.Key == "toArastas") _passed.Add("arastasOpen");
             if (s.Key is "talkRescue" or "openCocoon")
@@ -322,8 +353,6 @@ public sealed partial class CampaignGuide
                 var oldBranch = _area switch { "G6_2" => "asala", "G6_3" => "thaumaturge", _ => "tavakai" };
                 _passed.Remove(oldBranch);
             }
-            if (s.Key is "firstMap" or "toMawdun" or "exitMawdun" or "toHalani" or "toTraitor" or "toDreadnought" or "toDeshar")
-                _legs.UnionWith(["risu", "asalaCamp", "zarka"]);
             if (s.Key is "openCocoon" or "talkRescue")
             {
                 var branch = _rules.Single(r => r.Destination == "G6_1").Key;
@@ -382,6 +411,9 @@ public sealed partial class CampaignGuide
     {
         if (s.Key is "takeCore" or "takeIdol" or "takeWater" or "takeSkull" or "fightOriana" or "findBeast" &&
             VisibleGoal(player, entities) is { } signal) return signal;
+
+        // The return transition at the gates may have left entity range.
+        if (_area == "G2_3a") return Travel(player, marks, entities);
 
         if (s.Key == "freeRisu")
         {
