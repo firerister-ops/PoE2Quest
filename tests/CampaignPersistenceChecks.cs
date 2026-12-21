@@ -840,6 +840,38 @@ static class CampaignPersistenceChecks
             check(trackedForge.Next(workshop.Center, [block, workshop], [smithingTools]) == "t:" + block.Key,
                 "forge: the confirmed return step also advances the village route");
 
+            var executioner = Dot("GuillotineExecutioner", 1047, 1042) with
+            {
+                Metadata = "Metadata/Monsters/GuillotineExecutioner/GuillotineExecutioner@13",
+                Grid = new(1042, 2423), HpCur = 3000, HpMax = 5597
+            };
+            var lever = Dot("TortureDevice", 1015, 970) with { Grid = new(970, 2500) };
+            var prisoner = Dot("ExecutionerFemaleNPC", 1014, 979) with { Grid = new(979, 2496), CanTarget = false };
+            var arenaGate = Dot("AreaTransition_Animate", 181, 1000) with { Grid = new(1000, 2196) };
+            var manorGate = arenaGate with { Id = 167, Grid = new(1000, 2520) };
+            var atArena = new V(1000, 2435);
+            check(village.Next(atArena, [block], [executioner, lever, prisoner, arenaGate]) == "e:1047",
+                "Executioner: the captive and device can load before the boss is dead");
+            check(village.Next(atArena, [block], [executioner with { HpCur = 0 }, lever, prisoner, arenaGate]) == "e:1015" &&
+                village.ObjectiveKey == "freeLeitis", "Executioner: death immediately switches the route to the lever");
+            village = Forest("G1_13_2", 13, "Forge");
+            check(village.Next(atArena, [block], []) == null && village.ObjectiveText?.Contains("рычаг") == true,
+                "Executioner: a restart with no objects retains the lever objective and clears stale coordinates");
+            check(village.Next(lever.Grid, [block], [lever with { Id = 21 }, prisoner]) == "e:21",
+                "Executioner: rebind the lever after a restart; reaching it is not a rescue");
+            check(village.Next(lever.Grid, [block], [prisoner with { CanTarget = true }, arenaGate, manorGate]) == "e:1014",
+                "Executioner: targetable Leitis advances from the lever to the conversation");
+            check(village.Next(lever.Grid, [block], [prisoner, arenaGate, manorGate]) == "e:167",
+                "Executioner: continue to the manor exit next to the rescued prisoner");
+            village = Forest("G1_13_2", 14, "Forge");
+            check(village.Next(lever.Grid, [block], [prisoner, arenaGate]) == null &&
+                village.Next(lever.Grid, [block], [prisoner, arenaGate, manorGate]) == "e:167",
+                "Executioner: saved rescue survives relog and never targets the entrance gate");
+            var trackerRescue = Forest("G1_13_2", 15, "TrackerRescue");
+            trackerRescue.ObserveQuestStep("The Trail of Corruption", "Free the Prisoner");
+            check(trackerRescue.Next(atArena, [block], [lever]) == "e:1015",
+                "Executioner: exact post-boss tracker step recovers the missed death");
+
             var logPath = Path.Combine(temporary, "Client.txt");
             const string firstGrant = ": You have received 2 Passive Skill Points.";
             const string secondGrant = ": You have received 2 Weapon Set Passive Skill Points.";

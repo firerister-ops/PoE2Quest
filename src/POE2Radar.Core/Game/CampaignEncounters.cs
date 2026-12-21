@@ -15,6 +15,7 @@ public sealed partial class CampaignGuide
         ["G1_2"] = new("UrchinHagBoss", "fight/beira", "Победите Бейру", "beira", "CroneDrop"),
         ["G1_6"] = new(Druid, "fight/druid", "Победите Гнилого друида"),
         ["G1_7"] = new("BitterGuyBoss", "fight/lachlann", "Победите Лахланна", "lachlann", "RingOfTheCount"),
+        ["G1_13_2"] = new("GuillotineExecutioner", "fight/executioner", "Победите Палача"),
         ["G2_4_3"] = new("ForsakenSon", "fight/azarian", "Победите Азариана", "keth", "EssenceOfTheWaterGod"),
         ["G3_5"] = new("ChimeraWetlandsBoss", "fight/chimera", "Победите Химеру"),
         ["G3_6_1"] = new("BlackJaw", "fight/blackjaw", "Победите Blackjaw", "blackjaw", "SoulCoreConsumable"),
@@ -34,6 +35,12 @@ public sealed partial class CampaignGuide
     private const string Rector = "HeadmasteroftheNine";
     private const string Fighting = "local/fighting", Defeated = "local/defeated";
     private Encounter? _encounter;
+    private const string LeitisNpc = "ExecutionerFemaleNPC";
+    private const string PrisonerLever = "TortureDevice";
+    private const string LeitisRescued = "leitisRescued";
+    private bool AfterExecutioner => _area == "G1_13_2" &&
+        (_legs.Contains(Defeated) || Known(LeitisRescued));
+    internal static bool IsLeitis(string metadata) => NameMatches(metadata, LeitisNpc);
 
     private bool WantsEncounter(string metadata) => _encounter is { } fight &&
         (NameMatches(metadata, fight.Name) || fight.After != null && NameMatches(metadata, fight.After)
@@ -53,7 +60,7 @@ public sealed partial class CampaignGuide
     private bool FightingGoal(Vec player, IReadOnlyList<Dot> entities, out Goal? goal)
     {
         goal = null;
-        if (_encounter is not { } fight) return false;
+        if (_encounter is not { } fight || AfterExecutioner) return false;
         Dot? alive = null, rector = null;
         bool dead = false, started = _legs.Contains(Fighting);
         var after = fight.After ?? Rescue;
@@ -82,6 +89,9 @@ public sealed partial class CampaignGuide
             // The cemetery boss can be streamed before the two tombs are cleared.
             if (_area == "G1_7" && !started && boss.HpCur == boss.HpMax && (!Known("draven") || !Known("asinia")))
                 return false;
+            // A streamed full-life Executioner must not displace Renly's tools.
+            if (_area == "G1_13_2" && !started && boss.HpCur == boss.HpMax &&
+                !RequirementKnown("CraftingBenchTools")) return false;
             // The optional Grim Tangle arena locks on activation. A dormant
             // full-life druid must not divert the waypoint or cemetery route.
             if (fight.Name == Druid && !started && boss.HpCur == boss.HpMax && boss.CanTarget != true)

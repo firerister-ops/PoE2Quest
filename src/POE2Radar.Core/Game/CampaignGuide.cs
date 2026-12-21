@@ -485,8 +485,8 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return signal.Id;
         }
-        // Missing detour anchors must not expose the later Red Vale / cemetery exit.
-        if (WaypointDetour)
+        // A missing rescue anchor must not bring back the finished arena route.
+        if (WaypointDetour || AfterExecutioner)
         {
             _current = Travel(player, marks, entities);
             _pendingTransition = null;

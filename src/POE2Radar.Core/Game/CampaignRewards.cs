@@ -6,7 +6,7 @@ public sealed partial class CampaignGuide
     {
         "G1_1" or "G1_4" or "G1_7" => true,
         "G1_town" => !RequirementKnown("Lute") || !RequirementKnown("CraftingBenchTools"),
-        "G1_13_2" => !RequirementKnown("CraftingBenchTools"),
+        "G1_13_2" => !RequirementKnown("CraftingBenchTools") || !Known(LeitisRescued),
         "G4_town" or "G4_11_1b" => !RequirementKnown("GreatWhiteOneDrop") && !Known("KaomTotem"),
         _ => false
     };
@@ -34,6 +34,21 @@ public sealed partial class CampaignGuide
                 _legs.Add("local/millerExit");
             else if (objective is "Kill the Bloated Miller and end his rage" or "Search for the Miller and find safety in Clearfell")
                 _legs.Remove("local/millerExit");
+            return;
+        }
+        if (_area == "G1_13_2" && quest == "The Trail of Corruption")
+        {
+            if (objective is "Talk to Leitis" or "Talk to Leitis in Clearfell" or
+                "You have freed the Executioner's prisoner. Talk to her." or
+                "You have freed Leitis and she has returned to Clearfell. Return to Clearfell and speak to her.")
+            {
+                if (_passed.Add(LeitisRescued)) SaveProgress();
+            }
+            else if (objective is "Free the Prisoner" or "The Executioner had an imprisoned woman nearby. Free her.")
+            {
+                _legs.Remove(Fighting);
+                if (_legs.Add(Defeated)) SaveProgress();
+            }
             return;
         }
         var item = (quest, objective) switch

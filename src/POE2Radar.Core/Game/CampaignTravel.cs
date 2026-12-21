@@ -19,6 +19,7 @@ public sealed partial class CampaignGuide
             "G1_4" => ["Waypoint_LongActivationRadius", "AreaTransition_Animate"],
             "G1_6" => ["Waypoint", "AreaTransition_Animate"],
             "G1_5" => ["CheckpointBoss_Rustking", "QuestChestBase", "TheRustKingBoss"],
+            "G1_13_2" => [PrisonerLever, LeitisNpc, "AreaTransition_Animate"],
             "G1_7" or "G1_11" or "G1_12" or "G5_10" or "G5_15" or "G6_1" => ["AreaTransition_Animate"],
             "G3_2_2" => ["AreaTransition_Animate", "WaterLevelLeverA1", "WaterLevelLeverA3", "WaterLevelLeverA4",
                 "WaterLevelLeverL4", "WaterLevelLeverL6", "WaterLevelLeverL1", "WaterLevelLeverF3",
@@ -88,6 +89,8 @@ public sealed partial class CampaignGuide
     private void ObserveTravel(Vec player, IReadOnlyList<Poe2Live.EntityDot> entities)
     {
         if (_travelNames.Length == 0) return;
+        if (_area == "G1_13_2" && entities.Any(e => IsLeitis(e.Metadata) && e.CanTarget == true))
+            _passed.Add(LeitisRescued);
         foreach (var e in entities)
         {
             if (e.Grid == Vec.Zero) continue;
@@ -260,6 +263,20 @@ public sealed partial class CampaignGuide
                 var checkpoint = Find("CheckpointBoss_Rustking");
                 if (checkpoint is { } marker && Find("QuestChestBase", marker.Grid, 8 * 23) != null) return null;
                 return Point(checkpoint, "rust", "Ржавый король · отмеченная точка");
+
+            case "G1_13_2" when AfterExecutioner:
+                if (!Known(LeitisRescued))
+                    return Point(Find(PrisonerLever), "freeLeitis");
+                var leitis = Find(LeitisNpc);
+                if (leitis is { } prisoner && entities.Any(e => e.Id == prisoner.Id && IsLeitis(e.Metadata)
+                    && e.CanTarget == true))
+                    return Point(leitis, "speakLeitis", "Поговорите с Лейтис");
+                // The village also streams an entrance and the gate at the start of the arena.
+                // The manor exit is on the other side of the rescue platform.
+                var rescuePlatform = leitis?.Grid ?? Find(PrisonerLever)?.Grid;
+                return rescuePlatform is { } stage
+                    ? Point(Find("AreaTransition_Animate", stage, 46), "manorAfterLeitis")
+                    : null;
 
             case "G1_town":
                 if (Known("count") || Known("G1_15")) return null;

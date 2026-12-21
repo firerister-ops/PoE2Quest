@@ -146,6 +146,8 @@ public sealed partial class CampaignGuide
         "G1_12" when Known("SpiritDraught1") => "В Охотничьи угодья → фермы Огама",
         "G1_12" when Known("mists") => "Подберите череп +30 духа",
         "G1_12" => "Найдите алтарь Короля в Туманах",
+        "G1_13_2" when AfterExecutioner => Known(LeitisRescued)
+            ? "Выход к валам поместья Огама" : "Освободите Лейтис · рычаг на помосте",
         "G1_13_2" when key == null && !RequirementKnown("CraftingBenchTools") => "Найдите мастерскую Ренли · заберите инструменты",
         "G2_town" => Caravan(),
         "G2_3a" => "Вернуться в караван → каменоломня Маудун",
