@@ -343,6 +343,10 @@ public sealed partial class CampaignGuide
         _crowbellPosition = null;
         _transitionTerrain = null;
         _transitionMarks = null;
+        _manorTerrain = null;
+        _manorMarks = null;
+        _manorFloor = null;
+        _manorExit = null;
         _transitionFootprints = [];
         _transitionEvidence = null;
         if (area == Freythorn && _freythornInstance != instance)
@@ -497,7 +501,14 @@ public sealed partial class CampaignGuide
         }
         var result = NextGoal(player, marks, entities);
         string? unresolvedGate = null;
-        if (_current is { } exit && TryResolveRecordedTransition(exit.Rule, marks, terrain, out var gate, out unresolvedGate))
+        if (_area == "G1_15" && !_passed.Contains("count") && (_current == null || _current.Rule.Key == "count"))
+        {
+            _current = ManorGoal(player, marks, entities, terrain);
+            result = _current?.Id;
+            if (_current == null && _nearby == null)
+                unresolvedGate = "Найдите лестницу или лифт к Геонору";
+        }
+        else if (_current is { } exit && TryResolveRecordedTransition(exit.Rule, marks, terrain, out var gate, out unresolvedGate))
         {
             _current = gate;
             result = gate?.Id;

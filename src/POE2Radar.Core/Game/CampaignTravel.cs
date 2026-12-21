@@ -20,6 +20,7 @@ public sealed partial class CampaignGuide
             "G1_6" => ["Waypoint", "AreaTransition_Animate"],
             "G1_5" => ["CheckpointBoss_Rustking", "QuestChestBase", "TheRustKingBoss"],
             "G1_13_2" => [PrisonerLever, LeitisNpc, "AreaTransition_Animate"],
+            "G1_15" => [ManorStairs, ManorElevator, ManorHuman],
             "G1_7" or "G1_11" or "G1_12" or "G5_10" or "G5_15" or "G6_1" => ["AreaTransition_Animate"],
             "G3_2_2" => ["AreaTransition_Animate", "WaterLevelLeverA1", "WaterLevelLeverA3", "WaterLevelLeverA4",
                 "WaterLevelLeverL4", "WaterLevelLeverL6", "WaterLevelLeverL1", "WaterLevelLeverF3",
@@ -61,6 +62,7 @@ public sealed partial class CampaignGuide
         switch (_area)
         {
             case "G1_6": _tileNames.Add("IntroArea"); break;
+            case "G1_15": _tileNames.Add("ArenaBottom_01"); break;
             case "G3_4": _tileNames.Add("Machinarium_Entrance_01"); break;
             case "G3_2_2": _tileNames.Add("EntranceBog_02"); break;
             case "G3_10": _tileNames.UnionWith(["UltimatumDoor_Entrance","ChaosTreasurePlatform_01"]); break;

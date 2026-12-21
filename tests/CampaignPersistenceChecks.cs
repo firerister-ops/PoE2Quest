@@ -121,11 +121,41 @@ static class CampaignPersistenceChecks
             var lifeDrop = Dot("life", 41, 128) with { Metadata = "Metadata/Items/QuestItems/Gallows/Act1/ManorGargoyleDrop" };
             check(manor.Next(here, [gargoyle, throne], []) == "t:" + gargoyle.Key &&
                 manor.Next(here, [gargoyle, throne], [lifeDrop]) == "e:41" &&
-                manor.Next(here, [gargoyle, throne], []) == "t:" + throne.Key &&
+                manor.Next(here, [gargoyle, throne], []) == null &&
                 manor.Next(here, [gargoyle, throne], [lifeDrop]) == "e:41", "Candlemass: no arena bounce between drop and bag");
             manor.ObserveItems(["ManorGargoyleDrop"]);
-            check(Forest("G1_15", 109, "Gargoyle").Next(here, [gargoyle, throne], []) == "t:" + throne.Key,
-                "Candlemass: restore count");
+            var stairsOne = Tile("stairs-one", 145) with
+                { CuratedName = "Stairs Down", Footprint = new(137, 90, 23, 23) };
+            var stairsTwo = Tile("stairs-two", 345) with
+                { CuratedName = "Stairs Down", Footprint = new(337, 90, 23, 23) };
+            throne = throne with { Footprint = new(525, 91, 23, 23) };
+            var manorArena = Tile("ArenaBottom_01", 745) with { Footprint = new(737, 90, 23, 23) };
+            Poe2Live.Landmark[] manorMarks = [gargoyle, stairsTwo, throne, stairsOne, manorArena];
+            var manorGrid = new Poe2Live.TerrainData(new byte[800 * 160], 800, 160);
+            for (int floor = 0; floor < 4; floor++)
+            for (int y = 95; y <= 105; y++)
+            for (int x = 70 + floor * 200; x < 148 + floor * 200; x++)
+                manorGrid.Walkable[y * manorGrid.Width + x] = 1;
+            var firstStair = Dot("AreaTransition_Animate", 45, 145);
+            var secondStair = Dot("AreaTransition_Animate", 46, 345);
+            var elevator = Dot("BossElevatorTransitionDown", 47, 541);
+            manor = Forest("G1_15", 109, "Gargoyle");
+            check(manor.Next(here, manorMarks, [], manorGrid) is { } approach &&
+                manor.ObjectiveKey == "manorStairs" && manor.StaticTarget(approach) == stairsOne.Center,
+                "Manor: after Candlemass and restart, choose the first reachable stair before it streams");
+            check(manor.Next(here, manorMarks, [secondStair, firstStair, elevator], manorGrid) == "e:45",
+                "Manor: use the real stair inside the first floor landmark");
+            check(manor.Next(here + new V(200, 0), manorMarks, [firstStair, secondStair, elevator], manorGrid) == "e:46",
+                "Manor: after traversing the first stair, select the second on the new floor");
+            check(manor.Next(here + new V(400, 0), manorMarks, [firstStair, secondStair, elevator], manorGrid) == "e:47" &&
+                manor.ObjectiveKey == "manorElevator", "Manor: select the live elevator on floor three");
+            manor = Forest("G1_15", 109, "Gargoyle");
+            var geonor = Dot("BaronBossHumanForm", 48, 715) with { HpCur = 100, HpMax = 100 };
+            check(manor.Next(here + new V(600, 0), manorMarks, [elevator, geonor], manorGrid) == "e:48" &&
+                manor.ObjectiveKey == "count", "Manor: restart in the arena selects living Geonor");
+            var wolf = geonor with { Metadata = "Metadata/Monsters/BaronBossCorruptedWolfForm", HpCur = 0 };
+            check(manor.Next(here + new V(600, 0), manorMarks, [wolf], manorGrid) == null &&
+                manor.TravelCue()?.Label == "В город · Незнакомец", "Manor: Geonor's final death still exposes the town cue");
 
             var queenMark = Tile("filth", 280) with { CuratedName = "Queen of Filth" };
             var apex = Forest("G3_11", 110, "Idol");
