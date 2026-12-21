@@ -26,11 +26,10 @@ act|id|kind|quest|steps|label|next
 2|risu|gate|OpenTheDesertGates|11-16|Рису · опросить в шахте и в караване|passage,halani0
 2|halani0|if|OpenTheDesertGates|13-16|Закрытые ворота и реплика Асалы · ветка подсказок, прямой вход на Тропу имеет приоритет|passage
 2|passage|route|OpenTheDesertGates|17|Тропа изменницы|halani,barya
-2|barya|reward|AscentToPower|1-6|Балбала → забрать барью|trial
+2|barya|reward|AscentToPower|1-6|Балбала → забрать барью. Сехемы открываются автоматически, поездка не нужна|
 2|halani|route|OpenTheDesertGates|18-22|Асала у ворот → Яманра у башни → проход|storm
-2|storm|gate|OpenTheDesertGates|23|Дойти до бури. Когда появится возврат, портал → Зарка|orbala,trial
+2|storm|gate|OpenTheDesertGates|23|Дойти до бури. Когда появится возврат, портал → Зарка|orbala
 2|orbala|gate|OpenTheDesertGates|24-25|Асала · расспросить об Орбале. Этот шаг открывает три ветви рога|tusks,water,ruby
-2|trial|reward|AscentToPower|5-8|Зарка → карта каравана → открыть Сехемы. Испытание по желанию|
 2|tusks|parallel|StealTheMastodonTusks|1-8|Бесплодные земли → Костяные ямы → оба босса → бивни → Зарка|horn
 2|water|parallel|BurnTheWaterGoddess|1-12|Кет → Азариан → богиня воды → огонь → эссенция → Зарка|horn
 2|ruby|parallel|PryTheFlameRuby|1-10|Долина титанов → печати → грот → Залмарат → рубин → Зарка|horn

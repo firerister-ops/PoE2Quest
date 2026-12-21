@@ -19,21 +19,6 @@ public sealed partial class CampaignGuide
         if (!IsCampaign) return;
         quest = QuestTitles.GetValueOrDefault(quest.Trim(), quest.Trim());
         objective = objective.Trim();
-        if (_area is "G2_3" or "G2_town" && quest is "Ascent to Power" or "Восхождение к власти")
-        {
-            // The trial instruction can point to Zarka in
-            // town but cannot end the story route to the sandstorm.
-            var step = objective switch
-            {
-                "Return to the Ardura Caravan and speak to Zarka" or
-                "Return to the Ardura Caravan" or "Вернитесь к каравану Ардура" => "sekhemaZarka",
-                "Use the Desert Map to travel to the Trial of the Sekhemas" or
-                    "Откройте карту пустыни и отправляйтесь к Испытанию Сехем" => "sekhemaMap",
-                _ => null
-            };
-            if (step != null && !Known("G2_13") && _passed.Add(step)) SaveProgress();
-            return;
-        }
         if (ObserveStage(quest, objective)) return;
         if (_area == "G1_4")
         {

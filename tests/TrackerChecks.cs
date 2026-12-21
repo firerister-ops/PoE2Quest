@@ -364,7 +364,7 @@ internal static class TrackerChecks
             stormGuide.Enter("G2_town",3);
             var stormNpc=Dot("MarakethMystic",587);
             check(stormGuide.Next(here,[],[stormNpc,table,portal])=="e:587",
-                "II reported trial dialogue survives return to caravan");
+                "II storm story dialogue survives return to caravan without a fresh tracker");
             stormGuide.ObserveQuestStep(trail,stormStep);
             check(stormGuide.Next(stormNpc.Grid,[],[stormNpc,table])=="e:587" && stormGuide.ObjectiveKey=="stormZarka",
                 "II approach alone does not clear active Zarka instruction");
@@ -383,8 +383,20 @@ internal static class TrackerChecks
                 "II next story step releases Zarka and ignores stale return");
             stormGuide.ObserveQuestStep(trail,"Retrace the legendary Orbala's path to recreate the Horn of the Vastiri");
             stormGuide.ObserveQuestStep(trialQuest,"Use the Desert Map to travel to the Trial of the Sekhemas");
-            check(stormGuide.Next(here,[],[stormNpc,table])=="e:31" && stormGuide.TravelCue()?.Area=="G2_13",
-                "II caravan map follows conversations without a second trip to Zarka");
+            check(stormGuide.Next(here,[],[stormNpc,table])=="e:31" &&
+                stormGuide.TravelCue() is {Area:"G2_5_1", Expedition:true} &&
+                stormGuide.ObjectiveText!.Contains("Земли мастодонтов"),
+                "II after Asala the map highlights Mastodon Badlands, never Sekhemas");
+            stormGuide.SetProgress("sekhemaMap",true);
+            stormGuide.SetProgress("sekhemaZarka",true);
+            stormGuide=Load("storm","G2_town",5);
+            stormGuide.ObserveQuestStep(trialQuest,trialMap);
+            stormGuide.ObserveCaravanExit(["Trial of the Sekhemas"]);
+            check(stormGuide.Next(here,[],[stormNpc,table,exit])=="e:31" &&
+                stormGuide.TravelCue()?.Area=="G2_5_1","II ignore dev.32 flags and active trial exit after relog");
+            stormGuide.ObserveCaravanExit(["Mastodon Badlands"]);
+            check(stormGuide.Next(here,[],[stormNpc,table,exit])=="e:32" && stormGuide.TravelCue()==null &&
+                stormGuide.ObjectiveText!.Contains("Земли мастодонтов"),"II leave caravan at the story destination");
             var fresh=Load("freshOrbala","G2_town");
             fresh.ObserveQuestStep(trail,orbala);
             check(fresh.Next(here,[],[Dot("MarakethMatriarchWalk",588),table])=="e:588" &&
@@ -409,12 +421,11 @@ internal static class TrackerChecks
             asc.Enter("G2_town",3);
             var mystic=Dot("MarakethMystic",603);
             asc.ObserveQuestStep(trialQuest,"Return to the Ardura Caravan");
-            check(asc.Next(here,[],[mystic,table])=="e:603","II unlock the trial with Zarka");
+            check(asc.Next(here,[],[mystic,table])=="e:31" && asc.TravelCue()?.Area=="G2_5_1",
+                "II Barya and the trial tracker do not require a separate Zarka visit");
             asc.ObserveQuestStep("Восхождение к власти","Откройте карту пустыни и отправляйтесь к Испытанию Сехем");
             check(asc.Next(here,[],[mystic,table])=="e:31" &&
-                asc.TravelCue() is {Area:"G2_13",Expedition:true},"II unlock Sekhemas on Desert Map");
-            asc.ObserveCaravanExit(["Trial of the Sekhemas"]);
-            check(asc.Next(here,[],[table,exit])=="e:32" && asc.TravelCue()==null,"II Sekhemas caravan exit");
+                asc.TravelCue() is {Area:"G2_5_1",Expedition:true},"II Russian trial tracker cannot redirect the caravan");
             asc.Enter("G2_13",4);
             check(asc.Next(here,[],[Dot("SanctumRelicDevice")])==null && asc.ObjectiveText==null,
                 "II lobby alone is enough, no altar objective");
@@ -423,13 +434,11 @@ internal static class TrackerChecks
             check(asc.Next(here,[],[mystic,table,portal])=="e:31" && asc.TravelCue()?.Area=="G2_5_1",
                 "II skip trial, relog and resume Badlands even with stale trial tracker");
             var approach=Load("trialApproach","G2_town");
-            approach.ObserveQuestStep(trialQuest,"Return to the Ardura Caravan");
-            approach.Next(mystic.Grid,[],[mystic,table]);
-            approach.Enter("G2_5_2",2);
-            approach.ObserveItems(["MastodonTusks"]);
-            approach=Load("trialApproach","G2_town",3);
-            check(approach.Next(here,[],[mystic,table])=="e:31" && approach.TravelCue()?.Area=="G2_13",
-                "II remember Zarka approach across caravan visits without unlocking Sekhemas");
+            approach.SetProgress("tower",true);
+            approach.SetProgress("tusks",true);
+            approach.ObserveQuestStep(trialQuest,trialMap);
+            check(approach.Next(here,[],[mystic,table])=="e:31" && approach.TravelCue()?.Area=="G2_4_1",
+                "II optional trial cannot override the later route to Keth");
             var ch=Load("ultimatum","G3_5");
             var machine=Tile("Observatory_Entrance_01");
             var templeTile=Tile("ChimeralJungle_to_ChaosTemple");

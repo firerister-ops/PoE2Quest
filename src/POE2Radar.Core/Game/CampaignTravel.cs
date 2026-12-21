@@ -320,13 +320,6 @@ public sealed partial class CampaignGuide
                     return Portal("ворота Халани");
                 if (_origin == "G2_5_2" && Known("G2_4_1") && !Known("water"))
                     return Point(Find("Waypoint"), "backKeth", "Путевая точка → Кет");
-                if (OpenSekhemas && !Known("sekhemaMap") && !Known("trialZarkaApproach") && _departure != "G2_13")
-                {
-                    if (Point(Find("MarakethMystic"), "zarka", "Зарка → открыть Испытание Сехем", 23) is { } trialMystic)
-                        return trialMystic;
-                    // Remember the approach only. This does not grant the location or a dialogue.
-                    if (_legs.Contains("zarka")) _reached.Add("trialZarkaApproach");
-                }
                 if (!_legs.Contains("zarka") && (_held.Contains("EssenceOfTheWaterGod") || _held.Contains("MastodonTusks")
                     || _origin == "G2_4_3" && Known("water"))
                     && Point(Find("MarakethMystic"), "zarka", "Зарка → карта каравана", 23) is { } mystic)

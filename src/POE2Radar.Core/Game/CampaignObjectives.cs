@@ -242,8 +242,6 @@ public sealed partial class CampaignGuide
 
     private string Caravan()
     {
-        if (OpenSekhemas) return Known("sekhemaMap") || Known("trialZarkaApproach") || _legs.Contains("zarka")
-            ? "Карта пустыни → Испытание Сехем" : "Зарка → открыть Испытание Сехем";
         if (AwaitingHorn) return "Зарка → рог Вастири → песчаная буря";
         if (_step?.Key is "exitMawdun" or "exitTraitor") return "Выйдите из каравана → " + CaravanDestination().Name;
         var next = Known("jamanra") ? "Незнакомец → Асала → акт III"

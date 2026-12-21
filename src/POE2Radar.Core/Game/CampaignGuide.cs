@@ -361,6 +361,10 @@ public sealed partial class CampaignGuide
             bool atChurch = _legs.Contains("arastasCleric");
             var caravanStep = area == "G2_town" && _origin is "G2_10_2" or "G2_3a"
                 ? RisuCaravanSteps.FirstOrDefault(s => _legs.Contains(StagePrefix + s.Key)) : null;
+            // Only the storm story step carries a Zarka conversation into town.
+            // Ascent to Power never selects an NPC or a caravan destination.
+            if (area == "G2_town" && _origin == "G2_3" && _legs.Contains(StagePrefix + "stormReturn"))
+                caravanStep = Stages[area].Single(s => s.Key == "stormZarka");
             _legs.Clear();
             if (caravanStep != null) RememberStage(caravanStep);
             if (_origin == "G2_3" && atTower) _legs.Add("returnGate");

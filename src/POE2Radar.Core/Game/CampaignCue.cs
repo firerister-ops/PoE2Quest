@@ -20,10 +20,6 @@ public sealed partial class CampaignGuide
     private bool AwaitingHorn => Known("ruby") && !Known("desharOpen") && !Known("G2_8")
         && !Known("torgul") && !Known("G2_12");
 
-    // Ascent to Power is independent of the caravan's main story tracker.
-    private bool OpenSekhemas => !Known("G2_13") && (Known("sekhemaMap") || Known("sekhemaZarka")
-        || Known("SanctumKeyQuest") && Known("tower"));
-
     private const string PassageName = "Тропа изменницы";
 
     // In recordings without tracker text, Risu in the caravan is evidence of
@@ -36,7 +32,6 @@ public sealed partial class CampaignGuide
         if (_step?.Key is "firstMap" or "toMawdun" or "exitMawdun") return ("G2_10_1", "Каменоломня Маудун");
         if (_step?.Key is "toHalani" or "townRisu" or "townAsala" or "toTraitor" or "exitTraitor")
             return ("G2_2", PassageName);
-        if (OpenSekhemas) return ("G2_13", "Испытание Сехем");
         if (Known("torgul")) return ("G2_12", "Дредноут");
         if (Known("ruby")) return ("G2_8", "Дешар");
         if (Known("water")) return ("G2_6", "Долина титанов");
