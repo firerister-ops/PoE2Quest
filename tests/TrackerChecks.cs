@@ -439,6 +439,82 @@ internal static class TrackerChecks
             approach.ObserveQuestStep(trialQuest,trialMap);
             check(approach.Next(here,[],[mystic,table])=="e:31" && approach.TravelCue()?.Area=="G2_4_1",
                 "II optional trial cannot override the later route to Keth");
+            const string sun = "Реликвия клана Солнца · убивайте гиен";
+            const string serpent = "Реликвия клана Кабалы · убивайте монстров по пути";
+            foreach (var (zone, relic, other, prompt) in new[]
+            {
+                ("G2_5_2", "MedallionHyenaClan", "MastodonTusks", sun),
+                ("G2_4_1", "MedallionSerpentClan", "SerpentClanCasterBossDrop", serpent)
+            })
+            {
+                var name = "hint" + zone;
+                var g = Load(name, zone);
+                var both = g.ItemHint;
+                check(both?.StartsWith(prompt + "   |   ") == true, zone + " separate relic and boss sources before drop");
+                var drop = Dot(relic) with { Metadata = "Metadata/Items/QuestItems/Gallows/Act2/" + relic };
+                check(g.Next(here, [], [drop]) == "e:31" && g.ObjectiveKey == "pickup/" + relic && g.ItemHint == both,
+                    zone + " ground line does not count as pickup or replace item hint");
+                g.ObserveItems([other]);
+                check(g.ItemHint == prompt, zone + " boss item does not clear relic");
+                g = Load(name, zone, 2);
+                check(g.ItemHint == prompt, zone + " missing relic survives restart");
+                g.ObserveItems([relic]);
+                g.ObserveItems([]);
+                check(g.ItemHint == null && Load(name, zone, 3).ItemHint == null, zone + " no reminder after hand-in and relog");
+                g = Load(name + "other", zone);
+                check(g.ItemHint == both, zone + " independent character history");
+                g.ObserveItems([relic]);
+                g.Next(here, [], []);
+                check(g.ItemHint != null && !g.ItemHint.Contains("Реликвия") && g.ObjectiveText?.Contains("реликви") != true,
+                    zone + " relic first leaves only boss reminder");
+                g.Enter("G2_town", 4);
+                check(g.ItemHint == null, zone + " no hint leak into town");
+            }
+            var heartHint = Load("heartHint", "G3_14");
+            check(heartHint.ItemHint == "Ищите жертвенное сердце · для алтаря в Аггорате" &&
+                Load("noHeartHint", "G3_16").ItemHint == null, "III heart before dagger");
+            heartHint.ObserveItems(["SacrificialHeart"]);
+            heartHint.Enter("G3_16", 2);
+            check(heartHint.ItemHint?.Contains("кинжал") == true, "III dagger after heart");
+            heartHint.ObserveItems(["AggoratDagger"]);
+            check(heartHint.ItemHint == null && Load("heartHint", "G3_14", 3).ItemHint == null,
+                "III no heart reminder after sacrifice and restart");
+            var runeHint = Load("runeHint", "G1_5");
+            runeHint.ObserveItems(["RunedArtifact1", "RunedArtifact2"]);
+            check(runeHint.ItemHint != null && runeHint.ItemHint == runeHint.SearchHint, "I one shared rune hint until third rune");
+            var lastRune = Dot("rune", 91) with { Metadata = "Metadata/Items/QuestItems/Gallows/RunedArtifact3" };
+            check(runeHint.Next(here, [], [Dot("TheRustKingBoss") with { HpMax = 100 }, lastRune]) == "e:91" &&
+                runeHint.ItemHint?.Contains("Ржавого короля") == true, "I boss death still leaves rune on ground");
+            runeHint.ObserveItems(["RunedArtifact3"]);
+            check(runeHint.ItemHint == null && runeHint.SearchHint == null, "I all runes collected");
+            var idolHint = Load("idolHint", "G3_11");
+            idolHint.ObserveQuestStep(vaal, "Pick up the Temple Door Idol");
+            check(idolHint.ItemHint != null, "III defeated boss is not pickup");
+            idolHint.ObserveQuestStep(vaal, "Return to Alva with the Temple Door Idol");
+            check(Load("idolHint", "G3_11").ItemHint == null, "III tracker confirms idol after restart");
+
+            foreach (var (zone, items) in new (string, string[])[]
+            {
+                ("G1_2", ["CroneDrop"]), ("G1_7", ["RingOfTheCount"]),
+                ("G1_8", ["GraveyardKey2"]), ("G1_9", ["GraveyardKey1"]),
+                ("G1_11", ["CrowbellSkillBook"]), ("G1_12", ["SpiritDraught1"]),
+                ("G1_13_1", ["Lute"]), ("G1_13_2", ["CraftingBenchTools"]), ("G1_15", ["ManorGargoyleDrop"]),
+                ("G2_2", ["SanctumKeyQuest"]), ("G2_4_3", ["EssenceOfTheWaterGod"]),
+                ("G3_3", ["QuadrillaSkillBook"]), ("G3_4", ["SnakeLadyPotion"]), ("G3_5", ["UltimatumKeyQuest"]),
+                ("G3_6_1", ["SoulCoreConsumable"]), ("G3_6_2", ["VaalSoulGem"]), ("G3_7", ["SpiritDraught2"]),
+                ("G3_11", ["ZigguratDoorKey"]), ("G4_2_2", ["Verisium"]), ("G4_3_1", ["GreatWhiteOneDrop"]),
+                ("G4_4_2", ["BlankTattoo4"]), ("G4_5_1", ["PrisonKey"]), ("G5_4", ["DwarvenPipeBossSkillBook"]),
+                ("G5_8_2", ["SpiritDraught3"]), ("G5_11", ["DominusBust1", "DominusBust2", "DominusBust3", "DominusBust4"])
+            })
+            {
+                var name = "single" + zone;
+                var g = Load(name, zone);
+                check(!string.IsNullOrEmpty(g.ItemHint), zone + " item source on entry");
+                g.ObserveItems(items);
+                g.ObserveItems([]);
+                check(g.ItemHint == null && Load(name, zone, 2).ItemHint == null, zone + " hint retired after pickup and restart");
+            }
+
             var ch=Load("ultimatum","G3_5");
             var machine=Tile("Observatory_Entrance_01");
             var templeTile=Tile("ChimeralJungle_to_ChaosTemple");

@@ -58,7 +58,7 @@ public sealed partial class OverlayRenderer : IDisposable
         IReadOnlyList<Poe2Live.Landmark> marks, IReadOnlyList<(int x, int y)> points,
         POE2Radar.Core.Game.Vector3? world, float[]? camera, Poe2Live.TravelHighlight? highlight = null,
         string? hint = null, string? objective = null, float? experienceBarTop = null,
-        CheckpointShortcut? checkpoint = null)
+        CheckpointShortcut? checkpoint = null, string? itemHint = null)
     {
         DrawnSegments = 0;
         var ctx = new RenderContext(_window.Width, _window.Height, world, camera,
@@ -102,14 +102,9 @@ public sealed partial class OverlayRenderer : IDisposable
             }
             else DrawPathsWorld(rt, ctx);
 
-            if (hint != null)
-            {
-                using var text = _window.DWriteFactory.CreateTextLayout(hint, _font, _window.Width, 24);
-                float width = Math.Min(_window.Width, MathF.Ceiling(text.Metrics.Width) + 16);
-                float left = (_window.Width - width) / 2;
-                rt.FillRectangle(new Rect(left, 32, width, 23), _caption);
-                rt.DrawTextLayout(new Vec(left + 8, 35), text, _gold);
-            }
+            float hintTop = 32;
+            if (hint != null) hintTop = DrawHint(hint, hintTop);
+            if (itemHint != null && itemHint != hint) DrawHint(itemHint, hintTop);
             if (highlight is { } h)
             {
                 var p = h.TopLeft;
@@ -152,6 +147,18 @@ public sealed partial class OverlayRenderer : IDisposable
             return null;
         // Anchor to the projected checkpoint on the local map, independent of WorldScreen nodes.
         return new(p - inset, inset * 2, point.IsWaypoint ? "Сюда · путевая точка" : "Сюда · чекпоинт");
+    }
+
+    private float DrawHint(string hint, float top)
+    {
+        using var text = _window.DWriteFactory.CreateTextLayout(hint, _font, Math.Max(1, _window.Width - 16), _window.Height);
+        float width = Math.Min(_window.Width, MathF.Ceiling(text.Metrics.Width) + 16);
+        float height = Math.Max(23, MathF.Ceiling(text.Metrics.Height) + 6);
+        float left = (_window.Width - width) / 2;
+        var rt = _window.RenderTarget;
+        rt.FillRectangle(new Rect(left, top, width, height), _caption);
+        rt.DrawTextLayout(new Vec(left + 8, top + 3), text, _gold);
+        return top + height + 4;
     }
 
     internal static float ObjectiveCaptionTop(int height, float? experienceBarTop, float captionHeight)

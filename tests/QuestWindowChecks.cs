@@ -439,6 +439,17 @@ internal static class QuestWindowChecks
                             hint: "Ищите ржавые обелиски · соберите 3 руны");
                     Check(overlay.PumpMessages() && renderer.DrawnSegments == 0,
                         "Red Vale: search caption without a fabricated line " + pass);
+                    const string item = "Реликвия клана Кабалы · убивайте монстров по пути   |   Книга +2 · Кабала";
+                    foreach (var onMap in new[] { true, false })
+                    {
+                        renderer.Draw(player, new Poe2Live.MapUi(onMap,0,0,1), 1, null, [], [], null, null,
+                            hint: message, objective: "Кабала", itemHint: item);
+                        Check(overlay.PumpMessages() && renderer.DrawnSegments == 0,
+                            $"item and portal captions without a route, map={onMap}, pass={pass}");
+                    }
+                    renderer.Draw(player, new Poe2Live.MapUi(true,0,0,1), 1, grid, [tile],
+                        [(8,9), (52,42)], null, null, objective: "Подобрать реликвию клана Кабалы", itemHint: item);
+                    Check(overlay.PumpMessages() && renderer.DrawnSegments > 0, "item hint preserves pickup line " + pass);
                     renderer.Clear();
                     Check(overlay.PumpMessages(), "terrain, tile, map and world lines rendered " + pass);
                 }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);

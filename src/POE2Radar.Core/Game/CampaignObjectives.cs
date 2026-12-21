@@ -170,9 +170,11 @@ public sealed partial class CampaignGuide
         "G2_7" when key == null => "Залмарат → забрать огненный рубин",
         "G2_5_2" when Known("MedallionHyenaClan") && Known("MedallionSerpentClan") && Known("MastodonTusks") =>
             Known("water") ? "Обе реликвии → алтарь в Долине титанов" : "Вернуться в Кет · затем обе реликвии на алтарь",
+        "G2_5_2" when Known("MedallionHyenaClan") => Known("MastodonTusks") ? "Караван → Кет" : "Бивни мастодонта",
         "G2_5_2" when Known("MastodonTusks") && !Known("G2_4_1") => "Караван → Кет · проверить реликвию солнечного клана",
         "G2_5_2" when Known("MastodonTusks") => "Найти реликвию солнечного клана",
         "G2_5_2" => "Бивни и реликвия солнечного клана",
+        "G2_4_1" when Known("MedallionSerpentClan") => "Затерянный город",
         "G2_4_1" => "Взять реликвию Кабалы → Затерянный город",
         "G2_6" when _legs.Contains("local/choose") && key != "grotto" => "Проверить выбор бонуса на алтаре → печати",
         "G2_6" when !Known("relics") => "Печати · обе реликвии на алтарь",

@@ -215,7 +215,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                     renderer.Draw(grid, map, hash, settings.Reveal ? terrain : null,
                         settings.Tiles ? marks : [], points, world ? live.PlayerWorld(player) : null,
                         camera, highlight, caption ?? (automatic && settings.Route ? guide.SearchHint : null),
-                        objective, objective == null ? null : live.ReadExperienceBarTop(state, window.Height), shortcut);
+                        objective, objective == null ? null : live.ReadExperienceBarTop(state, window.Height), shortcut,
+                        automatic ? guide.ItemHint : null);
                     var view = map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
                     log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal);
