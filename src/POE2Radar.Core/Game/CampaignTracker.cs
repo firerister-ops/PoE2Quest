@@ -130,7 +130,7 @@ public sealed partial class CampaignGuide
             .. RisuCaravanSteps,
             new(Trail, 17, "Ascend Traitor's Passage", "Поднимитесь по Тропе изменницы", "exitTraitor"),
             new(Trail, 23, StormZarka, null, "stormZarka", "Поговорите с Заркой", "MarakethMystic", Advance: "tower"),
-            new(Trail, 24, "Speak to Asala", "Поговорите с Асалой", "afterStormFight", "Поговорите с Асалой", "MarakethMatriarchCouncil|MarakethMatriarchWalk"),
+            new(Trail, 24, "Speak to Asala", "Поговорите с Асалой", "afterStormFight", "Поговорите с Асалой", "MarakethMatriarchCouncil|MarakethMatriarchWalk", Advance: "tower"),
             new(Trail, 25, "Recreate the Horn of the Vastiri", null, "recreateHorn", Advance: "tower"),
             new(Trail, 26, "Take the Horn of the Vastiri", "Заберите Рог Вастири", "horn", "Заберите Рог Вастири у Зарки", "MarakethMystic"),
             new(Trail, 27, "Use the Desert Map to return to the Sandstorm", "Откройте карту пустыни и вернитесь к песчаной буре", "sandstorm", "Карта каравана → песчаная буря"),
@@ -312,18 +312,20 @@ public sealed partial class CampaignGuide
         // The reference and the live English tracker describe the same step differently.
         if (_area == "G2_10_2" && objective.Equals("Talk to the Defector", StringComparison.OrdinalIgnoreCase))
             objective = RescueRisu.En;
-        if (_area == "G2_3" && objective.Equals(StormZarka, StringComparison.OrdinalIgnoreCase))
-            objective = "Return to the Caravan";
         foreach (var s in choices)
         {
             if (!string.Equals(title, s.Quest, StringComparison.OrdinalIgnoreCase) ||
                 !(string.Equals(objective, s.En, StringComparison.OrdinalIgnoreCase) ||
-                  string.Equals(objective, s.Ru, StringComparison.OrdinalIgnoreCase))) continue;
+                  string.Equals(objective, s.Ru, StringComparison.OrdinalIgnoreCase) ||
+                  MatchesPin(s.Key, objective))) continue;
             if (s.Key is "toHalani" or "townRisu" && (Known("risuTalked") || Known("G2_2"))) return true;
             // The same Asala instruction occurs before and after the horn and Tor Gul.
             if (s.Key is "closedAsala" or "afterStormFight" or "afterHorn" or "beforeDreadnought")
             {
-                var wanted = Known("torgul") || _origin == "G2_9_2" ? "beforeDreadnought"
+                // The long Orbala instruction identifies this conversation
+                // even on a fresh save. The short label is shared by three steps.
+                var wanted = MatchesPin(s.Key, objective) ? s.Key
+                    : Known("torgul") || _origin == "G2_9_2" ? "beforeDreadnought"
                     : Known("ruby") || _step?.Key is "useHorn" or "sandstorm" ? "afterHorn"
                     : Known("tower") || _origin == "G2_3" ? "afterStormFight" : "closedAsala";
                 if (s.Key != wanted) continue;

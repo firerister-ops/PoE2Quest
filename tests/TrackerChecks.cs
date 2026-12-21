@@ -368,14 +368,33 @@ internal static class TrackerChecks
             stormGuide.ObserveQuestStep(trail,stormStep);
             check(stormGuide.Next(stormNpc.Grid,[],[stormNpc,table])=="e:587" && stormGuide.ObjectiveKey=="stormZarka",
                 "II approach alone does not clear active Zarka instruction");
+            const string orbala="Speak to Asala to learn about Orbala's footsteps";
+            const string trialMap="Use the Desert Map to travel to the Trial of the Sekhemas";
+            stormGuide=Load("storm","G2_town",3);
+            stormGuide.ObserveQuestStep(trail,orbala);
+            stormGuide.ObserveQuestStep(trialQuest,trialMap);
+            stormGuide.ObserveQuestStep("A Call to Arms","Speak to Varric");
+            check(stormGuide.Next(here,[],[stormNpc,Dot("MarakethMatriarchCouncil",588),table])=="e:588"
+                && stormGuide.TravelCue()==null, "II live Orbala dialogue supersedes Zarka despite simultaneous side quests");
+            stormGuide=Load("storm","G2_town",4);
             stormGuide.ObserveQuestStep(trail,"Speak to Asala");
             stormGuide.ObserveQuestStep(trail,stormStep);
             check(stormGuide.Next(here,[],[stormNpc,Dot("MarakethMatriarchCouncil",588)])=="e:588",
                 "II next story step releases Zarka and ignores stale return");
-            stormGuide.ObserveQuestStep(trail,"Recreate the Horn of the Vastiri");
+            stormGuide.ObserveQuestStep(trail,"Retrace the legendary Orbala's path to recreate the Horn of the Vastiri");
             stormGuide.ObserveQuestStep(trialQuest,"Use the Desert Map to travel to the Trial of the Sekhemas");
             check(stormGuide.Next(here,[],[stormNpc,table])=="e:31" && stormGuide.TravelCue()?.Area=="G2_13",
                 "II caravan map follows conversations without a second trip to Zarka");
+            var fresh=Load("freshOrbala","G2_town");
+            fresh.ObserveQuestStep(trail,orbala);
+            check(fresh.Next(here,[],[Dot("MarakethMatriarchWalk",588),table])=="e:588" &&
+                fresh.ObjectiveKey=="afterStormFight","II unambiguous Asala instruction on a fresh save");
+            fresh.ObserveQuestStep(trail,"Return to Zarka to obtain the Horn of the Vastiri");
+            check(fresh.Next(here,[],[stormNpc,table])=="e:587" && fresh.ObjectiveKey=="horn",
+                "II horn hand-in is a separate Zarka visit");
+            fresh.ObserveQuestStep(trail,"Use the Desert Map to return to the Sandstorm at the Halani Gates");
+            check(fresh.Next(here,[],[stormNpc,table])==null && fresh.ObjectiveKey=="sandstorm",
+                "II actual sandstorm map instruction releases Zarka");
             var asc=Load("barya","G2_2");
             var gatesTile=Tile("The Halani Gates");
             var balbala=Dot("Balbala",601) with {HpCur=0,HpMax=10};

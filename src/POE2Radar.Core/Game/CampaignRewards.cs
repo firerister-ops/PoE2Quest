@@ -21,7 +21,7 @@ public sealed partial class CampaignGuide
         objective = objective.Trim();
         if (_area is "G2_3" or "G2_town" && quest is "Ascent to Power" or "Восхождение к власти")
         {
-            // Already visible at the tower. This unlocks Zarka's direction in
+            // The trial instruction can point to Zarka in
             // town but cannot end the story route to the sandstorm.
             var step = objective switch
             {
