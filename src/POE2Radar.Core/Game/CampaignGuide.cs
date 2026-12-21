@@ -490,7 +490,7 @@ public sealed partial class CampaignGuide
             return signal.Id;
         }
         // A missing rescue anchor must not bring back the finished arena route.
-        if (WaypointDetour || AfterExecutioner)
+        if (WaypointDetour || AfterExecutioner || AfterRath)
         {
             _current = Travel(player, marks, entities);
             _pendingTransition = null;

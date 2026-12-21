@@ -16,6 +16,7 @@ public sealed partial class CampaignGuide
         ["G1_6"] = new(Druid, "fight/druid", "Победите Гнилого друида"),
         ["G1_7"] = new("BitterGuyBoss", "fight/lachlann", "Победите Лахланна", "lachlann", "RingOfTheCount"),
         ["G1_13_2"] = new("GuillotineExecutioner", "fight/executioner", "Победите Палача"),
+        ["G2_1"] = new("RathbreakerBoss", "fight/rath", "Победите Бурголома"),
         ["G2_4_3"] = new("ForsakenSon", "fight/azarian", "Победите Азариана", "keth", "EssenceOfTheWaterGod"),
         ["G3_5"] = new("ChimeraWetlandsBoss", "fight/chimera", "Победите Химеру"),
         ["G3_6_1"] = new("BlackJaw", "fight/blackjaw", "Победите Blackjaw", "blackjaw", "SoulCoreConsumable"),
@@ -29,6 +30,9 @@ public sealed partial class CampaignGuide
         ["G6_4"] = new("TavakaiDreamBoss", "fight/tavakai", "Победите Тавакая", "chieftain"),
         ["G6_3"] = new("DreamDoryani", "fight/doryani", "Победите Дориани", "dream")
     };
+    private const string RathDown = "rathDefeated", CaravanOpen = "arduraOpen";
+    private bool CanBoard => _passed.Contains(CaravanOpen) || _visited.Contains("G2_town");
+    private bool AfterRath => _area == "G2_1" && (_passed.Contains(RathDown) || CanBoard);
     private const string Druid = "FungusBehemoth";
     private string? _druidArena;
     internal static bool IsDruid(string metadata) => NameMatches(metadata, Druid);
@@ -60,7 +64,7 @@ public sealed partial class CampaignGuide
     private bool FightingGoal(Vec player, IReadOnlyList<Dot> entities, out Goal? goal)
     {
         goal = null;
-        if (_encounter is not { } fight || AfterExecutioner) return false;
+        if (_encounter is not { } fight || AfterExecutioner || AfterRath) return false;
         Dot? alive = null, rector = null;
         bool dead = false, started = _legs.Contains(Fighting);
         var after = fight.After ?? Rescue;
@@ -109,6 +113,8 @@ public sealed partial class CampaignGuide
             _druidArena = null;
             _legs.Remove(Fighting);
             _legs.Add(Defeated);
+            // All three Rathbreaker bodies share life. A live one wins above.
+            if (_area == "G2_1" && dead) _passed.Add(RathDown);
             if (fight.Arena != null) _reached.Add(fight.Arena);
             return false;
         }

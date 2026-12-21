@@ -5,6 +5,7 @@ public sealed partial class CampaignGuide
     internal bool NeedsTrackedReturns => IsCampaign && _area switch
     {
         "G1_1" or "G1_4" or "G1_7" => true,
+        "G2_1" => !CanBoard,
         "G1_town" => !RequirementKnown("Lute") || !RequirementKnown("CraftingBenchTools"),
         "G1_13_2" => !RequirementKnown("CraftingBenchTools") || !Known(LeitisRescued),
         "G4_town" or "G4_11_1b" => !RequirementKnown("GreatWhiteOneDrop") && !Known("KaomTotem"),
@@ -16,6 +17,17 @@ public sealed partial class CampaignGuide
     public void ObserveQuestStep(string quest, string objective)
     {
         if (!IsCampaign) return;
+        if (_area == "G2_1" && quest is "Earning Passage" or "Плата за проезд")
+        {
+            var step = objective switch
+            {
+                "Speak to Zarka" or "Поговорите с Заркой" => RathDown,
+                "Enter the Ardura Caravan" or "Взойдите на караван Ардура" => CaravanOpen,
+                _ => null
+            };
+            if (step != null && _passed.Add(step)) SaveProgress();
+            return;
+        }
         if (_area == "G1_7" && quest == "The Mysterious Shade" && objective == "Bring Count Lachlann's Ring to Una")
         {
             if (_reached.Add("lachlann")) SaveProgress();

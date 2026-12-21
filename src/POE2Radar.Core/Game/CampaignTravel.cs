@@ -32,6 +32,7 @@ public sealed partial class CampaignGuide
                 "KeyBustDispenser3", "KeyBustDispenser4"],
             "G5_12" => ["AreaTransition_Animate", "AreaTransition_Animate_Toggleable"],
             "G1_town" => ["AreaTransition_Animate", "Renly", "Una", "Waypoint", "MultiplexPortal"],
+            "G2_1" => ["MarakethVastiriOutskirts", "AreaTransition_Animate"],
             "G2_town" => ["MarakethMatriarchWalk", "MarakethMatriarchCouncil", "RisuCouncil",
                 "MarakethMystic", "HoodedMentorReveal", "ExitTransition", "Waypoint", "MultiplexPortal"],
             "G2_3" => ["MultiplexPortal", "AreaTransition_Animate", "MarakethMatriarchGate"],
@@ -293,6 +294,22 @@ public sealed partial class CampaignGuide
                 if (_origin == "G1_4" && !Known("rust"))
                     return _legs.Contains("viaPortal") ? Portal("Грелвуд") : Point(Find("Waypoint"), "grelwood");
                 return !Known("tree") ? SouthExit("Encampment_01") : null;
+
+            case "G2_1" when AfterRath:
+                // The portal lands in this same area. Don't walk back across
+                // the desert to a cached NPC while still on Raiders Cliffs.
+                var zarka = Find("MarakethVastiriOutskirts");
+                var entrance = zarka is { } npc
+                    ? Find("AreaTransition_Animate", npc.Grid, 92)
+                    : Find("AreaTransition_Animate", player, 184);
+                if (entrance is { } gate && zarka != null &&
+                    entities.Any(e => e.Id == gate.Id && NameMatches(e.Metadata, gate.Name) && e.CanTarget == true))
+                    _passed.Add(CaravanOpen);
+                var target = CanBoard ? entrance : zarka;
+                return target is { } local && Vec.Distance(player, local.Grid) <= 184
+                    ? Point(local, CanBoard ? "ardura" : "vastiriZarka",
+                        CanBoard ? "Взойдите на караван Ардура" : "Поговорите с Заркой")
+                    : null;
 
             case "G2_town":
                 if (Known("jamanra"))

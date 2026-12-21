@@ -55,6 +55,47 @@ static class CampaignPersistenceChecks
                 check(fresh.ObjectiveText != hint && fresh.Next(here, [], [later]) == "e:601",
                     "combat: new instance does not inherit the previous fight " + enemy);
             }
+            // Vastiri recording: three Rathbreaker bodies, then the portal
+            // lands in G2_1, beside Zarka and the initially locked caravan.
+            var outskirts = Forest("G2_1", 71, "Vastiri");
+            var cliff = Tile("Dune_Platform_Feature_01", 631) with { CuratedName = "Raiders Cliffs", Center = new(631, 876) };
+            var rath = Dot("RathbreakerBoss@16", 719, 631) with { Grid = cliff.Center, HpCur = 245, HpMax = 9280 };
+            var fallen = rath with { HpCur = 0 };
+            var zarka = Dot("MarakethVastiriOutskirts", 172, 1551) with { Grid = new(1551, 623) };
+            var caravanDoor = Dot("AreaTransition_Animate", 244, 1565) with { Grid = new(1565, 576), CanTarget = false };
+            var camp = new V(1484, 629);
+            check(outskirts.WantsEntity(rath.Metadata) && outskirts.WantsEntity(zarka.Metadata) &&
+                outskirts.WantsEntity(caravanDoor.Metadata) && !outskirts.WantsEntity("Metadata/Misc/HyenaMonsterBossMinion@16") &&
+                outskirts.Next(camp, [cliff], [zarka, caravanDoor]) == "t:" + cliff.Key &&
+                outskirts.Next(cliff.Center, [cliff], []) == "t:" + cliff.Key && outskirts.TravelCue() == null,
+                "Vastiri: visiting the camp or cliff does not kill Rathbreaker");
+            check(outskirts.Next(cliff.Center, [cliff], [fallen with { Id = 720 }, rath]) == "e:719" &&
+                outskirts.Next(cliff.Center, [cliff], []) == "last/fight/rath" && outskirts.TravelCue() == null,
+                "Vastiri: living body and temporary loss keep the fight");
+            check(outskirts.Next(cliff.Center, [cliff], [fallen, fallen with { Id = 720 }, fallen with { Id = 721 }]) == null &&
+                outskirts.TravelCue() is { Area: null, Label: "В город · Зарка" } && outskirts.ObjectiveText!.Contains("Зарке"),
+                "Vastiri: after death show portal instead of the cliff or distant NPC");
+            outskirts = Forest("G2_1", 72, "Vastiri");
+            check(outskirts.Next(camp, [cliff], [zarka, caravanDoor]) == "e:172" && outskirts.TravelCue() == null &&
+                outskirts.Next(zarka.Grid, [cliff], [caravanDoor]) == "e:172" &&
+                outskirts.Next(zarka.Grid, [cliff], [caravanDoor with { CanTarget = true }]) == "e:244",
+                "Vastiri: resume at Zarka, proximity does not open the caravan");
+            outskirts = Forest("G2_1", 73, "Vastiri");
+            check(outskirts.Next(camp, [cliff], [zarka, caravanDoor with { CanTarget = true }]) == "e:244" &&
+                outskirts.TravelCue() == null, "Vastiri: resume open entrance after restart");
+            foreach (var (title, talk, board) in new[] {
+                ("Earning Passage", "Speak to Zarka", "Enter the Ardura Caravan"),
+                ("Плата за проезд", "Поговорите с Заркой", "Взойдите на караван Ардура") })
+            {
+                var vastiriTracker = Forest("G2_1", 71, title);
+                vastiriTracker.ObserveQuestStep("Other", talk);
+                check(vastiriTracker.Next(here, [cliff], []) == "t:" + cliff.Key, "Vastiri: ignore unrelated talk step");
+                vastiriTracker.ObserveQuestStep(title, talk);
+                check(vastiriTracker.Next(camp, [cliff], [zarka]) == "e:172", "Vastiri: recover missed kill " + title);
+                vastiriTracker.ObserveQuestStep(title, board);
+                vastiriTracker.ObserveQuestStep(title, talk);
+                check(vastiriTracker.Next(camp, [cliff], [caravanDoor]) == "e:244", "Vastiri: stale tracker after boarding " + title);
+            }
             var cemeteryArena = Tile("GraveyardArena", 885) with { Center = new(885.5f, 782) };
             var huntingExit = Tile("GraveyardToHuntingGrounds_01", 644) with { Center = new(644, 782) };
             var atLachlann = new V(862.73566f, 754.7152f);

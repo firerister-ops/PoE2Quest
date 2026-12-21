@@ -149,6 +149,9 @@ public sealed partial class CampaignGuide
         "G1_13_2" when AfterExecutioner => Known(LeitisRescued)
             ? "Выход к валам поместья Огама" : "Освободите Лейтис · рычаг на помосте",
         "G1_13_2" when key == null && !RequirementKnown("CraftingBenchTools") => "Найдите мастерскую Ренли · заберите инструменты",
+        "G2_1" when CanBoard => "Взойдите на караван Ардура",
+        "G2_1" when AfterRath => "Вернитесь через портал к Зарке",
+        "G2_1" => "Победите Бурголома",
         "G2_town" => Caravan(),
         "G2_3a" => "Вернуться в караван → каменоломня Маудун",
         "G2_10_2" when _passed.Contains("rudja") => "Освободить Рису → караван",

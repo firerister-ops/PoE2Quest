@@ -59,6 +59,7 @@ public sealed partial class CampaignGuide
         {
             "G1_5" when _passed.Contains("rust") && !Known("spikes") => Home("Ренли"),
             "G1_15" when _passed.Contains("count") => Home("Незнакомец"),
+            "G2_1" when AfterRath && !CanBoard => Home("Зарка"),
             "G2_10_2" when _passed.Contains("rudja") && !Known("G2_2") => Home("Рису"),
             "G2_5_2" when _held.Contains("MedallionHyenaClan") && _held.Contains("MedallionSerpentClan")
                 && Known("MastodonTusks") => Home(Known("water") ? "Долина титанов" : "Кет"),
