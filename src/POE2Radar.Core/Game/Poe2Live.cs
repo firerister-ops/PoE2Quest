@@ -94,12 +94,27 @@ public sealed partial class Poe2Live
     public readonly record struct Landmark(string Name, string Path, System.Numerics.Vector2 Center, int TileCount, string? CuratedName = null)
     {
         public IReadOnlyList<(int X, int Y)>? RiverTiles { get; init; }
+        public TileFootprint? Footprint { get; init; }
 
         /// <summary>Stable per-CLUSTER identity for nav selection. A tile path can now yield several
         /// landmarks (one per spatial cluster — e.g. each stair-up section of a multi-level dungeon),
         /// so the path alone is ambiguous; qualify it with the integer centroid, which is stable per
         /// area (tiles are static terrain).</summary>
         public string Key => $"{Path}@{(int)Center.X},{(int)Center.Y}";
+    }
+
+    public readonly record struct TileFootprint(int Left, int Top, int Width, int Height)
+    {
+        public bool Contains(System.Numerics.Vector2 point) =>
+            point.X >= Left && point.X < Left + Width && point.Y >= Top && point.Y < Top + Height;
+
+        public static TileFootprint FromCells(IReadOnlyList<(int X, int Y)> cells)
+        {
+            int cell = Poe2.Terrain.TileGridCells;
+            int left = cells.Min(p => p.X), top = cells.Min(p => p.Y);
+            return new(left * cell, top * cell, (cells.Max(p => p.X) - left + 1) * cell,
+                (cells.Max(p => p.Y) - top + 1) * cell);
+        }
     }
 
     public sealed record TerrainData(byte[] Walkable, int Width, int Height);
@@ -882,6 +897,7 @@ public sealed partial class Poe2Live
                     (float)(sx / cluster.Count * cell), (float)(sy / cluster.Count * cell));
                 result.Add(new Landmark(name, path, center, cluster.Count, curated)
                 {
+                    Footprint = TileFootprint.FromCells(cluster),
                     RiverTiles = areaCode == "G1_1" && name == "EncampmentFront_01" ? cluster : null
                 });
             }

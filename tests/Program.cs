@@ -820,3 +820,4 @@ TravelChecks();
 TravelUiChecks.Run(Check);
 CampaignPersistenceChecks.Run(Check);
 FreythornChecks.Run(Check);
+HuntingExitChecks.Run(Check);

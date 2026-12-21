@@ -339,6 +339,10 @@ public sealed partial class CampaignGuide
         _inArea = true;
         _fighting = false;
         _crowbellPosition = null;
+        _transitionTerrain = null;
+        _transitionMarks = null;
+        _transitionFootprints = [];
+        _transitionEvidence = null;
         if (area == Freythorn && _freythornInstance != instance)
         {
             _freythornInstance = instance;
@@ -369,7 +373,10 @@ public sealed partial class CampaignGuide
     };
 
     public string? Next(Vec player, IReadOnlyList<Poe2Live.Landmark> marks,
-                        IReadOnlyList<Poe2Live.EntityDot> entities)
+                        IReadOnlyList<Poe2Live.EntityDot> entities) => Next(player, marks, entities, null);
+
+    public string? Next(Vec player, IReadOnlyList<Poe2Live.Landmark> marks,
+                        IReadOnlyList<Poe2Live.EntityDot> entities, Poe2Live.TerrainData? terrain)
     {
         ObjectiveText = null;
         if (!IsCampaign || _suppressed || player == Vec.Zero || (_progressDirectory != null && _character.Length == 0))
@@ -487,7 +494,13 @@ public sealed partial class CampaignGuide
             return _current?.Id;
         }
         var result = NextGoal(player, marks, entities);
-        if (_current?.Rule.Key is "huntingExit" or "freythorn" or "farm" or "templar" or "den" or "cradle" or "square" &&
+        string? unresolvedGate = null;
+        if (_current is { } exit && TryResolveRecordedTransition(exit.Rule, marks, terrain, out var gate, out unresolvedGate))
+        {
+            _current = gate;
+            result = gate?.Id;
+        }
+        else if (_current?.Rule.Key is "huntingExit" or "freythorn" or "farm" or "templar" or "den" or "cradle" or "square" &&
             RefineExit(player, _current) is { } precise)
         {
             _current = precise;
@@ -517,7 +530,7 @@ public sealed partial class CampaignGuide
                 Hint = down ? "Откройте морские ворота рычагом → площадь" : "Найдите Магнуса у морских ворот"
             }};
         }
-        ObjectiveText = Describe(_nearby?.Rule ?? _current?.Rule);
+        ObjectiveText = unresolvedGate ?? Describe(_nearby?.Rule ?? _current?.Rule);
         SaveProgress();
         return result;
     }

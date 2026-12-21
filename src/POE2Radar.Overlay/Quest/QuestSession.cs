@@ -167,7 +167,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     live.ObserveTrackedReturns(state, guide);
                     if (terrain != null) guide.ObserveCheckpointApproaches(grid, entities, terrain);
                 }
-                var id = manual ?? (automatic ? guide.Next(grid, marks, entities) : null);
+                var id = manual ?? (automatic ? guide.Next(grid, marks, entities, terrain) : null);
                 var goal = Resolve(id, marks, entities);
                 if (automatic && settings.Route && code == "G1_1" && guide.ObjectiveKey == "river" &&
                     goal?.Tile is { } camp && terrain != null)
