@@ -81,6 +81,24 @@ internal static class TravelUiChecks
             Poe2Live.TravelHighlight? Read(CampaignCue cue) => live.ReadTravelHighlight(state,cue,800,600);
             check(Read(portal)==null,"HUD hidden behind WorldScreen");
             check(Read(valley)==null,"locked waypoint ignored");
+            var header = Widget("header",0,0);
+            var title = Widget("title_label",0,0);
+            var journey = valley with { Expedition = true };
+            check(Read(journey)==null, "closed marker on regular waypoint map");
+            Link(world,map,header);
+            Link(header,title);
+            Marshal.Copy(System.Text.Encoding.Unicode.GetBytes("Travel"),0,title+0x358,12);
+            Marshal.WriteInt64(title,0x368,6);
+            Marshal.WriteInt64(title,0x370,7);
+            Marshal.WriteInt32(marker,0x168,0x5C6EF1);
+            check(Read(journey)?.TopLeft==new V(300,200) && Read(valley)==null, "Travel destination without waypoint unlock");
+            Link(header,title,Widget("act_buttons_layout",0,0));
+            check(Read(journey)==null, "act tabs indicate a regular map");
+            Link(header,title);
+            Marshal.WriteInt32(marker,0x168,0x586EF1);
+            check(Read(journey)==null, "inactive Travel marker");
+            Marshal.WriteInt32(marker,0x168,0x40800);
+            Link(world,map);
             Marshal.WriteByte(marker,814,1);
             check(Read(valley) is { } w && w.TopLeft==new V(300,200) && w.Size==new V(30,20)
                 && w.Label==valley.Label,"waypoint uses absolute marker coordinates and area code");
@@ -95,6 +113,40 @@ internal static class TravelUiChecks
                 && p.Label==portal.Label,"portal uses HUD parent positions and inherited scale");
             Marshal.WriteInt32(button,0x168,0);
             check(Read(portal)==null,"hidden portal button ignored");
+
+            nint Label(string name, string text)
+            {
+                var node = Widget(name,0,0);
+                Marshal.WriteIntPtr(node,0x358,StringData(text));
+                Marshal.WriteInt64(node,0x368,text.Length);
+                Marshal.WriteInt64(node,0x370,text.Length);
+                return node;
+            }
+            var owner=Widget("quests_display_pages_root",0,0);
+            var page=Widget("page",0,0);
+            var quest=Widget("quest_display",0,0);
+            var body=Widget("body",0,0);
+            var heading=Widget("title_layout",0,0);
+            var info=Widget("quest_info_layout",0,0);
+            var entry=Widget("quest_info_entry",0,0);
+            Link(root,hud,world,owner);
+            Link(owner,page);
+            Link(page,quest);
+            Link(quest,body);
+            Link(body,heading,info);
+            Link(heading,Label("title_label","The Trail of Corruption"));
+            Link(info,entry);
+            Link(entry,Label("quest_info","Talk to the Defector"));
+            var guide=new CampaignGuide();
+            guide.Enter("G2_10_2",1);
+            live.ObserveTrackedReturns(state,guide);
+            guide.Next(new V(100,100),[],[]);
+            check(guide.ObjectiveKey=="freeRisu","world tracker text reaches campaign stage");
+            Marshal.WriteInt32(owner,0x168,0);
+            guide=new CampaignGuide();
+            guide.Enter("G2_10_2",1);
+            new Poe2Live(new MemoryReader(self),0).ObserveTrackedReturns(state,guide);
+            check(guide.ObjectiveKey==null,"hidden tracker cannot advance a quest");
         }
         finally { foreach (var address in blocks) Marshal.FreeHGlobal(address); }
     }

@@ -10,6 +10,7 @@ static void Check(bool ok, string detail)
     Console.WriteLine("OK " + detail);
 }
 
+TrackerChecks.Run(Check);
 var guide = new CampaignGuide();
 var here = new V(99,100);
 var dreams = new[] {Tile("Transition_FromTrailOfWorship_01",100),
@@ -471,8 +472,8 @@ static void TravelChecks()
     g.Enter("G2_1", 1);
     g.Enter("G2_town", 2);
     var front = Tile("caravan_front_01",552);
-    Check(g.Next(start, [front], [Npc("ExitTransition",1,400), Npc("ExitTransition",2,563)])=="e:2"
-        && g.TravelCue()?.Area=="G2_3a", "II: caravan front over nearer decoy, early gates");
+    Check(g.Next(start, [front], [Npc("ExitTransition",1,400), Npc("MapTable",2,567)])=="e:2"
+        && g.TravelCue()?.Area=="G2_10_1", "II: Desert Map before gates");
     g.SetProgress("water",true);
     Check(g.Next(start, [front], [])=="e:2" && g.TravelCue()?.Area=="G2_6",
         "II: same caravan exit, different destination after water");
@@ -676,11 +677,12 @@ static void ApproachChecks()
     g.SetProgress("water",true);
     var front = Tile("caravan_front_01",552) with { Center=new(552,241) };
     var exit = Npc("ExitTransition",53) with { Grid=new(563,297) };
-    Check(g.Next(player,[front],[exit,exit with { Id=54 },Npc("ExitTransition",55,386)])=="e:53" &&
-          g.ObjectiveText!.Contains("Выход каравана") && g.TravelCue()?.Area=="G2_6",
-          "II: stacked caravan exits share a departure point, menu targets the Valley");
-    Check(g.Next(player,[front],[exit with { Id=56, Grid=new(520,260) }])==null && g.TravelCue()==null,
-          "II: two distinct front exits cannot identify the departure point");
+    Check(g.Next(player,[front],[exit,exit with { Id=54 },Npc("ExitTransition",55,386)])=="t:"+front.Key &&
+          g.ObjectiveText!.Contains("Карта пустыни") && g.TravelCue()?.Area=="G2_6",
+          "II: stacked inactive exits are not a map table");
+    g.ObserveCaravanExit(["Долина титанов"]);
+    Check(g.Next(player,[front],[exit with {CanTarget=true},exit with { Id=56, Grid=new(520,260), CanTarget=true }])=="t:"+front.Key,
+          "II: ambiguous active exits cannot identify the departure point");
 
     g.Enter("G3_16",145);
     var dagger = Tile("AggoratOuterArena_02",400,"Sacrificial Dagger (+2 Passive)");

@@ -49,6 +49,12 @@ public sealed partial class CampaignGuide
         }
         // Only a change between complete bag snapshots in this zone can show consumption.
         else if (hadSpikes) _passed.Add("tree");
+        // Preserve the last complete island snapshot through a restart in transit.
+        if (_area == "G4_11_1b")
+        {
+            if (_held.Contains("GreatWhiteOneDrop")) _legs.Add("islandFinHeld");
+            else _legs.Remove("islandFinHeld");
+        }
         // Reaching Kaimana on the island does not prove a hand-in. An actual fin in
         // Kingsmarch reopens this leg once per visit, including after a saved approach.
         if (_area == "G4_town" && _held.Contains("GreatWhiteOneDrop") && _legs.Add("local/fin"))
@@ -153,6 +159,7 @@ public sealed partial class CampaignGuide
         "G2_1" when AfterRath => "Вернитесь через портал к Зарке",
         "G2_1" => "Победите Бурголома",
         "G2_town" => Caravan(),
+        "G2_3a" when Known("rudja") => "Вернитесь в караван → Рису",
         "G2_3a" => "Вернуться в караван → каменоломня Маудун",
         "G2_10_2" when _passed.Contains("rudja") => "Освободить Рису → караван",
         "G2_10_2" when key == null => "Руджа → освободить Рису → караван",
@@ -161,7 +168,7 @@ public sealed partial class CampaignGuide
         "G2_3" when key == null => "Ворота Халани · победить босса у башни → проход к буре",
         "G2_13" when _origin == "Sanctum_1_Foyer_3" => "Проверить алтарь восхождения → вернуться в караван",
         "G2_13" => "Испытание Сехем · барья Балбалы для восхождения",
-        "G2_7" when _passed.Contains("ruby") => "Забрать огненный рубин → караван",
+        "G2_7" when Known("titanDown") || Known("ruby") => "Забрать огненный рубин → караван",
         "G2_7" when key == null => "Залмарат → забрать огненный рубин",
         "G2_5_2" when Known("MedallionHyenaClan") && Known("MedallionSerpentClan") && Known("MastodonTusks") =>
             Known("water") ? "Обе реликвии → алтарь в Долине титанов" : "Вернуться в Кет · затем обе реликвии на алтарь",
@@ -172,6 +179,8 @@ public sealed partial class CampaignGuide
         "G2_6" when _legs.Contains("local/choose") && key != "grotto" => "Проверить выбор бонуса на алтаре → печати",
         "G2_6" when !Known("relics") => "Печати · обе реликвии на алтарь",
         "G2_8" when !Known("letter") => "Письмо для Шамбрин → Путь скорби",
+        "G2_12" when _passed.Contains("jamanra") => "Вернитесь в караван к Скрытному",
+        "G2_9_2" when _passed.Contains("torgul") => "Вернитесь к Асале",
         "G2_9_2" when !Known("sisters") => "Сёстры Гарухан +10% молнии → Торгул",
         "G3_10_Airlock" or "G3_10" => "Испытание Хаоса · ультиматум для восхождения",
         "G3_town" when Known("doryani") => "Дориани → врата в акт IV",
@@ -225,7 +234,7 @@ public sealed partial class CampaignGuide
         "G6_2" or "G6_3" or "G6_4" when key == null || _legs.Contains(Defeated) => "Открыть кокон → поговорить → вернуться",
         "G6_2" or "G6_3" or "G6_4" when key?.StartsWith("cocoon") == true => "Победить босса → открыть кокон → поговорить",
         "G6_5" when _passed.Contains("fractured") => "Ориана · проверить награду +2 перед выходом",
-        "G6_5" when Known("fractured") => "Ориана · проверить бой и книгу +2",
+        "G6_5" => "Ориана · проверить бой и книгу +2",
         "G6_6_1" when _origin == "G6_5" => "Проверить +2 за Ориану → к Зверю",
         "G6_6_2" when !RewardObserved("finalBook") && _passed.Contains("beast") => "Убежище Зиккурата → Дориани · книга +2",
         "G6_6_2" when !RewardObserved("finalBook") && Known("beast") => "После Зверя → убежище Зиккурата → Дориани",
@@ -235,13 +244,15 @@ public sealed partial class CampaignGuide
 
     private string Caravan()
     {
+        if (AwaitingHorn) return "Зарка → рог Вастири → песчаная буря";
+        if (_step?.Key == "exitMawdun") return "Выйдите из каравана → Каменоломня Маудун";
         var next = Known("jamanra") ? "Незнакомец → Асала → акт III"
             : Known("torgul") ? "Дредноут"
             : Known("ruby") ? "Зарка → рог → Дешар"
             : Known("water") ? "Зарка → Долина титанов"
             : Known("tusks") ? "Кет"
             : Known("tower") ? "Земли мастодонтов"
-            : Known("rudja") ? "Рису → Путь предателя"
+            : Known("rudja") ? "Карта пустыни → " + CaravanDestination().Name
             : "Асала → каменоломня Маудун";
         return Known("G2_8") && !Known("G2_12") ? "Письмо → Шамбрин · книга +2 → " + next : next;
     }
@@ -266,7 +277,7 @@ public sealed partial class CampaignGuide
         // Remind on a natural return, without claiming either reward or targeting an NPC.
         bool late = _visited.Overlaps(["G5_7", "G5_8_1", "G5_8_2", "G5_9", "G5_10", "G5_11",
             "G5_12", "G5_13", "G5_14", "G5_15", "G5_16"]);
-        bool needVial = !_passed.Contains("vial");
+        bool needVial = !_passed.Contains("vial") && !Known("supplyClosed");
         bool needBook = !_passed.Contains("veronica") && !RewardObserved("veronica");
         if (late && needVial && needBook && !Known("G5_3_1") && !Known("G5_6"))
             return "Проверить колесо в цистернах · флакон +5% HP и книгу +2 за Веронику";

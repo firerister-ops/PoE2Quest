@@ -1,0 +1,410 @@
+using Vec = System.Numerics.Vector2;
+using Dot = POE2Radar.Core.Game.Poe2Live.EntityDot;
+using Mark = POE2Radar.Core.Game.Poe2Live.Landmark;
+
+namespace POE2Radar.Core.Game;
+
+public sealed partial class CampaignGuide
+{
+    // Match a whole visible instruction within one quest and area. Order is local
+    // to that pair. A repeated title like "Speak to Asala" is not global evidence.
+    private sealed record Step(string Quest, int Order, string En, string? Ru, string Key,
+        string? Hint = null, string? Actors = null, string? Tile = null, string? Advance = null, string? Home = null)
+    {
+        public string[] Names { get; } = Actors?.Split('|') ?? [];
+    }
+
+    private const string Trail = "The Trail of Corruption", Crown = "A Crown of Stone",
+        Vaal = "Legacy of the Vaal", Search = "The Search", Siege = "The Siege of Oriath",
+        Supply = "Restoring the Supply", Edge = "The Edge of Oblivion";
+
+    private static readonly Dictionary<string, string> QuestTitles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["След Порчи"] = Trail, ["Каменная жемчужина"] = Crown, ["Наследие ваал"] = Vaal,
+        ["Поиски"] = Search, ["Осада Ориата"] = Siege, ["Возобновление снабжения"] = Supply,
+        ["Заражённые"] = "The Blighted", ["Граница забвения"] = Edge, ["Тайны в темноте"] = "Secrets in the Dark",
+        ["Загадочная тень"] = "The Mysterious Shade", ["Дорога в Клирфелл"] = "Reaching Clearfell",
+        ["Город Семи вод"] = "The City of Seven Waters", ["Спасение Сехемы"] = "Saving the Sekhema",
+        ["Спасение вождя"] = "Saving the Chieftain", ["Спасение волшебника"] = "Saving the Thaumaturge",
+        ["Плата за проезд"] = "Earning Passage"
+    };
+
+    private static Step[] Island(string cleared, string? mentor = null) =>
+    [
+        new(Search, 1, "Witness The Hooded One", "Наблюдайте за Скрытным", "islandWitness",
+            "Дождитесь, пока Скрытный заберёт фрагмент", mentor, Advance: cleared),
+        new(Search, 2, "Speak to the Hooded One", "Поговорите со Скрытным", "islandTalk",
+            "Поговорите со Скрытным", mentor, Advance: cleared),
+        new(Search, 3, "Explore the Islands", "Обследуйте острова", "nextIsland",
+            "Вернитесь в Кингсмарш за следующим островом", Home: "Кингсмарш")
+    ];
+
+    private static Step[] Dream(string title, string name, string ru, string arena, string cocoon, string npc, string branch) =>
+    [
+        new(title, 7, "Open the Cocoon", "Вскройте кокон", "openCocoon", "Вскройте кокон", Tile: cocoon, Advance: arena),
+        new(title, 8, "Speak to " + name, ru, "talkRescue", ru, npc, cocoon, arena),
+        new(title, 9, "Quest Complete", "Задание выполнено", "rescued", "Вернитесь в Искажённые просторы", Advance: branch)
+    ];
+
+    private static readonly Dictionary<string, Step[]> Stages = new()
+    {
+        ["G1_7"] = [
+            new("The Mysterious Shade", 10, "Bring Count Lachlann's Ring to Una", "Отнесите Уне кольцо графа Лакланна",
+                "returnRing", Advance: "lachlann")],
+        ["G1_5"] = [
+            new("Secrets in the Dark", 20, "Bring the Runes to Renly", "Отнесите руны Ренли", "returnRunes",
+                "Вернитесь к Ренли с рунами", Advance: "rust", Home: "Ренли")],
+        ["G2_1"] = [
+            new("Earning Passage", 5, "Speak to Zarka", "Поговорите с Заркой", "toZarka", Advance: RathDown),
+            new("Earning Passage", 6, "Enter the Ardura Caravan", "Взойдите на караван Ардура", "toCaravan", Advance: CaravanOpen)],
+        ["G2_10_2"] = [
+            new(Trail, 11, "Talk to the Defector", "Поговорите с отступницей", "freeRisu",
+                "Освободите Рису и поговорите с ней", "Risu|RisuCage", Advance: "rudja"),
+            new(Trail, 12, "Return to the Caravan with the Defector", "Вернитесь к каравану вместе с отступницей",
+                "returnRisu", "Вернитесь с Рису в караван", Advance: "rudja", Home: "Рису")],
+        ["G2_3"] = [
+            new(Trail, 23, "Return to the Caravan", "Вернитесь к каравану", "stormReturn",
+                "Вернитесь в караван после бури", Advance: "tower", Home: "караван")],
+        ["G2_4_3"] = [
+            new("The City of Seven Waters", 6, "Talk to the Water Goddess", "Поговорите с богиней воды",
+                "talkWater", "Поговорите с богиней воды", "WaterGoddessUnnamed", "water", "keth"),
+            new("The City of Seven Waters", 7, "End the Water Goddess' suffering", "Прекратите страдания богини воды",
+                "freeWater", "Прекратите страдания богини воды", "WaterGoddessUnnamed", "water", "keth"),
+            new("The City of Seven Waters", 8, "Witness the Water Goddess being put to rest", "Присутствуйте в момент упокоения богини воды",
+                "waitWater", "Дождитесь упокоения богини воды", Advance: "keth"),
+            new("The City of Seven Waters", 9, "Pick up the Essence of Water", "Подберите сущность воды",
+                "takeWater", "Подберите сущность воды", Tile: "water", Advance: "keth"),
+            new("The City of Seven Waters", 10, "Talk to Zarka", "Поговорите с Заркой", "returnWater",
+                "Вернитесь к Зарке", Advance: "water", Home: "Зарка")],
+        ["G2_6"] = [
+            new(Crown, 3, "Find and activate additional Ancient Seals", "Найдите и активируйте дополнительные Древние печати",
+                "activeSeals", "Активируйте оставшиеся древние печати"),
+            new(Crown, 4, "Enter the Titan Grotto at the Clasped Entry", "Войдите в Грот Титанов через Сцепленный вход",
+                "enterGrotto", "Войдите в Грот Титанов", Tile: "grotto")],
+        ["G2_7"] = [
+            new(Crown, 7, "Pick up the Flame Ruby", "Подберите Пламенный рубин", "takeRuby", "Подберите пламенный рубин", Advance: "titanDown"),
+            new(Crown, 8, "Take the Flame Ruby to town", "Отнесите Пламенный рубин в лагерь", "returnRuby",
+                "Отнесите рубин в караван", Advance: "ruby", Home: "Зарка")],
+        ["G2_9_2"] = [
+            new(Trail, 36, "Speak to Asala", "Поговорите с Асалой", "afterTorGul",
+                "Вернитесь в караван к Асале", Advance: "torgul", Home: "Асала")],
+        ["G2_12"] = [
+            new(Trail, 40, "Speak to the Hooded One in the Shrine to the Northwest",
+                "Поговорите со Скрытным в святилище к северо-западу", "afterJamanra",
+                "К Скрытному в святилище на северо-западе каравана", Advance: "jamanra", Home: "Скрытный")],
+        ["G2_town"] = [
+            new(Trail, 3, "Consult with Asala", "Посоветуйтесь с Асалой", "consultAsala", "Поговорите с Асалой", "MarakethMatriarchWalk|MarakethMatriarchCouncil"),
+            new(Trail, 4, "Investigate areas of Corruption", "Обследуйте места присутствия Порчи", "firstMap"),
+            new(Trail, 5, "Talk to Asala", "Поговорите с Асалой", "closedAsala", "Поговорите с Асалой у закрытых ворот", "MarakethMatriarchCouncil|MarakethMatriarchWalk"),
+            new(Trail, 6, "Use the Desert Map to travel to Mawdun Quarry", "Откройте карту пустыни и отправляйтесь к Каменоломне Маудун", "toMawdun"),
+            new(Trail, 7, "Explore the area", "Осмотрите область", "exitMawdun"),
+            new(Trail, 13, "Use the Desert Map to travel to the Halani Gates", "Откройте карту пустыни и отправляйтесь к Воротам Халани", "toHalani", Advance: "rudja"),
+            new(Trail, 14, "Talk to Risu about the closed Gates", "Поговорите с Рису о закрытых Воротах",
+                "townRisu", "Поговорите с Рису о воротах", "RisuCouncil|RisuCaravan"),
+            new(Trail, 15, "Talk to Asala about Risu's information", "Поговорите с Асалой о предоставленных Рису сведениях",
+                "townAsala", "Поговорите с Асалой о Рису", "MarakethMatriarchCouncil|MarakethMatriarchWalk"),
+            new(Trail, 16, "Use the Desert Map to travel to Traitor's Passage", "Откройте карту пустыни и отправляйтесь к Тропе изменницы",
+                "toTraitor", Advance: "rudja"),
+            new(Trail, 24, "Speak to Asala", "Поговорите с Асалой", "afterStormFight", "Поговорите с Асалой", "MarakethMatriarchCouncil|MarakethMatriarchWalk"),
+            new(Trail, 25, "Recreate the Horn of the Vastiri", null, "recreateHorn", Advance: "tower"),
+            new(Trail, 26, "Take the Horn of the Vastiri", "Заберите Рог Вастири", "horn", "Заберите Рог Вастири у Зарки", "MarakethMystic"),
+            new(Trail, 27, "Use the Desert Map to return to the Sandstorm", "Откройте карту пустыни и вернитесь к песчаной буре", "sandstorm", "Карта каравана → песчаная буря"),
+            new(Trail, 28, "Use the Horn of the Vastiri", "Используйте Рог Вастири", "useHorn", "Используйте Рог Вастири"),
+            new(Trail, 29, "Speak to Asala", "Поговорите с Асалой", "afterHorn", "Поговорите с Асалой", "MarakethMatriarchCouncil|MarakethMatriarchWalk"),
+            new(Trail, 30, "Use the Desert Map to travel to Deshar", "Откройте карту пустыни и отправляйтесь в Дешар", "toDeshar", Advance: "ruby"),
+            new(Trail, 36, "Speak to Asala", "Поговорите с Асалой", "beforeDreadnought", "Поговорите с Асалой о Дредноуте", "MarakethMatriarchCouncil|MarakethMatriarchWalk", Advance: "torgul"),
+            new(Trail, 37, "Use the Desert Map to travel to the Dreadnought", "Откройте карту пустыни и отправляйтесь к Дредноуту",
+                "toDreadnought", Advance: "torgul"),
+            new(Trail, 40, "Speak to the Hooded One in the Shrine to the Northwest", "Поговорите со Скрытным в святилище к северо-западу",
+                "caravanShrine", "Поговорите со Скрытным на северо-западе", "HoodedMentorReveal", Advance: "jamanra"),
+            new(Trail, 41, "Head down a ramp northwest of the Caravan's midpoint", "Спуститесь по пандусу с северо-западной стороны от центра каравана",
+                "caravanRamp", "Спуститесь по пандусу на северо-западе", Advance: "jamanra"),
+            new(Trail, 42, "Talk to Asala to travel south to the Sandswept Marsh", "Поговорите с Асалой для отправления на юг в занесённое песком болото",
+                "leaveCaravan", "Асала → акт III", "MarakethMatriarchCouncil", Advance: "jamanra")],
+        ["G3_6_2"] = [
+            new(Vaal, 24, "Activate two Generators", "Включите два генератора", "generators", "Включите оба генератора"),
+            new(Vaal, 25, "Retrieve the Large Soul Core", "Заберите большое Ядро душ", "reachCore", "Найдите большое ядро душ", Tile: "core"),
+            new(Vaal, 26, "Defeat Zicoatl", "Победите Цикоатля", "zicoatl", "Победите Зикоатля", Tile: "core"),
+            new(Vaal, 27, "Pick up the Large Soul Core", "Подберите большое Ядро душ", "takeCore", "Подберите большое ядро душ"),
+            new(Vaal, 28, "Return to Jungle Ruins", "Вернитесь на Развалины в джунглях", "returnCore",
+                "Вернитесь в руины в джунглях", Advance: "core", Home: "к каналам")],
+        ["G3_11"] = [
+            new(Vaal, 37, "Pick up the Temple Door Idol", "Подберите храмового идола", "takeIdol", "Подберите храмового идола", Advance: "queen"),
+            new(Vaal, 38, "Return to Alva with the Temple Door Idol", "Вернитесь к Альве с храмовым идолом", "returnIdol",
+                "Вернитесь к Альве с идолом", Advance: "queen", Home: "Альва")],
+        ["G3_12"] = [
+            new(Vaal, 43, "Summon Alva", "Позовите Альву", "summonAlva", "Позовите Альву", "SummonAlva", Advance: "kopec"),
+            new(Vaal, 44, "Complete the Ritual", "Завершите ритуал", "kopecRitual", "Завершите ритуал", "AlvaZiggurat", Advance: "kopec"),
+            new(Vaal, 45, "Speak to Alva", "Поговорите с Альвой", "kopecAlva", "Поговорите с Альвой", "AlvaZiggurat", Advance: "kopec"),
+            new(Vaal, 46, "Ride the Elevator", "Воспользуйтесь подъёмником", "elevator", "Воспользуйтесь подъёмником", Advance: "kopec"),
+            new(Vaal, 47, "Enter the Time Portal", "Войдите во временной портал", "kopecPortal", "Войдите во временной портал", Advance: "kopec")],
+        ["G3_14"] = [
+            new(Vaal, 51, "Rescue Alva", "Спасите Альву", "rescueAlva", "Освободите Альву"),
+            new(Vaal, 52, "Enter Aggorat", "Войдите в Аггорат", "toAggorat")],
+        ["G3_17"] = [
+            new(Vaal, 56, "Speak to Doryani in Ziggurat Encampment", "Поговорите с Дориани в Лагере на зиккурате",
+                "returnDoryani", "Вернитесь в лагерь и поговорите с Дориани", Advance: "doryani", Home: "Дориани")],
+        ["G3_town"] = [
+            new(Vaal, 39, "Open the door to the Temple of Kopec", "Откройте дверь в Храм Копека", "openKopec", "Откройте храм Копека", "LowerDoorTransition", Advance: "queen"),
+            new(Vaal, 40, "Enter the Temple of Kopec", "Войдите в Храм Копека", "enterKopec", "Войдите в храм Копека", "LowerDoorTransition", Advance: "queen"),
+            new(Vaal, 47, "Enter the Time Portal", "Войдите во временной портал", "toPast", "Войдите во временной портал", "TimePortal", Advance: "kopec"),
+            new(Vaal, 48, "Enter Utzaal in the past", "Войдите в Утцааль прошлого", "toUtzaal", Advance: "kopec"),
+            new(Vaal, 56, "Speak to Doryani in Ziggurat Encampment", "Поговорите с Дориани в Лагере на зиккурате",
+                "campDoryani", "Поговорите с Дориани", "DoryaniZigguratEndgameSequence|DoryaniZigguratEncampment", Advance: "doryani"),
+            new(Vaal, 57, "Use the Gateway", "Используйте Врата", "gateway", "Используйте врата", "TimePortalPast|TimePortal", Advance: "doryani"),
+            new(Vaal, 60, "Speak to Doryani", "Поговорите с Дориани", "presentTalk", "Поговорите с Дориани", "DoryaniZigguratEncampment", Advance: "doryani"),
+            new(Vaal, 61, "Speak to Alva", "Поговорите с Альвой", "presentAlva", "Поговорите с Альвой"),
+            new(Vaal, 62, "Travel to Kingsmarch", null, "toKingsmarch", "Отправляйтесь в Кингсмарш")],
+        ["G4_3_2"] = Island("siren"),
+        ["G4_5_2"] = Island("prisoner", "HoodedMentorSolitaryConfinementSummon"),
+        ["G4_7"] = Island("shrike", "HoodedMentorShrikeIslandSummon"),
+        ["G4_1_2"] = Island("GoblinGiantBoss"),
+        ["G4_town"] = [
+            new(Search, 1, "Talk to Doryani", "Поговорите с Дориани", "introDoryani", "Поговорите с Дориани", "DoryaniTownKingsmarchIntro|DoryaniTown"),
+            new(Search, 2, "Meet up with Alva", "Встретьтесь с Альвой", "meetAlva", "Найдите Альву", "AlvaKingsmarchIntroOverBridge"),
+            new(Search, 3, "Talk to Alva", "Поговорите с Альвой", "introAlva", "Поговорите с Альвой", "AlvaKingsmarchIntroOverBridge"),
+            new(Search, 4, "Take the Boat Charter from Rog", "Заберите Подорожную грамоту у Рога", "rogCharter", "Получите грамоту у Рога", "RogKingsmarchIntro|Rog"),
+            new(Search, 5, "Talk to Makoru", null, "introMakoru"),
+            new(Search, 6, "Set Sail", "Отправляйтесь в плавание", "sail"),
+            new(Search, 7, "Explore the Islands", "Обследуйте острова", "islands"),
+            new(Search, 28, "Speak to Makoru", "Поговорите с Макору", "mapMakoru"),
+            new(Search, 30, "Travel to Arastas", "Отправляйтесь в Арастас", "toArastas"),
+            new(Search, 44, "Speak to Rhodri", "Поговорите с Родри", "talkRhodri", Advance: "benedictus"),
+            new(Search, 49, "Pursue Tavakai to Ngakanu", "Преследуйте Тавакаи на Нгакану", "toNgakanu", Advance: "benedictus"),
+            new(Search, 56, "Speak to the Hooded One", "Поговорите со Скрытным", "finalMentor",
+                "Поговорите со Скрытным", "HoodedMentorKingsmarch"),
+            new(Search, 57, "Speak to Makoru", "Поговорите с Макору", "toOriath", Advance: "tribe"),
+            new(Search, 58, "Quest Complete", "Задание выполнено", "searchEnd", Advance: "tribe")],
+        ["G4_10"] = [
+            new(Search, 42, "Enter the Excavated Site", "Войдите на участок раскопок", "excavatedSite",
+                "Войдите на участок раскопок", "PrecursorEntranceDoor", Advance: "benedictus"),
+            new(Search, 43, "Return to Kingsmarch", "Вернитесь в Кингсмарш", "leaveSite",
+                "Вернитесь в Кингсмарш", Advance: "benedictus", Home: "Кингсмарш")],
+        ["G4_11_2"] = [
+            new(Search, 54, "Witness the Hooded One", "Наблюдайте за Скрытным", "witnessMentor",
+                "Дождитесь окончания сцены со Скрытным", Advance: "tribe"),
+            new(Search, 55, "Return to Kingsmarch", "Вернитесь в Кингсмарш", "returnTribe",
+                "Вернитесь в Кингсмарш", Advance: "tribe", Home: "Кингсмарш")],
+        ["G5_1"] = [
+            new(Siege, 4, "Free the Stranded Man", "Освободите распятого мужчину", "freeCedrus", "Освободите Седруса"),
+            new(Siege, 5, "Speak to Cedrus", "Поговорите с Седрусом", "talkCedrus", "Поговорите с Седрусом"),
+            new(Siege, 7, "Defeat Odyg, the Watch Sergeant", "Убейте Одига – сержанта дозора", "fightOdyg", "Победите Одига", Tile: "odyg"),
+            new(Siege, 9, "Enter the Hideaway", "Войдите в Укрытие", "enterHideaway", "Войдите в укрытие Седруса", Advance: "odyg")],
+        ["G5_3_1"] = [
+            new(Supply, 6, "Destroy the Roach Nests", "Уничтожьте тараканьи гнёзда", "nests", "Уничтожьте гнёзда на колесе"),
+            new(Supply, 7, "Speak to Elwynian", "Поговорите с Эльвиниен", "returnVial",
+                "Вернитесь к Эльвиниен за флаконом", Home: "Эльвиниен")],
+        ["G5_town"] = [
+            new(Supply, 7, "Speak to Elwynian", "Поговорите с Эльвиниен", "talkVial", "Поговорите с Эльвиниен", "Elwynian|ElwynianTownIntro"),
+            new(Supply, 8, "Take the Reward from Elwynian", "Заберите награду у Эльвиниен", "collectVial", "Заберите награду у Эльвиниен", "Elwynian|ElwynianTownIntro"),
+            new(Supply, 9, "Use the Molten One's Gift", "Используйте Дар Расплавленного", "otherSupply", "Используйте Дар Расплавленного"),
+            new(Supply, 11, "Drink the Mysterious Vial", "Испейте из Загадочного флакона", "drinkVial", "Выпейте загадочный флакон · +5% HP"),
+            new(Supply, 12, "Quest Complete", "Задание выполнено", "supplyEnd", Advance: "supplyClosed")],
+        ["G5_7"] = [
+            new(Siege, 25, "Speak to Innocence", "Поговорите с Невинностью", "innocence", "Поговорите с Невинностью", "InnocenceTemple"),
+            new(Siege, 26, "Enter the Hallowed Tombs", "Войдите на Освящённый погост", "enterTombs", "Войдите на Освящённый погост", Tile: "hallowed")],
+        ["G5_8_2"] = [
+            new("The Blighted", 10, "Pick up the Gemcrust Skull", "Подберите Череп с кристальной коркой", "takeSkull", "Подберите череп"),
+            new("The Blighted", 11, "Consume the Gemcrust Skull", "Поглотите Череп с кристальной коркой", "useSkull", "Разбейте череп · +40 духа"),
+            new("The Blighted", 12, "Speak to Elwynian", "Поговорите с Эльвиниен", "afterSkull", "Вернитесь к Эльвиниен", Advance: "blight", Home: "Эльвиниен")],
+        ["G5_11"] = [
+            new(Siege, 41, "Meet Elwynian in the Dining Room", "Встретьтесь с Эльвиниен в столовой", "meetDining",
+                "Найдите Эльвиниен в столовой", "ElwynianDominusBossArena", "dining"),
+            new(Siege, 42, "Place the Busts on the Plinths", "Поместите бюсты на постаменты", "placeBusts",
+                "Установите бюсты на постаменты", "KeySocket1|KeySocket2|KeySocket3|KeySocket4", "dining"),
+            new(Siege, 43, "Defeat Siro, the Tortured Beast", "Победите Сайро – истерзанного зверя", "fightSiro", "Победите Сайро", Tile: "dining"),
+            new(Siege, 44, "Enter the Undercroft", "Войдите в Подполье", "undercroft", "Войдите в Подполье")],
+        ["G5_13"] = [
+            new(Siege, 51, "Witness the Choosing Ceremony", "Наблюдайте за церемонией Выбора", "ceremony", "Дождитесь окончания церемонии"),
+            new(Siege, 52, "Reach the Sarcophagus", "Доберитесь до саркофага", "reachSarcophagus", "Подойдите к саркофагу", "CradleSarcophagus"),
+            new(Siege, 53, "Speak to Essie", "Поговорите с Эсси", "essie", "Поговорите с Эсси"),
+            new(Siege, 54, "Defeat Paulius, Protector of the Nine", "Победите Паулиуса – Защитника Девяти", "paulius"),
+            new(Siege, 55, "Investigate the Ancient Sarcophagus", "Осмотрите древний саркофаг", "sarcophagus", "Осмотрите саркофаг", "CradleSarcophagus"),
+            new(Siege, 56, "Speak to Innocence", "Поговорите с Невинностью", "cradleTalk", "Поговорите с Невинностью", "InnocenceCradle"),
+            new(Siege, 57, "Witness the Transference", "Наблюдайте за перемещением", "transference", "Дождитесь окончания переноса"),
+            new(Siege, 58, "Speak to the Hooded One", "Поговорите со Скрытным", "cradleMentor", "Поговорите со Скрытным", "HoodedMentorCradle"),
+            new(Siege, 59, "Speak to Innocence", "Поговорите с Невинностью", "finalInnocence", "Поговорите с Невинностью", "InnocenceCradle"),
+            new(Siege, 60, "Enter the Procession Hall", "Войдите в Шественную залу", "toProcession")],
+        ["G5_15"] = [
+            new(Siege, 68, "Open the Sea Gate", "Откройте морские ворота", "openSeaGate", "Откройте морские ворота рычагом", Tile: "square"),
+            new(Siege, 69, "Enter the Square of the Saviour", "Войдите в Сквер Спасителя", "enterSquare",
+                "Пройдите на площадь Спасителя", Tile: "square", Advance: "sicarius")],
+        ["G5_16"] = [
+            new(Siege, 73, "Witness Oriana and the Beast", "Наблюдайте за Орианой и Зверем", "witnessOriana",
+                "Дождитесь окончания сцены с Орианой и Зверем", Advance: "lumerius"),
+            new(Siege, 74, "Quest Complete", "Задание выполнено", "siegeEnd", "Переход в акт VI", Advance: "lumerius")],
+        ["G6_town"] = [
+            new(Edge, 1, "Speak to the Hooded One", "Поговорите со Скрытным", "introMentor",
+                "Поговорите со Скрытным", "HoodedMentorAct6TownStart"),
+            new(Edge, 2, "Enter the Corrupted Expanse", null, "enterExpanse")],
+        ["G6_2"] = Dream("Saving the Sekhema", "Asala", "Поговорите с Асалой", "sekhema", "cocoon1", "AsalaDreamRescue", "asala"),
+        ["G6_3"] = Dream("Saving the Thaumaturge", "Doryani", "Поговорите с Дориани", "dream", "cocoon2", "DoryaniDreamRescue", "thaumaturge"),
+        ["G6_4"] = Dream("Saving the Chieftain", "Tavakai", "Поговорите с Тавакаи", "chieftain", "cocoon3", "TavakaiDreamRescue", "tavakai"),
+        ["G6_5"] = [
+            new(Edge, 16, "Listen to Oriana", "Выслушайте Ориану", "listenOriana", "Выслушайте Ориану", Tile: "fractured"),
+            new(Edge, 17, "Defeat Oriana, the Fractured", null, "fightOriana", "Победите Ориану", Tile: "fractured"),
+            new(Edge, 17, "Locate the Beast", "Найдите Зверя", "findBeast", "Найдите Зверя в этом сне", Tile: "fractured"),
+            new(Edge, 18, "Enter the Domain of the Beast", "Войдите на Территорию Зверя", "enterDomain",
+                "Войдите во Владения Зверя · проверьте книгу +2", Tile: "domain", Advance: "fractured")],
+        ["G6_6_1"] = [
+            new(Edge, 20, "Enter the Nexus of Nightmare", "Войдите в Средоточие кошмара", "enterNexus", "Войдите в Нексус", Tile: "nexus")],
+        ["G6_6_2"] = [
+            new(Edge, 23, "Witness the Hooded One", "Наблюдайте за Скрытным", "beastWitness",
+                "Дождитесь окончания сцены со Скрытным", Advance: "beast"),
+            new(Edge, 24, "Speak to Doryani", "Поговорите с Дориани", "beastDoryani",
+                "Поговорите с Дориани", "DoryaniEndgameTransition", Advance: "beast"),
+            new(Edge, 26, "Travel to the Ziggurat Refuge", "Отправляйтесь в Убежище в зиккурате", "beastExit",
+                "Отправляйтесь в убежище Зиккурата", "AreaTransitionEndgameTown", Advance: "beast")]
+    };
+
+    private Step? _step;
+    private const string StagePrefix = "tracker-stage/";
+
+    // Only the stage identity survives a reload. Actor IDs and tile coordinates
+    // are always resolved in the new scene. Enter clears legs on area changes.
+    private void RestoreStage()
+    {
+        _step = Stages.GetValueOrDefault(_area)?.FirstOrDefault(s => _legs.Contains(StagePrefix + s.Key));
+    }
+
+    private bool ObserveStage(string title, string objective)
+    {
+        if (!Stages.TryGetValue(_area, out var choices)) return false;
+        foreach (var s in choices)
+        {
+            if (!string.Equals(title, s.Quest, StringComparison.OrdinalIgnoreCase) ||
+                !(string.Equals(objective, s.En, StringComparison.OrdinalIgnoreCase) ||
+                  string.Equals(objective, s.Ru, StringComparison.OrdinalIgnoreCase))) continue;
+            // The same Asala instruction occurs before and after the horn and Tor Gul.
+            if (s.Key is "closedAsala" or "afterStormFight" or "afterHorn" or "beforeDreadnought")
+            {
+                var wanted = Known("torgul") || _origin == "G2_9_2" ? "beforeDreadnought"
+                    : Known("ruby") || _step?.Key is "useHorn" or "sandstorm" ? "afterHorn"
+                    : Known("tower") || _origin == "G2_3" ? "afterStormFight" : "closedAsala";
+                if (s.Key != wanted) continue;
+            }
+            // The first conversation with Elwynian predates the Cisterns.
+            if (s.Key == "talkVial" && !Known("G5_3_1")) return true;
+            if (s.Quest == Supply && Known("supplyClosed")) return true;
+            if (s.Key == "presentAlva" && !Known("doryani")) return true;
+            // Makoru appears before Arastas and again before departing for Oriath.
+            if (s.Key == "mapMakoru" && Known("tribe")) continue;
+            if (s.Key is "toOriath" or "finalMentor" && !Known("tribe")) return true;
+            if (s.Key == "toZarka" && CanBoard) return true;
+            if (s.Key is "introMentor" or "enterExpanse" && Known("G6_1")) return true;
+            if (s.Key == "nextIsland" && _step?.Key is not ("islandTalk" or "islandWitness")) return true;
+            if (_step is { } prior)
+            {
+                if (s.Key == "cradleTalk" && prior.Key == "cradleMentor") continue;
+                if (prior.Quest == s.Quest && prior.Order >= s.Order) return true;
+                _legs.Remove(StagePrefix + prior.Key);
+            }
+            _step = s;
+            _legs.Add(StagePrefix + s.Key);
+            if (s.Advance != null) _passed.Add(s.Advance);
+            if (s.Key == "toDeshar") _passed.Add("desharOpen");
+            if (s.Key == "enterExpanse") _legs.Add("dreamMentor");
+            if (s.Key == "enterGrotto") _passed.UnionWith(["seal1", "seal2", "seal3"]);
+            if (s.Key == "returnCore") _passed.UnionWith(["sanctum", "barrens"]);
+            if (s.Key is "townRisu" or "townAsala" or "toTraitor") _passed.Add("closedGates");
+            if (s.Key == "stormReturn") _legs.Remove("atTower");
+            if (s.Key == "toArastas") _passed.Add("arastasOpen");
+            if (s.Key is "talkRescue" or "openCocoon")
+            {
+                var oldBranch = _area switch { "G6_2" => "asala", "G6_3" => "thaumaturge", _ => "tavakai" };
+                _passed.Remove(oldBranch);
+            }
+            if (s.Key is "firstMap" or "toMawdun" or "exitMawdun" or "toHalani" or "toTraitor" or "toDreadnought" or "toDeshar")
+                _legs.UnionWith(["risu", "asalaCamp", "zarka"]);
+            if (s.Key is "openCocoon" or "talkRescue")
+            {
+                var branch = _rules.Single(r => r.Destination == "G6_1").Key;
+                _passed.Remove(branch);
+                _reached.Remove(branch);
+            }
+            if (s.Key == "rescued")
+                _passed.Add(_rules.Single(r => r.Destination == "G6_1").Key);
+            if (s.Key is "sarcophagus" or "openSeaGate" or "enterSquare" or "rescueAlva" or "toAggorat" ||
+                s.Quest == "The City of Seven Waters")
+            {
+                _legs.Remove(Fighting);
+                _legs.Add(Defeated);
+            }
+            _current = _nearby = null;
+            _pendingTransition = null;
+            SaveProgress();
+            return true;
+        }
+        return false;
+    }
+
+    internal static bool StageInteraction(string name) =>
+        SealSwitch(name) || NameMatches(name, "Risu") || NameMatches(name, "KeySocket1") ||
+        NameMatches(name, "KeySocket2") || NameMatches(name, "KeySocket3") || NameMatches(name, "KeySocket4");
+
+    private bool WantsStage(string metadata)
+    {
+        if (_step == null) return false;
+        foreach (var name in _step.Names)
+            if (NameMatches(metadata, name)) return true;
+        return _step?.Key == "activeSeals" && SealSwitch(metadata);
+    }
+
+    private static bool SealSwitch(string name) => NameMatches(name, "TitanValley_Switch")
+        || NameMatches(name, "TitanValley_Switch2") || NameMatches(name, "TitanValley_Switch3");
+
+    private bool StageActive => _step is { Hint: not null } s && s.Key switch
+    {
+        "fightOdyg" => !Known("odyg"),
+        "takeRuby" => !Known("ruby"),
+        "takeCore" or "reachCore" or "generators" or "zicoatl" => !Known("VaalSoulGem"),
+        "takeIdol" => !Known("ZigguratDoorKey"),
+        "fightOriana" or "findBeast" or "listenOriana" => !_passed.Contains("fractured"),
+        "takeWater" or "waitWater" or "talkWater" or "freeWater" => !Known("EssenceOfTheWaterGod"),
+        "takeSkull" => !Known("SpiritDraught3"),
+        "returnRunes" => !Known("spikes"),
+        _ => true
+    };
+
+    private Goal? StageGoal(Step s, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
+    {
+        if (s.Key is "takeCore" or "takeIdol" or "takeWater" or "takeSkull" or "fightOriana" or "findBeast" &&
+            VisibleGoal(player, entities) is { } signal) return signal;
+
+        if (s.Key == "activeSeals")
+        {
+            // The tracker does not say which seal is left. Proximity is useful
+            // for choosing approaches, never for overriding an active seal step.
+            var switches = entities.Where(e => e.Grid != Vec.Zero && SealSwitch(e.Metadata)
+                && !e.Opened && !e.IconComplete && e.CanTarget == true).ToArray();
+            if (switches.Length > 0) return Signal(switches.MinBy(e => Vec.DistanceSquared(e.Grid, player)), s.Key, s.Hint!);
+            return _rules.Where(r => r.Key is "seal1" or "seal2" or "seal3" && !Known(r.Key))
+                .SelectMany(r => marks.Where(m => TileMatches(r, m)).Select(m => new Goal(r, "t:" + m.Key, m.Center)))
+                .MinBy(g => Vec.DistanceSquared(player, g.Grid));
+        }
+
+        if (s.Names.Length != 0)
+        {
+            foreach (var name in s.Names)
+            {
+                Dot? best = null;
+                foreach (var e in entities)
+                {
+                    if (e.Grid == Vec.Zero || !NameMatches(e.Metadata, name)) continue;
+                    if (s.Key == "placeBusts" && (e.Opened || e.IconComplete || e.CanTarget != true)) continue;
+                    if (s.Key == "freeRisu" && name == "Risu" && e.CanTarget == false) continue;
+                    if (best == null || Vec.DistanceSquared(player, e.Grid) < Vec.DistanceSquared(player, best.Value.Grid))
+                        best = e;
+                }
+                if (best is { } actor) return Signal(actor, s.Key, s.Hint!);
+            }
+        }
+        if (s.Tile != null && _rules.FirstOrDefault(r => r.Key == s.Tile) is { } rule)
+        {
+            var candidates = marks.Where(m => TileMatches(rule, m)).Take(2).ToArray();
+            if (candidates is [var m])
+                return new(rule with { Key = s.Key, Hint = s.Hint, Stage = TravelStage }, "t:" + m.Key, m.Center);
+        }
+        return null;
+    }
+}

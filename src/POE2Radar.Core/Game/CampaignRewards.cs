@@ -8,31 +8,18 @@ public sealed partial class CampaignGuide
         "G2_1" => !CanBoard,
         "G1_town" => !RequirementKnown("Lute") || !RequirementKnown("CraftingBenchTools"),
         "G1_13_2" => !RequirementKnown("CraftingBenchTools") || !Known(LeitisRescued),
-        "G4_town" or "G4_11_1b" => !RequirementKnown("GreatWhiteOneDrop") && !Known("KaomTotem"),
-        _ => false
+        "G4_11_1b" => !RequirementKnown("GreatWhiteOneDrop") && !Known("KaomTotem"),
+        _ => Stages.ContainsKey(_area)
     };
 
-    // Match exact English tracker steps in their campaign area.
+    // Match exact tracker steps in their campaign area.
     // These are directions, never inventory entries or proof of a hand-in.
     public void ObserveQuestStep(string quest, string objective)
     {
         if (!IsCampaign) return;
-        if (_area == "G2_1" && quest is "Earning Passage" or "Плата за проезд")
-        {
-            var step = objective switch
-            {
-                "Speak to Zarka" or "Поговорите с Заркой" => RathDown,
-                "Enter the Ardura Caravan" or "Взойдите на караван Ардура" => CaravanOpen,
-                _ => null
-            };
-            if (step != null && _passed.Add(step)) SaveProgress();
-            return;
-        }
-        if (_area == "G1_7" && quest == "The Mysterious Shade" && objective == "Bring Count Lachlann's Ring to Una")
-        {
-            if (_reached.Add("lachlann")) SaveProgress();
-            return;
-        }
+        quest = QuestTitles.GetValueOrDefault(quest.Trim(), quest.Trim());
+        objective = objective.Trim();
+        if (ObserveStage(quest, objective)) return;
         if (_area == "G1_4")
         {
             ObserveTreeStep(quest, objective);
@@ -42,21 +29,21 @@ public sealed partial class CampaignGuide
         {
             // Tracker can recover a missed death. A lagging kill instruction
             // cannot override a directly observed corpse in this instance.
-            if (objective is "Enter the logging encampment" or "Open the Passive Skill Screen" or "Spend your Passive Skill Point")
+            if (objective is "Enter the logging encampment" or "Войдите в лагерь" or "Open the Passive Skill Screen" or "Spend your Passive Skill Point")
                 _legs.Add("local/millerExit");
-            else if (objective is "Kill the Bloated Miller and end his rage" or "Search for the Miller and find safety in Clearfell")
+            else if (objective is "Kill the Bloated Miller and end his rage" or "Убейте Раздувшегося мельника" or "Search for the Miller and find safety in Clearfell")
                 _legs.Remove("local/millerExit");
             return;
         }
         if (_area == "G1_13_2" && quest == "The Trail of Corruption")
         {
-            if (objective is "Talk to Leitis" or "Talk to Leitis in Clearfell" or
+            if (objective is "Talk to Leitis" or "Поговорите с Лейтис" or "Talk to Leitis in Clearfell" or "Поговорите с Лейтис в Клирфелле" or
                 "You have freed the Executioner's prisoner. Talk to her." or
                 "You have freed Leitis and she has returned to Clearfell. Return to Clearfell and speak to her.")
             {
                 if (_passed.Add(LeitisRescued)) SaveProgress();
             }
-            else if (objective is "Free the Prisoner" or "The Executioner had an imprisoned woman nearby. Free her.")
+            else if (objective is "Free the Prisoner" or "Освободите пленницу" or "The Executioner had an imprisoned woman nearby. Free her.")
             {
                 _legs.Remove(Fighting);
                 if (_legs.Add(Defeated)) SaveProgress();

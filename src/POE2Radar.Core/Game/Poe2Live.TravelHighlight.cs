@@ -86,6 +86,12 @@ public sealed partial class Poe2Live
         }
         var control = VisibleUiChild(panel, "map_control", 0);
         if (control == 0) return null;
+        // The Desert Map uses the WorldScreen tree. TravelAvailable describes
+        // waypoint unlocks, not the caravan destinations on the Travel screen.
+        var header = VisibleUiChild(panel, "header", -1);
+        var title = VisibleUiChild(header, "title_label", -1);
+        bool expedition = cue.Expedition && title != 0 && VisibleUiChild(header, "act_buttons_layout", -1) == 0 &&
+            ReadStdWString(title + Ui.Text).Trim() is "Travel" or "Путешествие";
         TravelHighlight? selected = null;
         foreach (var canvas in VisibleUiChildren(control))
         {
@@ -95,7 +101,7 @@ public sealed partial class Poe2Live
             foreach (var marker in VisibleUiChildren(layer))
             {
                 if (!_reader.TryReadStruct<uint>(marker + Ui.Flags, out var flags) || (flags & Interactive) == 0 ||
-                    !_reader.TryReadStruct<byte>(marker + TravelAvailable, out var unlocked) || unlocked != 1) continue;
+                    !_reader.TryReadStruct<byte>(marker + TravelAvailable, out var unlocked) || !(unlocked == 1 || expedition && unlocked == 0)) continue;
                 var row = Ptr(marker + AreaRow);
                 if (row == 0 || _reader.ReadStringUtf16(Ptr(row + Poe2.AreaInfo.Code), 64) != cue.Area) continue;
                 // Waypoint marker positions are already absolute, unlike the nested HUD button.

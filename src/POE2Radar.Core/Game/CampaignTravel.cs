@@ -34,7 +34,7 @@ public sealed partial class CampaignGuide
             "G1_town" => ["AreaTransition_Animate", "Renly", "Una", "Waypoint", "MultiplexPortal"],
             "G2_1" => ["MarakethVastiriOutskirts", "AreaTransition_Animate"],
             "G2_town" => ["MarakethMatriarchWalk", "MarakethMatriarchCouncil", "RisuCouncil",
-                "MarakethMystic", "HoodedMentorReveal", "ExitTransition", "Waypoint", "MultiplexPortal"],
+                "MarakethMystic", "HoodedMentorReveal", "MapTable", "ExitTransition", "Waypoint", "MultiplexPortal"],
             "G2_3" => ["MultiplexPortal", "AreaTransition_Animate", "MarakethMatriarchGate"],
             "G2_6" => ["MedallionUI"],
             "G3_4" => ["SnakeLadyPotionChest"],
@@ -48,7 +48,7 @@ public sealed partial class CampaignGuide
             "G3_5" => ["ChaosTempleTransition"],
             "G3_10_Airlock" => ["AreaTransition_Animate", "DoorUltimatum", "Waypoint"],
             "G3_10" => ["DoorUltimatum", "UltimatumRewardChest"],
-            "G4_town" => ["BoatCaptainFemale", "LilyRothsCrewBrawnTownCaptain", "MultiplexPortal", "Dannig", "Waypoint"],
+            "G4_town" => ["BoatCaptainFemale", "BoatCaptainFemaleTavakaiDefeated", "LilyRothsCrewBrawnTownCaptain", "MultiplexPortal", "Dannig", "Waypoint"],
             "G4_2_2" => ["CaptainRothBoss", "TujenJourneysEndSummon", "ArenaQuestPortal", "JourneyEndAfflictionDemonBoss"],
             "G4_1_1" => ["ArenaBeastBoss", "AreaTransition_Animate"],
             "G4_1_2" => ["GoblinGiantBoss"],
@@ -206,7 +206,7 @@ public sealed partial class CampaignGuide
             return south.Id == 0 ? null : Point(south, "southExit");
         }
 
-        if (ResumeFromTown)
+        if (ResumeFromTown && _step?.Key is not ("toMawdun" or "toHalani" or "toTraitor" or "toDeshar" or "toDreadnought" or "toArastas" or "toNgakanu" or "toOriath"))
         {
             var destination = ReturnWaypoint(_origin);
             var reminder = _area == "G5_town" ? Hideaway() : null;
@@ -325,25 +325,35 @@ public sealed partial class CampaignGuide
                     return Portal("ворота Халани");
                 if (_origin == "G2_5_2" && Known("G2_4_1") && !Known("water"))
                     return Point(Find("Waypoint"), "backKeth", "Путевая точка → Кет");
-                if (!_legs.Contains("zarka") && (_held.Contains("EssenceOfTheWaterGod") || _held.Contains("MastodonTusks"))
+                if (!_legs.Contains("zarka") && (_held.Contains("EssenceOfTheWaterGod") || _held.Contains("MastodonTusks")
+                    || _origin == "G2_4_3" && Known("water"))
                     && Point(Find("MarakethMystic"), "zarka", "Зарка → карта каравана", 23) is { } mystic)
                     return mystic;
-                if (_origin == "G2_10_2" && Known("rudja") &&
+                if (_origin == "G2_10_2" && Known("rudja") && CaravanDestination().Code == "G2_2" &&
                     Point(Find("RisuCouncil"), "risu", "Рису → Путь предателя", 23) is { } risu)
                     return risu;
                 if (_origin == "G2_1" &&
                     Point(Find("MarakethMatriarchWalk") ?? Find("MarakethMatriarchCouncil"), "asalaCamp", "Асала → карта каравана", 23) is { } asala)
                     return asala;
-                if (Tile("caravan_front_01") is not { } front) return null;
-                // Multiple destinations share an exit position. This is the departure
-                // point, not evidence for the location of a map control.
-                var exits = _anchors.Values.Where(a => a.Name == "ExitTransition" &&
-                    Vec.Distance(a.Grid, front.Center) <= 92).DistinctBy(a => a.Grid).Take(2).ToArray();
-                return exits.Length == 1
-                    ? Point(exits[0], "caravanMap", "Выход каравана · карта → " + CaravanDestination().Name)
-                    : null;
+                if (AwaitingHorn)
+                    return Point(Find("MarakethMystic"), "hornZarka", "Зарка → рог Вастири");
+                var destination = CaravanDestination();
+                var table = Find("MapTable");
+                // Many inactive exits share a position. Only a live, enabled exit for
+                // the requested area can replace the table. Never cache this decision.
+                if (_step?.Key == "exitMawdun" || _departure == destination.Code)
+                {
+                    var exits = entities.Where(e => NameMatches(e.Metadata, "ExitTransition") &&
+                        e.CanTarget == true && e.Grid != Vec.Zero).DistinctBy(e => e.Grid).Take(2).ToArray();
+                    if (exits is [var exit])
+                        return Signal(exit, "caravanExit", "Выйдите из каравана → " + destination.Name);
+                    if (_step?.Key == "exitMawdun") return null;
+                }
+                var direction = "Карта пустыни → " + destination.Name;
+                return Point(table, "caravanMap", direction)
+                    ?? Mark("caravan_front_01", "caravanMap", direction);
 
-            case "G2_3a": return Point(Find("AreaTransition_Animate"), "caravanReturn");
+            case "G2_3a": return Point(Find("AreaTransition_Animate"), "caravanReturn", AreaHint(null));
             case "G2_13":
                 if (Find("MultiplexPortal") != null || _origin == "Sanctum_1_Foyer_3") return null;
                 if (_legs.Add("trialArrival") && _origin.StartsWith("Sanctum_", StringComparison.Ordinal) &&
@@ -364,7 +374,7 @@ public sealed partial class CampaignGuide
                 }
                 return Point(Find("SanctumEntranceTransition"), "sekhemaEntry") ?? Mark("GrandEntrance", "sekhemaDoor");
             case "G2_7":
-                if (_passed.Contains("ruby") || marks.Count != 0) return null;
+                if (Known("titanDown") || _passed.Contains("ruby") || marks.Count != 0) return null;
                 return Point(Find("TitanBoss"), "zalmarath", entities.Any(e => NameMatches(e.Metadata, "TitanBoss") && e.IsAlive)
                     ? "Залмарат → огненный рубин" : "Залмарат · последняя позиция");
 
@@ -456,7 +466,9 @@ public sealed partial class CampaignGuide
                 return null;
 
             case "G4_town":
-                if (Known("G_Endgame_Town") || Known("tribe")) return null;
+                if (Known("G_Endgame_Town")) return null;
+                if (Known("tribe") && RequirementKnown("GreatWhiteOneDrop") && !Known("kaimana") && !Known("KaomTotem"))
+                    return null;
                 if (_origin == "G4_7" && _legs.Contains("viaPortal") && !Known("shrike"))
                     return Portal("остров Шрайк");
                 if (DarkMistsPending)
@@ -467,10 +479,13 @@ public sealed partial class CampaignGuide
                     return Portal("Dark Mists");
                 }
                 if (Tile("KalguurShip_Town_01_ghost") is not { } ship) return null;
-                var captain = Find("LilyRothsCrewBrawnTownCaptain", ship.Center, 138)
-                    ?? Find("BoatCaptainFemale", ship.Center, 138);
-                return Point(captain, "captain", "Капитан · " + Kingsmarch())
-                    ?? Mark("KalguurShip_Town_01_ghost", "ship", "К причалу · " + Kingsmarch());
+                var captain = Known("tribe") ? Find("BoatCaptainFemaleTavakaiDefeated", ship.Center, 138)
+                    : Find("LilyRothsCrewBrawnTownCaptain", ship.Center, 138) ?? Find("BoatCaptainFemale", ship.Center, 138);
+                var voyage = _step?.Key is "introMakoru" or "mapMakoru" ? "Поговорите с Макору"
+                    : _step?.Key == "talkRhodri" ? "Поговорите с Родри"
+                    : "Поговорите с капитаном → отплыть в " + IslandDestination().Name;
+                return Point(captain, "captain", voyage)
+                    ?? Mark("KalguurShip_Town_01_ghost", "ship", "К причалу · " + voyage);
             case "G4_2_2":
                 if (_held.Contains("Verisium") && !Known("VerisiumSpikes")) return null;
                 if (Known("JourneyEndAfflictionDemonBoss") || Known("darkMists") || Known("BlindBeastSkillBook")) return null;

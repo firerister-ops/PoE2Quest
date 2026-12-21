@@ -11,7 +11,7 @@
     <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
   </PropertyGroup>
   <ItemGroup Condition="'$(Configuration)' == 'Quest'">
-    <Compile Remove="Program.cs;CampaignPersistenceChecks.cs;FreythornChecks.cs;HuntingExitChecks.cs" />
+    <Compile Remove="Program.cs;CampaignPersistenceChecks.cs;TrackerChecks.cs;FreythornChecks.cs;HuntingExitChecks.cs" />
     <ProjectReference Include="../src/POE2Radar.Overlay/POE2Radar.Overlay.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(Configuration)' != 'Quest'">

@@ -1,20 +1,51 @@
 namespace POE2Radar.Core.Game;
 
 /// <summary>A null area denotes the HUD portal button. Otherwise match a visible WorldArea code.</summary>
-public readonly record struct CampaignCue(string? Area, string Label);
+public readonly record struct CampaignCue(string? Area, string Label, bool Expedition = false);
 
 public sealed partial class CampaignGuide
 {
+    internal bool InCaravan => _area == "G2_town";
+    private string? _departure;
+
+    public void ObserveCaravanExit(IEnumerable<string> labels)
+    {
+        _departure = null;
+        if (_area != "G2_town") return;
+        var (code, name) = CaravanDestination();
+        var english = ZoneGuide.Shared.Area(code)?.Name;
+        if (labels.Any(label => label == english || label == name)) _departure = code;
+    }
+
+    private bool AwaitingHorn => Known("ruby") && !Known("desharOpen") && !Known("G2_8")
+        && !Known("torgul") && !Known("G2_12");
+
     private (string Code, string Name) CaravanDestination()
     {
+        if (_step?.Key is "firstMap" or "toMawdun" or "exitMawdun") return ("G2_10_1", "Каменоломня Маудун");
+        if (_step?.Key == "toTraitor") return ("G2_2", "Путь предателя");
+        if (_step?.Key == "toHalani") return ("G2_3a", "Ворота Халани");
         if (Known("torgul")) return ("G2_12", "Дредноут");
         if (Known("ruby")) return ("G2_8", "Дешар");
         if (Known("water")) return ("G2_6", "Долина титанов");
         if (Known("tusks")) return ("G2_4_1", "Кет");
         if (Known("tower")) return ("G2_5_1", "Земли мастодонтов");
-        if (Known("rudja")) return ("G2_2", "Путь предателя");
-        if (_origin == "G2_1" && !Known("G2_3a") && !Known("G2_10_1")) return ("G2_3a", "Ворота Халани");
+        if (Known("rudja")) return Known("G2_3a") || Known("closedGates") || Known("G2_2")
+            ? ("G2_2", "Путь предателя") : ("G2_3a", "Ворота Халани");
         return ("G2_10_1", "Каменоломня Маудун");
+    }
+
+    private (string Code, string Name) IslandDestination()
+    {
+        if (Known("tribe")) return ("G5_1", "Ориат");
+        if (Known("benedictus")) return ("G4_11_1b", "Нгакану");
+        if (Known("arastasOpen")) return (Known("G4_8a") ? "G4_8b" : "G4_8a", "Арастас");
+        if (!Known("G4_2_2")) return ("G4_2_1", "Кедж-Бей");
+        if (!Known("G4_4_3")) return ("G4_4_1", "Око Хинекоры");
+        if (!Known("siren")) return ("G4_3_1", "Вакапану");
+        if (!Known("prisoner")) return ("G4_5_1", "Тюрьма");
+        if (!Known("shrike")) return ("G4_7", "Остров Шрайк");
+        return (Known("G4_8a") ? "G4_8b" : "G4_8a", "Арастас");
     }
 
     public CampaignCue? TravelCue()
@@ -23,23 +54,21 @@ public sealed partial class CampaignGuide
         static CampaignCue Map(string code, string name) => new(code, "Сюда · " + name);
         static CampaignCue Home(string reason) => new(null, "В город · " + reason);
 
+        if (StageActive) return _step?.Home is { } reason ? Home(reason) : null;
+
         // Menu destinations follow the selected leg. Never pick an arbitrary open map node.
         var key = _current?.Rule.Key;
         if (key == "resumeWaypoint" && ReturnWaypoint(_origin) is { } zone) return Map(_origin, zone);
         if (key == "caravanMap")
         {
             var destination = CaravanDestination();
-            return Map(destination.Code, destination.Name);
+            return Map(destination.Code, destination.Name) with { Expedition = true };
         }
+        if (_step?.Key is "introMakoru" or "mapMakoru" or "talkRhodri") return null;
         if (key is "captain" or "ship" or "islandCaptain")
         {
-            if (Known("benedictus")) return Map("G4_11_1b", "Нгакану");
-            if (!Known("G4_2_2")) return Map("G4_2_1", "Кедж-Бей");
-            if (!Known("G4_4_3")) return Map("G4_4_1", "Око Хинекоры");
-            if (!Known("siren")) return Map("G4_3_1", "Вакапану");
-            if (!Known("prisoner")) return Map("G4_5_1", "Тюрьма");
-            if (!Known("shrike")) return Map("G4_7", "Остров Шрайк");
-            return Map(Known("G4_8a") ? "G4_8b" : "G4_8a", "Арастас");
+            var island = IslandDestination();
+            return Map(island.Code, island.Name) with { Expedition = true };
         }
         if (key != null) return key switch
         {
@@ -59,6 +88,8 @@ public sealed partial class CampaignGuide
         {
             "G1_5" when _passed.Contains("rust") && !Known("spikes") => Home("Ренли"),
             "G1_15" when _passed.Contains("count") => Home("Незнакомец"),
+            "G2_12" when _passed.Contains("jamanra") => Home("Скрытный"),
+            "G2_9_2" when _passed.Contains("torgul") => Home("Асала"),
             "G2_1" when AfterRath && !CanBoard => Home("Зарка"),
             "G2_10_2" when _passed.Contains("rudja") && !Known("G2_2") => Home("Рису"),
             "G2_5_2" when _held.Contains("MedallionHyenaClan") && _held.Contains("MedallionSerpentClan")

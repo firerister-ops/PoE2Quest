@@ -463,7 +463,8 @@ public sealed partial class Poe2Live
                 poi, ReadReaction(entity), rarity, opened, iconComplete, mods, itemArt, itemIdentified, itemName)
             {
                 CanTarget = includeMetadata != null && (CampaignGuide.IsTreeStake(meta) || CampaignGuide.IsDruid(meta)
-                    || CampaignGuide.IsLeitis(meta)
+                    || CampaignGuide.IsLeitis(meta) || CampaignGuide.StageInteraction(meta)
+                    || meta.EndsWith("/ExitTransition", StringComparison.Ordinal)
                     || meta == "Metadata/MiscellaneousObjects/AreaTransition_Animate"
                     || checkpointPlayer is { } pos && System.Numerics.Vector2.DistanceSquared(pos, g) <= 23 * 23
                         && CampaignGuide.CheckpointKind(meta, out _))

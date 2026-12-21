@@ -12,6 +12,8 @@ public sealed partial class Poe2Live
     {
         if (!guide.NeedsTrackedReturns || Environment.TickCount64 < _nextTrackerRead) return;
         _nextTrackerRead = Environment.TickCount64 + 2000;
+        if (guide.InCaravan)
+            guide.ObserveCaravanExit(ScanLootLabels(state).Select(label => label.Text.Trim()));
         var root = Ptr(state + Poe2.InGameState.UiRoot);
         if (root == 0) return;
 

@@ -30,7 +30,7 @@ public sealed partial class CampaignGuide
     private volatile bool _suppressed;
     private const float Near = 17; // half diagonal of a 23x23 tile, in grid cells
 
-    public string? ObjectiveKey => (_current ?? _nearby)?.Rule.Key;
+    public string? ObjectiveKey => (_current ?? _nearby)?.Rule.Key ?? (StageActive ? _step!.Key : null);
     public Action<string, Exception>? ProgressError { get; set; }
 
     // Fixed objects and the last known enemy position within this visit.
@@ -89,7 +89,7 @@ public sealed partial class CampaignGuide
     public bool IsCampaign => _inArea && CampaignArea(_area);
     private static bool CampaignArea(string area) => area is "G_Endgame_Town" or ['G', >= '1' and <= '6', '_', ..];
 
-    public bool Active => _inArea && (_rules.Length > 0 || _travelNames.Length > 0) && (_progressDirectory is null || _character.Length > 0);
+    public bool Active => _inArea && (_step != null || _rules.Length > 0 || _travelNames.Length > 0) && (_progressDirectory is null || _character.Length > 0);
     private string? Rescue => _area switch
     {
         "G6_2" => "AsalaDreamRescue", "G6_3" => "DoryaniDreamRescue",
@@ -111,7 +111,9 @@ public sealed partial class CampaignGuide
         "G4_3_1" => ("GreatWhiteOne", "shark"),
         "G6_5" => ("CountessDreamBoss", "fractured"),
         "G2_10_2" => ("RudjaDreadEngineer", "rudja"),
-        "G2_7" => ("TitanBoss", "ruby"),
+        "G2_7" => ("TitanBoss", "titanDown"),
+        "G2_9_2" => ("GiantSkeletonSnakeBoss_", "torgul"),
+        "G2_12" => ("PerennialKing", "jamanra"),
         "G4_3_2" => ("SirenBoss", "siren"),
         "G4_11_2" => ("KaruiCaptainBoss_3", "tribe"),
         "G6_6_2" => ("TheBeastPhase3", "beast"),
@@ -120,13 +122,13 @@ public sealed partial class CampaignGuide
 
     private const string Miller = "SwollenMillerBoss";
     private bool _fighting;
-    public bool UsesEntities => Active && (CanUseCheckpoints || _area == "G1_1" || _encounter != null || _drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
+    public bool UsesEntities => Active && (_step != null || CanUseCheckpoints || _area == "G1_1" || _encounter != null || _drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
     public bool WantsEntity(string metadata)
     {
         if (CanUseCheckpoints && CheckpointKind(metadata, out _)) return true;
         if (_area == "G1_1") return NameMatches(metadata, Miller);
         if (_area == "G1_4" && IsTreeStake(metadata)) return true;
-        if (WantsEncounter(metadata)) return true;
+        if (WantsStage(metadata) || WantsEncounter(metadata)) return true;
         if (metadata == WorldItem) return _drops != null || _area == "G1_7";
         // A dropped signet proves the kill even on the speed route that skips picking it up.
         if (IsCampaignItem(metadata)) return _drops?.ContainsKey(Path.GetFileName(metadata)) == true ||
@@ -154,7 +156,9 @@ public sealed partial class CampaignGuide
         }
         if (_character == character && _league == league) return true;
         SaveProgress();
+        _departure = null;
         _character = character;
+        _step = null;
         _druidArena = null;
         _league = league;
         _passed.Clear();
@@ -215,6 +219,8 @@ public sealed partial class CampaignGuide
                     _freythornCompleted.UnionWith(ritual.Completed);
                 }
                 _visited.UnionWith(saved.Visited ?? []);
+                // Previous builds retired these local goals on approach alone.
+                _reached.ExceptWith(["torgul", "jamanra", "ruby", "fractured"]);
                 // Old saves counted the tree tile as a completed interaction.
                 if (_reached.Remove("tree") && _visited.Contains("G1_7")) _passed.Add("tree");
                 _items.UnionWith(saved.Items ?? []);
@@ -315,6 +321,10 @@ public sealed partial class CampaignGuide
         }
         if (area is "G6_5" or "G6_6_1" or "G6_6_2" or "G_Endgame_Town")
             _passed.UnionWith(["asala", "thaumaturge", "tavakai"]);
+        // The first complete bag snapshot in town can arrive after the first
+        // navigation tick. An island approach did not turn in a still-held fin.
+        if (area == "G4_town" && _area == "G4_11_1b" && _legs.Contains("islandFinHeld"))
+            _reached.Remove("kaimana");
         _held.Clear();
         ResetRewardEvidence();
         _nearby = null;
@@ -336,6 +346,7 @@ public sealed partial class CampaignGuide
                 || key.StartsWith("door/", StringComparison.Ordinal) || key.StartsWith("local/", StringComparison.Ordinal));
         }
         _anchors.Clear();
+        _departure = null;
         _area = area;
         _instance = instance;
         _inArea = true;
@@ -366,6 +377,7 @@ public sealed partial class CampaignGuide
         _drops = Drops.GetValueOrDefault(area);
         _encounter = Encounters.GetValueOrDefault(area);
         ConfigureTravel();
+        RestoreStage();
         foreach (var r in _rules)
             if (r.Selector == "tile") _tileNames.Add(r.Match);
         SaveProgress();
@@ -453,6 +465,15 @@ public sealed partial class CampaignGuide
                             _reached.Add(rule.Key);
         }
         ObserveTravel(player, entities);
+        if (StageActive)
+        {
+            _current = StageGoal(_step!, player, marks, entities);
+            _pendingTransition = null;
+            _nearby = null;
+            ObjectiveText = _step!.Hint;
+            SaveProgress();
+            return _current?.Id;
+        }
         // A checkpoint reload can change InstanceSequence before the druid respawns.
         // Carry only the arena identity, never a previous entity ID or position.
         if (_area == "G1_6" && _druidArena != null && !_legs.Contains(Fighting) && marks.Count != 0)
@@ -663,7 +684,7 @@ public sealed partial class CampaignGuide
                 // until both items leave, even across repeated inventory polls.
                 return current.Id;
             }
-            else if (current.Rule.Key == "crowbell")
+            else if (current.Rule.Key is "crowbell" or "torgul" or "jamanra" or "fractured" or "ruby")
             {
                 // Starting the encounter does not complete it. Wait for the living boss.
                 return current.Id;
@@ -792,6 +813,8 @@ public sealed partial class CampaignGuide
 
     private bool Done(Rule rule) => RewardObserved(rule.Key) || rule.Key switch
     {
+        "vial" when Known("supplyClosed") => true,
+        "ruby" when Known("titanDown") => true,
         "draven" or "asinia" or "gate" when _area == "G1_7" && RequirementKnown("lachlann") => true,
         "mausoleum" when Known("draven") => true,
         "tomb" when Known("asinia") => true,

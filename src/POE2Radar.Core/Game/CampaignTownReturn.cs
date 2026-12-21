@@ -21,7 +21,7 @@ public sealed partial class CampaignGuide
             "G2_3" => _legs.Contains("returnGate") || !Known("tower"),
             "G2_10_2" => !Known("rudja"),
             "G2_5_2" => !Known("MastodonTusks"),
-            "G2_4_3" => !Known("EssenceOfTheWaterGod"),
+            "G2_4_3" => !Known("EssenceOfTheWaterGod") && !Known("water"),
             "G2_7" => !Known("ruby"),
             "G2_9_2" => !Known("torgul"),
             "G2_12" => !Known("jamanra"),
