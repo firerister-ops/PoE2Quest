@@ -30,7 +30,7 @@ public sealed partial class CampaignGuide
     private volatile bool _suppressed;
     private const float Near = 17; // half diagonal of a 23x23 tile, in grid cells
 
-    public string? ObjectiveKey => (_current ?? _nearby)?.Rule.Key ?? ActiveStage?.Key;
+    public string? ObjectiveKey => InTrial ? null : (_current ?? _nearby)?.Rule.Key ?? ActiveStage?.Key;
     public Action<string, Exception>? ProgressError { get; set; }
 
     // Fixed objects and the last known enemy position within this visit.
@@ -86,6 +86,7 @@ public sealed partial class CampaignGuide
     }
 
     internal string Character => _character;
+    public bool InTrial { get; private set; }
     public bool IsCampaign => _inArea && CampaignArea(_area);
     private static bool CampaignArea(string area) => area is "G_Endgame_Town" or ['G', >= '1' and <= '6', '_', ..];
 
@@ -125,6 +126,7 @@ public sealed partial class CampaignGuide
     public bool UsesEntities => Active && (_step != null || CanUseCheckpoints || _area == "G1_1" || _encounter != null || _drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
     public bool WantsEntity(string metadata)
     {
+        if (InTrial) return false;
         if (CanUseCheckpoints && CheckpointKind(metadata, out _)) return true;
         if (_area == "G1_1") return NameMatches(metadata, Miller);
         if (_area == "G1_4" && IsTreeStake(metadata)) return true;
@@ -287,6 +289,24 @@ public sealed partial class CampaignGuide
 
     public void Enter(string area, uint instance)
     {
+        // Remember the unlocked destination, not a completed trial. Keep the
+        // campaign area, its origin and its quest step across rooms and relogs.
+        string? trial = area switch
+        {
+            "G2_13" => "G2_13",
+            "G3_10_Airlock" or "G3_10" => "G3_10_Airlock",
+            _ when area?.StartsWith("Sanctum_", StringComparison.Ordinal) == true => "G2_13",
+            _ => null
+        };
+        InTrial = trial != null;
+        if (trial != null)
+        {
+            _inArea = false;
+            ObjectiveText = null;
+            _tileNames.Clear();
+            if (_visited.Add(trial)) SaveProgress();
+            return;
+        }
         // A loading/login snapshot hides the line but preserves the previous leg until
         // the next real area establishes whether its intended transition was traversed.
         if (string.IsNullOrEmpty(area)) { _inArea = false; _tileNames.Clear(); return; }
@@ -336,7 +356,6 @@ public sealed partial class CampaignGuide
         _nearby = null;
         if (area != _area)
         {
-            bool completedTrial = _area == "G2_13" && _origin == "Sanctum_1_Foyer_3";
             _origin = _area;
             bool atTower = _legs.Contains("atTower");
             bool atChurch = _legs.Contains("arastasCleric");
@@ -344,15 +363,14 @@ public sealed partial class CampaignGuide
                 ? RisuCaravanSteps.FirstOrDefault(s => _legs.Contains(StagePrefix + s.Key)) : null;
             _legs.Clear();
             if (caravanStep != null) RememberStage(caravanStep);
-            if (completedTrial) _legs.Add("completedTrial");
             if (_origin == "G2_3" && atTower) _legs.Add("returnGate");
             if (_origin == "G4_8a" && atChurch) _legs.Add("leftChurch");
         }
         else if (_instance != instance)
         {
-            // Door identities and an arrival portal are only meaningful in their original instance.
-            _legs.RemoveWhere(key => key is "viaPortal" or "arrived" or "returning" or "chaosChest" or "trialArrival"
-                || key.StartsWith("door/", StringComparison.Ordinal) || key.StartsWith("local/", StringComparison.Ordinal));
+            // The arrival portal and local observations belong to the original instance.
+            _legs.RemoveWhere(key => key is "viaPortal" or "arrived" or "returning"
+                || key.StartsWith("local/", StringComparison.Ordinal));
         }
         _anchors.Clear();
         _departure = null;
@@ -519,6 +537,17 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return signal.Id;
         }
+        // The ground item may appear after the death frame. Keep the pickup
+        // reminder until the bag confirms it, without inventing a position.
+        if (_area == "G2_2" && _passed.Contains("balbala") && !Known("SanctumKeyQuest") && !Known("G2_13") ||
+            _area == "G3_5" && _legs.Contains(Defeated) && !Known("UltimatumKeyQuest"))
+        {
+            _current = _nearby = null;
+            _pendingTransition = null;
+            ObjectiveText = _area == "G2_2" ? "Заберите барью Балбалы" : "Заберите ультиматум Химеры";
+            SaveProgress();
+            return null;
+        }
         // A missing rescue anchor must not bring back the finished arena route.
         if (WaypointDetour || AfterExecutioner || AfterRath)
         {
@@ -597,13 +626,31 @@ public sealed partial class CampaignGuide
             _current = lever;
             return lever.Id;
         }
-        if (_area == "G3_5" && _origin != "G3_10_Airlock" && !Known("G3_10_Airlock") &&
-            _anchors.Values.FirstOrDefault(a => a.Name == "ChaosTempleTransition" &&
-                Vec.Distance(player, a.Grid) <= 4 * 23) is { Id: > 0 } chaos)
+        if (_area == "G3_5" && !Known("G3_10_Airlock") && !Known("G3_10"))
         {
-            _current = new(new(_area, "G3_10_Airlock", TravelStage, [], "chaosDetour", "entity",
-                chaos.Name, "Вход в испытание Хаоса · по желанию"), "e:" + chaos.Id, chaos.Grid, chaos.Id);
-            return _current.Id;
+            // Visit on the way if the entrance is nearby. After the drop, use
+            // the measured transition or its unique entrance tile at any range.
+            bool key = Known("UltimatumKeyQuest");
+            const string hint = "Откройте локацию Храм Хаоса";
+            if (_anchors.Values.FirstOrDefault(a => a.Name == "ChaosTempleTransition" &&
+                (key || Vec.Distance(player, a.Grid) <= 4 * 23)) is { Id: > 0 } chaos)
+            {
+                _current = new(new(_area, "G3_10_Airlock", TravelStage, [], "chaosDetour", "entity",
+                    chaos.Name, hint), "e:" + chaos.Id, chaos.Grid, chaos.Id);
+                return _current.Id;
+            }
+            if (key && UniqueTile(marks, "ChimeralJungle_to_ChaosTemple") is { } temple)
+            {
+                _current = new(new(_area, "G3_10_Airlock", TravelStage, [], "chaosDetour", "tile",
+                    temple.Name, hint), "t:" + temple.Key, temple.Center);
+                return _current.Id;
+            }
+            if (key)
+            {
+                _current = _nearby = null;
+                _pendingTransition = null;
+                return null;
+            }
         }
         if (_area == "G6_1")
         {

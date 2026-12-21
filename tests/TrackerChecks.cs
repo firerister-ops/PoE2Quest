@@ -340,6 +340,72 @@ internal static class TrackerChecks
                     upgraded.TravelCue() is {Area:"G2_2",Label:"Сюда · Тропа изменницы",Expedition:true},
                     "II restore dev.28 map without visiting Asala or Halani");
             }
+            const string trialQuest="Ascent to Power";
+            var asc=Load("barya","G2_2");
+            var gatesTile=Tile("The Halani Gates");
+            var balbala=Dot("Balbala",601) with {HpCur=0,HpMax=10};
+            var barya=Dot("barya",602) with {Metadata="Metadata/Items/QuestItems/Sanctum/SanctumKeyQuest"};
+            check(asc.Next(here,[gatesTile],[balbala])==null && asc.ObjectiveText!.Contains("барью"),
+                "II wait for the Barya before leaving");
+            check(asc.Next(here,[gatesTile],[barya])=="e:602","II collect Barya");
+            asc.ObserveItems(["SanctumKeyQuest"]);
+            check(asc.Next(here,[gatesTile],[])=="t:"+gatesTile.Key,"II Barya still requires the story gates");
+            asc.Enter("G2_3",2);
+            asc.SetProgress("tower",true);
+            asc.Enter("G2_town",3);
+            var mystic=Dot("MarakethMystic",603);
+            asc.ObserveQuestStep(trialQuest,"Return to the Ardura Caravan");
+            check(asc.Next(here,[],[mystic,table])=="e:603","II unlock the trial with Zarka");
+            asc.ObserveQuestStep("Восхождение к власти","Откройте карту пустыни и отправляйтесь к Испытанию Сехем");
+            check(asc.Next(here,[],[mystic,table])=="e:31" &&
+                asc.TravelCue() is {Area:"G2_13",Expedition:true},"II unlock Sekhemas on Desert Map");
+            asc.ObserveCaravanExit(["Trial of the Sekhemas"]);
+            check(asc.Next(here,[],[table,exit])=="e:32" && asc.TravelCue()==null,"II Sekhemas caravan exit");
+            asc.Enter("G2_13",4);
+            check(asc.Next(here,[],[Dot("SanctumRelicDevice")])==null && asc.ObjectiveText==null,
+                "II lobby alone is enough, no altar objective");
+            asc=Load("barya","G2_town",5);
+            asc.ObserveQuestStep(trialQuest,"Use the Desert Map to travel to the Trial of the Sekhemas");
+            check(asc.Next(here,[],[mystic,table,portal])=="e:31" && asc.TravelCue()?.Area=="G2_5_1",
+                "II skip trial, relog and resume Badlands even with stale trial tracker");
+            var approach=Load("trialApproach","G2_town");
+            approach.ObserveQuestStep(trialQuest,"Return to the Ardura Caravan");
+            approach.Next(mystic.Grid,[],[mystic,table]);
+            approach.Enter("G2_5_2",2);
+            approach.ObserveItems(["MastodonTusks"]);
+            approach=Load("trialApproach","G2_town",3);
+            check(approach.Next(here,[],[mystic,table])=="e:31" && approach.TravelCue()?.Area=="G2_13",
+                "II remember Zarka approach across caravan visits without unlocking Sekhemas");
+            var ch=Load("ultimatum","G3_5");
+            var machine=Tile("Observatory_Entrance_01");
+            var templeTile=Tile("ChimeralJungle_to_ChaosTemple");
+            var trialKey=Dot("trialKey",604) with {Metadata="Metadata/Items/QuestItems/UltimatumKeyQuest"};
+            var chimera=Dot("ChimeraWetlandsBoss",605) with {HpCur=0,HpMax=10};
+            check(ch.WantsEntity(trialKey.Metadata) && !ch.WantsEntity(trialKey.Metadata+"Extra") && ch.WantsTile(templeTile.Path),
+                "III accept recorded trial item and temple tile");
+            check(ch.Next(here,[machine,templeTile],[chimera])==null && ch.ObjectiveText!.Contains("ультиматум"),
+                "III wait for the Chimera drop");
+            check(ch.Next(here,[machine,templeTile],[trialKey])=="e:604","III visible Ultimatum before exit");
+            ch.ObserveItems(["UltimatumKeyQuest"]);
+            ch=Load("ultimatum","G3_5");
+            check(ch.Next(here,[machine],[])==null && ch.ObjectiveText=="Найдите вход в Храм Хаоса",
+                "III do not send to Machinarium without a known entrance");
+            check(ch.Next(here,[machine,templeTile],[])=="t:"+templeTile.Key,"III resume at temple tile with Ultimatum");
+            var entrance=Dot("ChaosTempleTransition",606,590);
+            check(ch.Next(here,[machine,templeTile],[entrance])=="e:606","III refine to actual entrance");
+            ch.Enter("G3_10_Airlock",6);
+            check(ch.InTrial && ch.Next(here,[],[Dot("DoorUltimatum")])==null && ch.ObjectiveText==null,
+                "III airlock opens location without trial");
+            ch=Load("ultimatum","G3_5",7);
+            check(!ch.InTrial && ch.Next(here,[templeTile,machine],[entrance])=="t:"+machine.Key,
+                "III resume Machinarium after lobby, no trial loop");
+            var firstTemple=Load("earlyTemple","G3_5");
+            firstTemple.Enter("G3_10_Airlock",8);
+            firstTemple.Enter("G3_5",9);
+            check(firstTemple.Next(here,[machine,templeTile],[trialKey])=="e:604","III visit 119 key after opening temple");
+            firstTemple.ObserveItems(["UltimatumKeyQuest"]);
+            check(firstTemple.Next(here,[machine,templeTile],[trialKey])=="t:"+machine.Key,
+                "III opening temple early never skips key or forces second visit");
             var water=Load("Q066","G2_4_3");
             water.ObserveQuestStep("The City of Seven Waters","Talk to Zarka");
             water.Enter("G2_town",2);

@@ -24,7 +24,7 @@ static class CampaignPersistenceChecks
             {
                 ("G1_2", "UrchinHagBoss", "beira"), ("G1_6", "FungusBehemoth", "druid"), ("G2_4_3", "ForsakenSon", "azarian"),
                 ("G3_5", "ChimeraWetlandsBoss", "chimera"), ("G3_6_1", "BlackJaw", "blackjaw"),
-                ("G3_10", "ChaosGodOwlBoss__", "chaos"), ("G3_14", "ViperNapuatzi", "viper"),
+                ("G3_14", "ViperNapuatzi", "viper"),
                 ("G4_8b", "TwilightOrderGuardBoss", "torvian"), ("G5_13", "EssiePaulius_Paulius", "paulius"),
                 ("G5_14", "TwilightOrderHighPriestBoss", "nero"), ("G5_15", "TwilightOrderTenderizer", "magnus"),
                 ("G6_2", "AsalaDreamBoss", "asala"), ("G6_4", "TavakaiDreamBoss", "tavakai"),
@@ -815,14 +815,17 @@ static class CampaignPersistenceChecks
                 "town: resume Una after cold restart with new entity ids");
             town.Enter("G3_10", 11);
             var door = Person("DoorUltimatum", 19, 300);
-            town.Next(door.Grid, [], [door]);
             var trial = new CampaignGuide(temporary);
             trial.SelectCharacter("Town", "League");
-            trial.Enter("G3_10", 11);
-            check(trial.Next(here, [], [door, Person("DoorUltimatum", 20, 400)]) == "e:20",
-                "trial: same instance skips a reached door after relog");
-            trial.Enter("G3_10", 12);
-            check(trial.Next(here, [], [door]) == "e:19", "trial: regenerated instance reuses door ids");
+            foreach (uint sequence in new uint[]{11,12})
+            {
+                trial.Enter("G3_10",sequence);
+                check(trial.Next(here,[],[door])==null && trial.ObjectiveText==null && trial.InTrial,
+                    "trial: relog or new instance stays silent");
+            }
+            trial.Enter("G1_town",4);
+            check(!trial.InTrial && trial.Next(new(50,100),[],[Person("Renly",24,150),Person("Una",25,300)])=="e:25",
+                "trial: preserve prior campaign leg across restart");
             CampaignGuide Prison()
             {
                 var guide = new CampaignGuide(temporary);

@@ -158,7 +158,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                 var manual = _manual;
                 IReadOnlyList<Poe2Live.EntityDot> entities = settings.Quests && manual is null && guide.UsesEntities
                     ? live.Entities(area, player, guide.WantsEntity, grid) : [];
-                bool automatic = manual is null && settings.Quests && identified;
+                bool automatic = manual is null && settings.Quests && identified && !guide.InTrial;
                 if (changed || !automatic || !guide.IsCampaign) grants.Reset(guide);
                 if (automatic && guide.IsCampaign)
                 {

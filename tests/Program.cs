@@ -481,15 +481,14 @@ static void TravelChecks()
     Check(g.Next(start,[front],[Npc("MarakethMystic",3,300)])=="e:3" &&
         g.Next(new(300,100),[front],[])=="e:2" && !g.ObjectiveText!.Contains("Зарка"),
         "II: no repeated Zarka direction after approach");
-    g.Enter("G2_13",3);
-    Check(g.Next(start,[],[Npc("SanctumRelicDevice",4,200),Npc("SanctumEntranceTransition",5,400)])=="e:4"
-        && g.Next(new(200,100),[],[])=="e:5", "II: altar then real trial entrance");
-    g.Enter("Sanctum_1_Foyer_1",22);
-    g.Enter("G2_13",23);
-    Check(g.Next(new(155,100),[],[Npc("SanctumRelicDevice",4,131),Npc("SanctumEntranceTransition",5,200)])=="e:5",
-        "II: returning beside the entrance skips the relic altar");
-    g.Enter("G3_10_Airlock",4);
-    Check(g.Next(start,[],[Npc("DoorUltimatum",6)])=="e:6","III: Chaos trial entrance");
+    foreach (var trial in new[]{"G2_13","Sanctum_1_Foyer_1","Sanctum_2","Sanctum_4_Foyer_3","G3_10_Airlock","G3_10"})
+    {
+        g.Enter(trial,3);
+        Check(g.InTrial && !g.IsCampaign && !g.UsesEntities && !g.Active &&
+            g.Next(start,[Tile("GrandEntrance",400)],[Npc("SanctumRelicDevice",4,200),Npc("DoorUltimatum",6)])==null &&
+            g.ObjectiveKey==null && g.ObjectiveText==null && g.TravelCue()==null && g.SearchHint==null,
+            "no automatic directions inside " + trial);
+    }
     g.Enter("G3_town",5);
     g.ObserveItems(["ZigguratDoorKey"]);
     Check(g.Next(start,[],[Npc("LowerDoorTransition",7,340)])==null &&
@@ -566,16 +565,14 @@ static void RecordedRouteChecks()
     var machine = Tile("Observatory_Entrance_01",800);
     var chaos = Npc("ChaosTempleTransition",5,450);
     Check(g.Next(start,[machine],[chaos])=="t:"+machine.Key && g.Next(chaos.Grid,[machine],[])=="e:5",
-        "III: approach the optional Chaos branch");
+        "III: open the Temple on the way to Chimera");
     g.Enter("G3_10_Airlock",6);
     g.Enter("G3_5",5);
     Check(g.Next(chaos.Grid,[machine],[chaos])=="t:"+machine.Key, "III: no loop back to Chaos");
     g.Enter("G3_10",7);
-    var first = Tile("UltimatumDoor_Entrance",240);
-    var second = Tile("UltimatumDoor_Entrance",480);
-    var room = new[]{second, Tile("ChaosTreasurePlatform_01",800), first};
-    Check(g.Next(start,room,[])=="t:"+first.Key && g.Next(start,room,[Npc("DoorUltimatum",6,260)])=="e:6"
-        && g.Next(new(260,100),room,[])=="t:"+second.Key, "III: refine trial doors and bridge sparse rooms");
+    Check(g.Next(start,[Tile("UltimatumDoor_Entrance",240),Tile("ChaosTreasurePlatform_01",800)],
+        [Npc("DoorUltimatum",6,260),Npc("ChaosGodOwlBoss__",7) with {HpCur=1,HpMax=10}])==null &&
+        g.ObjectiveText==null,"III: no trial door, fight or treasure directions");
     g.Enter("G3_2_2",8);
     var a1 = Npc("WaterLevelLeverA1",7,250);
     var a3 = Npc("WaterLevelLeverA3",8,220);
@@ -756,13 +753,23 @@ static void SignalChecks()
     var exit = Npc("AreaTransition_Animate", 63, 180);
     var king = Npc("PerennialKingHumanBoss@20", 30) with { HpMax = 200, HpCur = 100 };
     Check(g.Next(here, [tower], [king,exit]) != "e:63" &&
-        g.Next(here, [tower], [king with { HpCur = 0 },exit]) == "e:63" &&
-        g.Next(new(1200,100), [tower], [Npc("MarakethMatriarchGate@20", 4,1201)]) == null &&
-        g.ObjectiveText!.Contains("буре"), "II: tower exit requires a kill and does not reverse across the gate");
+        g.Next(here, [tower], [king with { HpCur = 0 },exit,Npc("MarakethMatriarchGate@20",4,103)]) == "e:63" &&
+        g.Next(here, [tower], [Npc("MarakethMatriarchGate@20",4,103)])=="e:63" &&
+        g.ObjectiveText!.Contains("проход"), "II: Asala near defeated Jamanra does not skip the passage");
+    var tracks = new[] { tower, Tile("CliffBorderOuter_Transition",1200),
+        Tile("GatesSubcanyonTracks_Long_1",1752),Tile("GatesSubcanyonTracks_Long_1",1200),
+        Tile("GatesSubcanyonTracks_Long_1",1476) };
+    Check(g.Next(new(1200,100), tracks, [Npc("MarakethMatriarchGate@20", 4,1201)])=="t:"+tracks[4].Key &&
+        g.ObjectiveText!.Contains("бури"),"II: cross passage and follow tracks toward storm");
+    Check(g.Next(new(1480,100), tracks, [Npc("Checkpoint",389,1571)])=="e:389",
+        "II: storm checkpoint replaces distant tile");
+    g.ObserveQuestStep("След Порчи","Вернитесь к каравану");
+    Check(g.Next(new(1550,100), tracks, [])==null && g.ObjectiveKey=="stormReturn",
+        "II: tracker return takes priority over storm checkpoint");
     g.Enter("Sanctum_1_Foyer_3", 6);
     g.Enter("G2_13", 7);
     Check(g.Next(here, [], [Npc("SanctumRelicDevice", 4, 230)]) == null &&
-        g.ObjectiveText!.Contains("восхождения") && !g.ObjectiveText.Contains("барья"),
+        g.ObjectiveText==null && g.TravelCue()==null,
         "II: Sekhema return does not send the player back to the entrance");
     g.Enter("G2_5_2", 8);
     g.ObserveItems(["MastodonTusks"]);

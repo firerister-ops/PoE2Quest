@@ -35,19 +35,16 @@ public sealed partial class CampaignGuide
             "G2_1" => ["MarakethVastiriOutskirts", "AreaTransition_Animate"],
             "G2_town" => ["MarakethMatriarchWalk", "MarakethMatriarchCouncil", "RisuCouncil", "RisuCaravan",
                 "MarakethMystic", "HoodedMentorReveal", "MapTable", "ExitTransition", "Waypoint", "MultiplexPortal"],
-            "G2_3" => ["MultiplexPortal", "AreaTransition_Animate", "MarakethMatriarchGate"],
+            "G2_3" => ["MultiplexPortal", "AreaTransition_Animate", "Checkpoint"],
             "G2_6" => ["MedallionUI"],
             "G3_4" => ["SnakeLadyPotionChest"],
             "G4_5_1" => ["JusticeDoorLocked", "GoddessOfJusticeUI"],
             "G2_3a" => ["AreaTransition_Animate"],
-            "G2_13" => ["SanctumRelicDevice", "SanctumEntranceTransition", "MultiplexPortal"],
             "G2_7" => ["TitanBoss"],
             "G3_town" => ["TimePortal", "TimePortalPast", "AreaTransition_Animate",
                 "WaypointTimePresent", "WaypointTimePast", "MultiplexPortal", "LowerDoorTransition", "SunkenCityEntrance",
                 "AlvaZigguratEncampmentZigguratKeyHeld", "DoryaniZigguratEndgameSequence", "DoryaniZigguratEncampment"],
             "G3_5" => ["ChaosTempleTransition"],
-            "G3_10_Airlock" => ["AreaTransition_Animate", "DoorUltimatum", "Waypoint"],
-            "G3_10" => ["DoorUltimatum", "UltimatumRewardChest"],
             "G4_town" => ["BoatCaptainFemale", "BoatCaptainFemaleTavakaiDefeated", "LilyRothsCrewBrawnTownCaptain", "MultiplexPortal", "Dannig", "Waypoint"],
             "G4_2_2" => ["CaptainRothBoss", "TujenJourneysEndSummon", "ArenaQuestPortal", "JourneyEndAfflictionDemonBoss"],
             "G4_1_1" => ["ArenaBeastBoss", "AreaTransition_Animate"],
@@ -64,16 +61,16 @@ public sealed partial class CampaignGuide
         {
             case "G1_6": _tileNames.Add("IntroArea"); break;
             case "G1_15": _tileNames.Add("ArenaBottom_01"); break;
+            case "G2_3": _tileNames.UnionWith(["CliffBorderOuter_Transition", "GatesSubcanyonTracks_Long_1"]); break;
             case "G3_4": _tileNames.Add("Machinarium_Entrance_01"); break;
             case "G3_2_2": _tileNames.Add("EntranceBog_02"); break;
-            case "G3_10": _tileNames.UnionWith(["UltimatumDoor_Entrance","ChaosTreasurePlatform_01"]); break;
+            case "G3_5": _tileNames.Add("ChimeralJungle_to_ChaosTemple"); break;
             case "G5_11": _tileNames.UnionWith(["GrandStaircase_Lower_01", "GrandStaircase_Upper_01"]); break;
             case "G5_4": _tileNames.Add("Den_PleasureDaddy_02"); break;
             case "G5_8_2": _tileNames.Add("BlightCore01"); break;
             case "G6_town": _tileNames.Add("G6_Town_Main_01"); break;
             case "G1_town": _tileNames.Add("Encampment_01"); break;
             case "G2_town": _tileNames.Add("caravan_front_01"); break;
-            case "G2_13": _tileNames.UnionWith(["pedestal_02","GrandEntrance"]); break;
             case "G3_town": _tileNames.UnionWith(["jungle_town","UtzaalCity_Transition_Past_01"]); break;
             case "G4_town": _tileNames.Add("KalguurShip_Town_01_ghost"); break;
             case "G4_2_2": _tileNames.Add("BossArena_02"); break;
@@ -111,8 +108,6 @@ public sealed partial class CampaignGuide
                     break;
                 }
                 if (name is "TitanBoss" or "TheRustKingBoss" && (!e.HasLife || !e.IsAlive)) break;
-                if (name == "MarakethMatriarchGate" && _passed.Contains("tower") &&
-                    Vec.Distance(player, e.Grid) <= 92) _legs.Add("local/across");
                 _anchors[e.Id] = new(e.Id, name, e.Grid);
                 break;
             }
@@ -325,6 +320,13 @@ public sealed partial class CampaignGuide
                     return Portal("ворота Халани");
                 if (_origin == "G2_5_2" && Known("G2_4_1") && !Known("water"))
                     return Point(Find("Waypoint"), "backKeth", "Путевая точка → Кет");
+                if (OpenSekhemas && !Known("sekhemaMap") && !Known("trialZarkaApproach") && _departure != "G2_13")
+                {
+                    if (Point(Find("MarakethMystic"), "zarka", "Зарка → открыть Испытание Сехем", 23) is { } trialMystic)
+                        return trialMystic;
+                    // Remember the approach only. This does not grant the location or a dialogue.
+                    if (_legs.Contains("zarka")) _reached.Add("trialZarkaApproach");
+                }
                 if (!_legs.Contains("zarka") && (_held.Contains("EssenceOfTheWaterGod") || _held.Contains("MastodonTusks")
                     || _origin == "G2_4_3" && Known("water"))
                     && Point(Find("MarakethMystic"), "zarka", "Зарка → карта каравана", 23) is { } mystic)
@@ -357,25 +359,6 @@ public sealed partial class CampaignGuide
                     ?? Mark("caravan_front_01", "caravanMap", direction);
 
             case "G2_3a": return Point(Find("AreaTransition_Animate"), "caravanReturn", AreaHint(null));
-            case "G2_13":
-                if (Find("MultiplexPortal") != null || _origin == "Sanctum_1_Foyer_3") return null;
-                if (_legs.Add("trialArrival") && _origin.StartsWith("Sanctum_", StringComparison.Ordinal) &&
-                    Find("SanctumEntranceTransition", player, 92) != null)
-                    _legs.Add("altar");
-                if (!_legs.Contains("altar"))
-                {
-                    if (Find("SanctumRelicDevice") is { } device)
-                    {
-                        if (Point(device, "altar", "Алтарь реликвий → вход", 23) is { } altar) return altar;
-                    }
-                    else if (Tile("pedestal_02") is { } pedestal)
-                    {
-                        if (Vec.Distance(player, pedestal.Center) > 23)
-                            return Mark("pedestal_02", "relicAltar", "Алтарь реликвий → вход");
-                        _legs.Add("altar");
-                    }
-                }
-                return Point(Find("SanctumEntranceTransition"), "sekhemaEntry") ?? Mark("GrandEntrance", "sekhemaDoor");
             case "G2_7":
                 if (Known("titanDown") || _passed.Contains("ruby") || marks.Count != 0) return null;
                 return Point(Find("TitanBoss"), "zalmarath", entities.Any(e => NameMatches(e.Metadata, "TitanBoss") && e.IsAlive)
@@ -418,55 +401,6 @@ public sealed partial class CampaignGuide
                 if (_origin == "G3_6_1" && !Known("sanctum")) return Portal("Машинариум Джиквани");
                 if (Known("G3_2_2")) return Point(Find("WaypointTimePresent"), "canalWaypoint", "Путевая точка → каналы Матлана");
                 return SouthExit("jungle_town");
-
-            case "G3_10_Airlock":
-                if (_origin == "G3_10") return Point(Find("Waypoint"), "chaosReturn", "Путевая точка → Зиккурат");
-                if (Find("DoorUltimatum") is { } trial) return Point(trial, "chaosEntry");
-                return _origin == "G3_5" && !Known("VaalSoulGem")
-                    ? Point(Find("AreaTransition_Animate"), "wetlandsReturn", "Назад в болота · испытание позже") : null;
-            case "G3_10":
-                if (Find("UltimatumRewardChest") is { } chest)
-                {
-                    if (Point(chest, "chaosChest", "Награда испытания", 23) is { } reward) return reward;
-                    // Both portals can be available. The player chooses whether to continue.
-                    return null;
-                }
-                var doors = marks.Where(m => Path.GetFileNameWithoutExtension(m.Path) == "UltimatumDoor_Entrance")
-                    .OrderBy(m => m.Center.X).ThenBy(m => m.Center.Y).ToArray();
-                var treasure = Tile("ChaosTreasurePlatform_01");
-                if (treasure is { } platform && doors.Length != 0)
-                {
-                    // Door clusters and the treasure platform belong to the current layout.
-                    // Progress toward the platform, refining each entrance with its live door.
-                    var stages = doors.OrderByDescending(m => Vec.DistanceSquared(m.Center, platform.Center)).ToArray();
-                    for (int i = 0; i < stages.Length; i++)
-                    {
-                        var mark = stages[i];
-                        string step = "local/trial/" + i;
-                        if (_legs.Contains(step)) continue;
-                        if (Find("DoorUltimatum", mark.Center, 69) is { } observed)
-                        {
-                            if (Vec.Distance(player, observed.Grid) <= Near || _legs.Contains("door/" + observed.Id))
-                            {
-                                _legs.Add(step);
-                                continue;
-                            }
-                            return Point(observed, "trialDoor", "Следующая дверь испытания");
-                        }
-                        if (Vec.Distance(player, mark.Center) <= Near) { _legs.Add(step); continue; }
-                        return new(new(_area, _area, TravelStage, [], "trialEntrance", "tile", mark.Name,
-                            "Вход в следующий зал испытания"), "t:" + mark.Key, mark.Center);
-                    }
-                    return Mark("ChaosTreasurePlatform_01", "trialTreasure", "Площадка наград");
-                }
-                foreach (var door in _anchors.Values.Where(a => a.Name == "DoorUltimatum").OrderBy(a => Vec.Distance(player, a.Grid)))
-                {
-                    var step = "door/" + door.Id;
-                    if (_legs.Contains(step)) continue;
-                    if (Vec.Distance(player, door.Grid) <= Near) { _legs.Add(step); continue; }
-                    return Point(door, "trialDoor", "Следующая дверь испытания");
-                }
-                return null;
 
             case "G4_town":
                 if (Known("G_Endgame_Town")) return null;

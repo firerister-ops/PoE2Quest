@@ -164,11 +164,8 @@ public sealed partial class CampaignGuide
         "G2_3a" => "Вернуться в караван → каменоломня Маудун",
         "G2_10_2" when Known("risuReady") => "Вернитесь с Рису в караван",
         "G2_10_2" when key == null => "Руджа → освободить Рису → караван",
-        "G2_3" when _legs.Contains("local/across") => "Асала → к буре → вернуться в караван",
-        "G2_3" when _passed.Contains("tower") => "Найти проход через ворота к буре",
+        "G2_3" when _passed.Contains("tower") => "Войдите в проход и дойдите до песчаной бури",
         "G2_3" when key == null => "Ворота Халани · победить босса у башни → проход к буре",
-        "G2_13" when _origin == "Sanctum_1_Foyer_3" => "Проверить алтарь восхождения → вернуться в караван",
-        "G2_13" => "Испытание Сехем · барья Балбалы для восхождения",
         "G2_7" when Known("titanDown") || Known("ruby") => "Забрать огненный рубин → караван",
         "G2_7" when key == null => "Залмарат → забрать огненный рубин",
         "G2_5_2" when Known("MedallionHyenaClan") && Known("MedallionSerpentClan") && Known("MastodonTusks") =>
@@ -183,7 +180,7 @@ public sealed partial class CampaignGuide
         "G2_12" when _passed.Contains("jamanra") => "Вернитесь в караван к Скрытному",
         "G2_9_2" when _passed.Contains("torgul") => "Вернитесь к Асале",
         "G2_9_2" when !Known("sisters") => "Сёстры Гарухан +10% молнии → Торгул",
-        "G3_10_Airlock" or "G3_10" => "Испытание Хаоса · ультиматум для восхождения",
+        "G3_5" when Known("UltimatumKeyQuest") && !Known("G3_10_Airlock") && !Known("G3_10") => "Найдите вход в Храм Хаоса",
         "G3_town" when Known("doryani") => "Дориани → врата в акт IV",
         "G3_town" when Known("kopec") => "Временной портал → Утзаал",
         "G3_town" when Known("ZigguratDoorKey") || Known("queen") => "Идол → Альва → храм Копек",
@@ -245,6 +242,8 @@ public sealed partial class CampaignGuide
 
     private string Caravan()
     {
+        if (OpenSekhemas) return Known("sekhemaMap") || Known("trialZarkaApproach") || _legs.Contains("zarka")
+            ? "Карта пустыни → Испытание Сехем" : "Зарка → открыть Испытание Сехем";
         if (AwaitingHorn) return "Зарка → рог Вастири → песчаная буря";
         if (_step?.Key is "exitMawdun" or "exitTraitor") return "Выйдите из каравана → " + CaravanDestination().Name;
         var next = Known("jamanra") ? "Незнакомец → Асала → акт III"

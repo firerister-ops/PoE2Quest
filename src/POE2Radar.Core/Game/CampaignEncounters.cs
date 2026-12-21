@@ -8,7 +8,7 @@ public sealed partial class CampaignGuide
     // Arena proximity is a navigation hint. Only a live, identified enemy can
     // take over the route, and a fight never awards an item or a rescue.
     private sealed record Encounter(string Name, string Key, string Hint, string? Arena = null,
-        string? Drop = null, string? After = null);
+        string? Drop = null);
 
     private static readonly Dictionary<string, Encounter> Encounters = new()
     {
@@ -18,9 +18,8 @@ public sealed partial class CampaignGuide
         ["G1_13_2"] = new("GuillotineExecutioner", "fight/executioner", "Победите Палача"),
         ["G2_1"] = new("RathbreakerBoss", "fight/rath", "Победите Бурголома"),
         ["G2_4_3"] = new("ForsakenSon", "fight/azarian", "Победите Азариана", "keth", "EssenceOfTheWaterGod"),
-        ["G3_5"] = new("ChimeraWetlandsBoss", "fight/chimera", "Победите Химеру"),
+        ["G3_5"] = new("ChimeraWetlandsBoss", "fight/chimera", "Победите Химеру → заберите ультиматум", Drop: "UltimatumKeyQuest"),
         ["G3_6_1"] = new("BlackJaw", "fight/blackjaw", "Победите Blackjaw", "blackjaw", "SoulCoreConsumable"),
-        ["G3_10"] = new("ChaosGodOwlBoss__", "fight/chaos", "Победите босса испытания Хаоса", After: "UltimatumRewardChest"),
         ["G3_14"] = new("ViperNapuatzi", "fight/viper", "Победите Вайпер"),
         ["G4_8b"] = new("TwilightOrderGuardBoss", "fight/torvian", "Победите Торвиана", "arastas"),
         ["G5_13"] = new("EssiePaulius_Paulius", "fight/paulius", "Победите Паулиуса"),
@@ -47,7 +46,7 @@ public sealed partial class CampaignGuide
     internal static bool IsLeitis(string metadata) => NameMatches(metadata, LeitisNpc);
 
     private bool WantsEncounter(string metadata) => _encounter is { } fight &&
-        (NameMatches(metadata, fight.Name) || fight.After != null && NameMatches(metadata, fight.After)
+        (NameMatches(metadata, fight.Name)
             || _area == "G5_13" && NameMatches(metadata, Rector));
 
     private void BeginFight()
@@ -58,7 +57,7 @@ public sealed partial class CampaignGuide
 
     // A distant full-life spawn may be behind a door. Keep the door or
     // arena until the route would otherwise take us past that enemy.
-    private static bool LeadsPastFight(string? key) => key is "water" or "trialTreasure" or "aggorat"
+    private static bool LeadsPastFight(string? key) => key is "water" or "aggorat"
         or "excavation" or "terraces" or "square" or "cocoon1" or "cocoon2" or "cocoon3";
 
     private bool FightingGoal(Vec player, IReadOnlyList<Dot> entities, out Goal? goal)
@@ -67,7 +66,7 @@ public sealed partial class CampaignGuide
         if (_encounter is not { } fight || AfterExecutioner || AfterRath) return false;
         Dot? alive = null, rector = null;
         bool dead = false, started = _legs.Contains(Fighting);
-        var after = fight.After ?? Rescue;
+        var after = Rescue;
         bool advanced = fight.Drop != null && _held.Contains(fight.Drop) ||
             _area == "G1_7" && RequirementKnown("lachlann");
         foreach (var e in entities)

@@ -8,11 +8,12 @@ public sealed partial class CampaignGuide
 {
     internal const string WorldItem = "Metadata/MiscellaneousObjects/WorldItem";
     private const string QuestPrefix = "Metadata/Items/QuestItems/";
-    // The Barya sits outside Gallows. The act in the asset path can also differ
+    // Both trial keys sit outside Gallows. The act in the asset path can also differ
     // from the act in which the item actually drops (both later spirit rewards).
     public static bool IsCampaignItem(string path) =>
         path.StartsWith(QuestPrefix + "Gallows/", StringComparison.Ordinal) ||
-        path == QuestPrefix + "Sanctum/SanctumKeyQuest";
+        path == QuestPrefix + "Sanctum/SanctumKeyQuest" ||
+        path == QuestPrefix + "UltimatumKeyQuest";
 
     private static readonly Dictionary<string, Dictionary<string, string>> Drops = new()
     {
@@ -30,6 +31,7 @@ public sealed partial class CampaignGuide
         ["G2_4_1"] = new() { ["SerpentClanCasterBossDrop"] = "награду Кабалы · +2", ["MedallionSerpentClan"] = "реликвию змеиного клана" },
         ["G2_4_3"] = new() { ["EssenceOfTheWaterGod"] = "эссенцию бога воды" },
         ["G3_3"] = new() { ["QuadrillaSkillBook"] = "книгу Silverfist · +2" },
+        ["G3_5"] = new() { ["UltimatumKeyQuest"] = "ультиматум Химеры" },
         ["G3_6_1"] = new() { ["SoulCoreConsumable"] = "награду Blackjaw · +10% огня" },
         ["G3_6_2"] = new() { ["VaalSoulGem"] = "большое ядро" },
         ["G3_7"] = new() { ["SpiritDraught2"] = "череп · +30 духа" },
@@ -62,7 +64,7 @@ public sealed partial class CampaignGuide
                 if (e.Grid == Vec.Zero || !IsCampaignItem(e.Metadata)) continue;
                 var item = Path.GetFileName(e.Metadata);
                 if (!_drops.TryGetValue(item, out var label) || _held.Contains(item)) continue;
-                if (item == "CraftingBenchTools" && RequirementKnown(item)) continue;
+                if (item is "CraftingBenchTools" or "SanctumKeyQuest" or "UltimatumKeyQuest" && RequirementKnown(item)) continue;
                 if (BookSource is { } source && source.Item == item && RewardObserved(source.Key)) continue;
                 float distance = Vec.DistanceSquared(e.Grid, player);
                 if (distance >= best) continue;
@@ -71,6 +73,7 @@ public sealed partial class CampaignGuide
             }
             // A unique drop retires the arena even before the next bag snapshot.
             if (drop?.Rule.Key == "pickup/SerpentClanCasterBossDrop") _reached.Add("kabala");
+            if (drop?.Rule.Key == "pickup/SanctumKeyQuest") _passed.Add("balbala");
             if (drop?.Rule.Key == "pickup/CrowbellSkillBook") _passed.Add("crowbell");
             if (drop?.Rule.Key == "pickup/ManorGargoyleDrop") _reached.Add("candlemass");
             if (drop != null) return drop;
@@ -160,11 +163,28 @@ public sealed partial class CampaignGuide
         switch (_area)
         {
             case "G2_3" when _passed.Contains("tower") && UniqueTile(marks, "boss_arena") is { } tower:
-                if (Vec.Distance(player, tower.Center) > 184 || _legs.Contains("local/across")) break;
+                // Asala follows the player on BOTH sides of the passage. Even
+                // dev.29 saves with local/across must use the current position.
+                if (Vec.Distance(player, tower.Center) > 184)
+                {
+                    _legs.Remove("atTower");
+                    if (UniqueTile(marks, "CliffBorderOuter_Transition") is not { } canyon ||
+                        Vec.Distance(player, canyon.Center) >= Vec.Distance(player, tower.Center)) break;
+                    // Visit 67: three long track sections from the far door.
+                    // The middle section leads to the checkpoint at the storm.
+                    var tracks = marks.Where(m => Path.GetFileNameWithoutExtension(m.Path) == "GatesSubcanyonTracks_Long_1")
+                        .OrderBy(m => Vec.DistanceSquared(canyon.Center, m.Center)).ToArray();
+                    if (tracks.Length != 3) break;
+                    const string storm = "Дойдите до песчаной бури";
+                    var checkpoint = _anchors.Values.FirstOrDefault(a => a.Name == "Checkpoint" &&
+                        Vec.Distance(a.Grid, tracks[1].Center) <= 138);
+                    if (checkpoint.Id != 0) return Fixed(checkpoint, "storm", storm);
+                    return Sector(tracks[1], "storm", storm);
+                }
                 _legs.Add("atTower");
                 var exits = _anchors.Values.Where(a => a.Name == "AreaTransition_Animate" &&
                     Vec.Distance(a.Grid, tower.Center) <= 92).Take(2).ToArray();
-                if (exits.Length == 1) return Fixed(exits[0], "towerExit", "Через ворота → к буре");
+                if (exits.Length == 1) return Fixed(exits[0], "towerExit", "Войдите в проход → к песчаной буре");
                 break;
             case "G2_6" when Known("MedallionHyenaClan") && Known("MedallionSerpentClan") &&
                 (_held.Contains("MedallionHyenaClan") || _held.Contains("MedallionSerpentClan")):
