@@ -229,6 +229,12 @@ public sealed partial class CampaignGuide
                 _instance = saved.Instance;
                 _origin = saved.Origin ?? "";
                 _legs.UnionWith(saved.Legs ?? []);
+                // dev.28 could record the first crypt conversation as the final one.
+                if (_area == "G5_8_2" && _legs.Remove(StagePrefix + "afterSkull"))
+                {
+                    if (_items.Contains("SpiritDraught3")) _legs.Add(StagePrefix + "cryptReturn");
+                    else _passed.Remove("blight");
+                }
                 _rules = _areas.GetValueOrDefault(_area) ?? [];
                 if (saved.Reached != null || _area != "G6_1")
                     _pendingTransition = _rules.FirstOrDefault(r => r.Key == saved.Pending);

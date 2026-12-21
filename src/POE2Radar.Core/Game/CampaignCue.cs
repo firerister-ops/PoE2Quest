@@ -20,18 +20,24 @@ public sealed partial class CampaignGuide
     private bool AwaitingHorn => Known("ruby") && !Known("desharOpen") && !Known("G2_8")
         && !Known("torgul") && !Known("G2_12");
 
+    private const string PassageName = "Тропа изменницы";
+
+    // In recordings without tracker text, Risu in the caravan is evidence of
+    // rescue. Rudja's death alone is not. Do not infer the town dialogue.
+    private bool RisuRescued => Known("risuReady") || Known("G2_2") || Known("closedGates")
+        || (_area == "G2_town" && Known("rudja") && _anchors.Values.Any(a => a.Name is "RisuCouncil" or "RisuCaravan"));
+
     private (string Code, string Name) CaravanDestination()
     {
         if (_step?.Key is "firstMap" or "toMawdun" or "exitMawdun") return ("G2_10_1", "Каменоломня Маудун");
-        if (_step?.Key is "toTraitor" or "exitTraitor") return ("G2_2", "Путь предателя");
-        if (_step?.Key == "toHalani") return ("G2_3a", "Ворота Халани");
+        if (_step?.Key is "toHalani" or "townRisu" or "townAsala" or "toTraitor" or "exitTraitor")
+            return ("G2_2", PassageName);
         if (Known("torgul")) return ("G2_12", "Дредноут");
         if (Known("ruby")) return ("G2_8", "Дешар");
         if (Known("water")) return ("G2_6", "Долина титанов");
         if (Known("tusks")) return ("G2_4_1", "Кет");
         if (Known("tower")) return ("G2_5_1", "Земли мастодонтов");
-        if (Known("rudja")) return Known("G2_3a") || Known("closedGates") || Known("G2_2")
-            ? ("G2_2", "Путь предателя") : ("G2_3a", "Ворота Халани");
+        if (RisuRescued) return ("G2_2", PassageName);
         return ("G2_10_1", "Каменоломня Маудун");
     }
 

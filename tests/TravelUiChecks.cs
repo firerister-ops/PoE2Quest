@@ -145,7 +145,7 @@ internal static class TravelUiChecks
             Link(entry,Label("quest_info","Use the Desert Map to travel to the Halani Gates"));
             new Poe2Live(new MemoryReader(self),0).ObserveTrackedReturns(state,guide);
             check(guide.Next(new V(100,100),[],[])==null && guide.ObjectiveKey=="toHalani" &&
-                guide.TravelCue() is {Area:null,Label:"В город · Ворота Халани"},
+                guide.TravelCue() is {Area:null,Label:"В город · Рису"},
                 "world tracker jumps from prisoner to map while still in the mine");
             Marshal.WriteInt32(owner,0x168,0);
             guide=new CampaignGuide();

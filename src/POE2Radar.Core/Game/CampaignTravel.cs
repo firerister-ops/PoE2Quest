@@ -33,7 +33,7 @@ public sealed partial class CampaignGuide
             "G5_12" => ["AreaTransition_Animate", "AreaTransition_Animate_Toggleable"],
             "G1_town" => ["AreaTransition_Animate", "Renly", "Una", "Waypoint", "MultiplexPortal"],
             "G2_1" => ["MarakethVastiriOutskirts", "AreaTransition_Animate"],
-            "G2_town" => ["MarakethMatriarchWalk", "MarakethMatriarchCouncil", "RisuCouncil",
+            "G2_town" => ["MarakethMatriarchWalk", "MarakethMatriarchCouncil", "RisuCouncil", "RisuCaravan",
                 "MarakethMystic", "HoodedMentorReveal", "MapTable", "ExitTransition", "Waypoint", "MultiplexPortal"],
             "G2_3" => ["MultiplexPortal", "AreaTransition_Animate", "MarakethMatriarchGate"],
             "G2_6" => ["MedallionUI"],
@@ -206,7 +206,7 @@ public sealed partial class CampaignGuide
             return south.Id == 0 ? null : Point(south, "southExit");
         }
 
-        if (ResumeFromTown && _step?.Key is not ("toMawdun" or "toHalani" or "toTraitor" or "exitTraitor" or "toDeshar" or "toDreadnought" or "toArastas" or "toNgakanu" or "toOriath"))
+        if (ResumeFromTown && _step?.Key is not ("toMawdun" or "toHalani" or "townRisu" or "townAsala" or "toTraitor" or "exitTraitor" or "toDeshar" or "toDreadnought" or "toArastas" or "toNgakanu" or "toOriath"))
         {
             var destination = ReturnWaypoint(_origin);
             var reminder = _area == "G5_town" ? Hideaway() : null;
@@ -329,9 +329,6 @@ public sealed partial class CampaignGuide
                     || _origin == "G2_4_3" && Known("water"))
                     && Point(Find("MarakethMystic"), "zarka", "Зарка → карта каравана", 23) is { } mystic)
                     return mystic;
-                if (_origin == "G2_10_2" && Known("rudja") && CaravanDestination().Code == "G2_2" &&
-                    Point(Find("RisuCouncil"), "risu", "Рису → Путь предателя", 23) is { } risu)
-                    return risu;
                 if (_origin == "G2_1" &&
                     Point(Find("MarakethMatriarchWalk") ?? Find("MarakethMatriarchCouncil"), "asalaCamp", "Асала → карта каравана", 23) is { } asala)
                     return asala;
@@ -350,6 +347,11 @@ public sealed partial class CampaignGuide
                         return Signal(exit, "caravanExit", "Выйдите из каравана → " + destination.Name);
                     if (leaving) return null;
                 }
+                // Only an approach, never persisted as proof of the conversation.
+                // dev.28 also marked "risu" on selecting the map, so use a separate leg.
+                if (destination.Code == "G2_2" && !Known("risuTalked") && !Known("G2_2") &&
+                    Point(Find("RisuCouncil") ?? Find("RisuCaravan"), "caravanRisu", "Рису → " + PassageName, 23) is { } risu)
+                    return risu;
                 var direction = "Карта пустыни → " + destination.Name;
                 return Point(table, "caravanMap", direction)
                     ?? Mark("caravan_front_01", "caravanMap", direction);

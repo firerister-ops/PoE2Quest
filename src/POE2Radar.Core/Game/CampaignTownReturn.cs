@@ -19,7 +19,7 @@ public sealed partial class CampaignGuide
             "G1_13_2" => !Known("CraftingBenchTools") && !Known("G1_14"),
             "G1_15" => !Known("count"),
             "G2_3" => _legs.Contains("returnGate") || !Known("tower"),
-            "G2_10_2" => !Known("rudja"),
+            "G2_10_2" => !RisuRescued,
             "G2_5_2" => !Known("MastodonTusks"),
             "G2_4_3" => !Known("EssenceOfTheWaterGod") && !Known("water"),
             "G2_7" => !Known("ruby"),

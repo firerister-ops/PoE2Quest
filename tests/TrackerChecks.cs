@@ -102,6 +102,61 @@ internal static class TrackerChecks
             vial.Next(here, [], []);
             check(vial.ObjectiveKey is not ("drinkVial" or "vial") && vial.ObjectiveText?.Contains("флакон") != true,
                 "Q130 completion retires reminder even on stale drink text");
+            const string blighted="The Blighted", speak="Speak to Elwynian";
+            var crypt=Load("skull","G5_8_2");
+            var core=Tile("BlightCore01");
+            crypt.ObserveQuestStep(blighted,"Summon Elwynian");
+            crypt.ObserveQuestStep(blighted,speak);
+            check(crypt.Next(here,[core],[])==null && crypt.ObjectiveKey=="cryptTalk" &&
+                crypt.TravelCue()==null,"V first Elwynian dialogue stays inside crypt");
+            crypt=Load("skull","G5_8_2",2);
+            crypt.ObserveQuestStep("Заражённые","Поговорите с Эльвиниен");
+            check(crypt.Next(here,[core],[])==null && crypt.ObjectiveKey=="cryptTalk" &&
+                crypt.TravelCue()==null,"V early dialogue survives restart in Russian");
+            crypt.ObserveQuestStep("Заражённые","Найдите источник заражения");
+            check(crypt.Next(here,[core],[])=="t:"+core.Key,"V head to Blight core after local conversation");
+            crypt.ObserveQuestStep(blighted,"Defeat the swarming Blighted monsters");
+            crypt.ObserveQuestStep(blighted,"Defeat the Blighted Revulsion");
+            crypt.ObserveQuestStep(blighted,speak);
+            check(crypt.Next(here,[core],[Dot("PrimordialBlightBoss",47) with {HpCur=1,HpMax=1}])=="e:47" &&
+                crypt.TravelCue()==null,"V stale early dialogue cannot retire live boss");
+            crypt.ObserveQuestStep(blighted,"Pick up the Gemcrust Skull");
+            crypt.Next(here,[],[]);
+            check(crypt.ObjectiveKey=="takeSkull" && crypt.TravelCue()==null,"V collect skull before return");
+            crypt.ObserveItems(["SpiritDraught3"]);
+            crypt.ObserveQuestStep(blighted,"Consume the Gemcrust Skull");
+            crypt.ObserveQuestStep(blighted,speak);
+            crypt.Next(here,[],[]);
+            check(crypt.ObjectiveKey=="useSkull" && crypt.ObjectiveText!.Contains("+40") &&
+                crypt.TravelCue()==null,"V held skull takes priority over repeated dialogue");
+            crypt=Load("skull","G5_8_2",3);
+            crypt.ObserveItems(["SpiritDraught3"]);
+            crypt.Next(here,[],[]);
+            check(crypt.ObjectiveKey=="useSkull" && crypt.TravelCue()==null,"V restart before skull consumption");
+            crypt.ObserveItems([]);
+            crypt.ObserveQuestStep("Заражённые","Поговорите с Эльвиниен");
+            check(crypt.Next(here,[],[])==null && crypt.ObjectiveKey=="cryptReturn" &&
+                crypt.TravelCue() is {Area:null},"V late Elwynian dialogue allows portal");
+            crypt=Load("skull","G5_8_2",4);
+            crypt.Next(here,[],[]);
+            check(crypt.ObjectiveKey=="cryptReturn" && crypt.TravelCue() is {Area:null},
+                "V restart after late Elwynian dialogue");
+            var legacyCryptDir=Directory.CreateDirectory(Path.Combine(folder.FullName,"oldCrypt"));
+            var oldCrypt=new CampaignGuide(legacyCryptDir.FullName);
+            oldCrypt.SelectCharacter("old","League");
+            oldCrypt.Enter("G5_8_2",1);
+            var cryptFile=legacyCryptDir.GetFiles("*.json").Single();
+            var cryptSave=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(cryptFile.FullName))!;
+            cryptSave["passed"]=new System.Text.Json.Nodes.JsonArray("blight");
+            cryptSave["legs"]=new System.Text.Json.Nodes.JsonArray("tracker-stage/afterSkull");
+            File.WriteAllText(cryptFile.FullName,cryptSave.ToJsonString());
+            var recovered=new CampaignGuide(legacyCryptDir.FullName);
+            recovered.SelectCharacter("old","League");
+            recovered.Enter("G5_8_2",2);
+            recovered.ObserveQuestStep(blighted,speak);
+            recovered.ObserveQuestStep(blighted,"Find the Source of the Blight");
+            check(recovered.Next(here,[core],[])=="t:"+core.Key && recovered.TravelCue()==null,
+                "V dev.28 premature portal does not suppress crypt after restart");
             var dining = Load("Q138", "G5_11");
             dining.ObserveQuestStep("Осада Ориата", "Поместите бюсты на постаменты");
             var socket = Dot("KeySocket2") with {CanTarget=true};
@@ -172,7 +227,7 @@ internal static class TrackerChecks
             caravan.Enter("G2_10_2", 3);
             caravan.ObserveQuestStep(trail,"Return to the Caravan with the Defector");
             caravan.Enter("G2_town", 4);
-            check(caravan.Next(here, [], [table]) == "e:31" && caravan.TravelCue()?.Area=="G2_3a", "II gates after mine");
+            check(caravan.Next(here, [], [table]) == "e:31" && caravan.TravelCue()?.Area=="G2_2", "II passage after mine without a gate visit");
             caravan.ObserveQuestStep(trail,"Talk to Risu about the closed Gates");
             check(caravan.Next(here, [], [Dot("RisuCouncil")]) == "e:31", "II Risu at closed gates");
             caravan.ObserveQuestStep(trail,"Use the Desert Map to travel to Traitor's Passage");
@@ -183,6 +238,17 @@ internal static class TrackerChecks
             var freed = risu with {CanTarget=true};
             var councilRisu = Dot("RisuCouncil",40);
             var asala = Dot("MarakethMatriarchCouncil",41);
+            var silent = Load("silent","G2_10_2");
+            silent.Next(here,[bunker],[rudja with {HpCur=0},cage,risu]);
+            silent.Enter("G2_town",2);
+            var portal = Dot("MultiplexPortal",46,103);
+            silent.Next(here,[],[portal,table]); // arrive, then move away from our portal
+            check(silent.Next(new V(150,100),[],[portal,table])=="e:46" && silent.ObjectiveKey=="returnPortal",
+                "II kill alone cannot skip the cage when leaving early");
+            check(silent.Next(here,[],[councilRisu,portal,table])=="e:40",
+                "II visit 63 visible council Risu overrides the mine portal without tracker text");
+            check(silent.Next(new V(295,100),[],[councilRisu,table])=="e:31" &&
+                silent.TravelCue()?.Area=="G2_2","II visit 63 council approach leads to Passage");
             var direct = Load("direct","G2_10_2");
             direct.ObserveQuestStep(trail,"Talk to the Defector");
             direct = Load("direct","G2_10_2");
@@ -191,27 +257,39 @@ internal static class TrackerChecks
             direct.ObserveQuestStep(trail,gates);
             direct.ObserveQuestStep("What Lies Sealed","Speak to Varric");
             check(direct.Next(here,[],[freed,cage with {CanTarget=false}])==null &&
-                direct.ObjectiveKey=="toHalani" && direct.TravelCue() is {Area:null,Label:"В город · Ворота Халани"},
+                direct.ObjectiveKey=="toHalani" && direct.TravelCue() is {Area:null,Label:"В город · Рису"},
                 "II live 11 to 13 releases targetable Risu immediately");
             direct = Load("direct","G2_10_2",2);
             direct.ObserveQuestStep(trail,"Question the Faridun Defector");
             check(direct.Next(here,[],[freed,cage])==null && direct.ObjectiveKey=="toHalani",
                 "II restart and stale objective cannot restore the prisoner");
             direct = Load("direct","G2_town",3);
-            check(direct.Next(here,[],[councilRisu,asala,table,exit])=="e:31" &&
-                direct.TravelCue() is {Area:"G2_3a", Expedition:true},"II cold start in town preserves Halani map");
+            check(direct.Next(here,[],[councilRisu,asala,table,exit])=="e:40" &&
+                direct.TravelCue()==null,"II cold start in town leads to Risu, not the locked gates");
             direct.ObserveCaravanExit(["Ворота Халани"]);
+            check(direct.Next(new V(295,100),[],[councilRisu,table,exit])=="e:31" &&
+                direct.TravelCue() is {Area:"G2_2", Expedition:true},"II stale Halani exit cannot replace Passage map");
+            direct.ObserveCaravanExit(["Тропа изменницы"]);
             check(direct.Next(here,[],[table,exit])=="e:32" && direct.TravelCue()==null,
-                "II Halani exit replaces desert map");
+                "II localized Passage exit replaces desert map");
+            // dev.28 sent the player to the closed gate before the caravan dialogue.
             direct.Enter("G2_3a",4);
             direct.Next(here,[],[Dot("AreaTransition_Animate",42)]);
+            direct.ObserveQuestStep(trail,gates);
+            check(direct.Next(here,[],[])=="e:42" && direct.ObjectiveText!.Contains("Рису"),
+                "II lingering map prompt inside closed gates returns to caravan");
             direct.ObserveQuestStep(trail,council);
             check(direct.Next(here,[],[councilRisu])=="e:42",
                 "II reach caravan before Risu at gates");
             direct.Enter("G2_town",5);
             check(direct.Next(here,[],[table,councilRisu,asala])=="e:40","II gate instruction survives town load");
             direct.ObserveQuestStep(trail,"Talk to Asala about Risu's information");
-            check(direct.Next(here,[],[table,councilRisu,asala])=="e:41","II release council Risu for Asala");
+            check(direct.Next(here,[],[table,councilRisu,asala])=="e:31" &&
+                direct.TravelCue()?.Area=="G2_2","II Asala prompt after Risu goes straight to Passage");
+            direct=Load("direct","G2_town",8);
+            direct.ObserveQuestStep(trail,gates);
+            check(direct.Next(here,[],[table,councilRisu,asala])=="e:31" &&
+                direct.TravelCue()?.Area=="G2_2","II stale gates cannot displace Passage after relog");
             direct.ObserveQuestStep(trail,passage);
             check(direct.Next(here,[],[table,councilRisu,asala,exit])=="e:31" &&
                 direct.TravelCue()?.Area=="G2_2","II release Asala for passage map");
@@ -220,7 +298,7 @@ internal static class TrackerChecks
                 direct.Next(here,[],[table,exit])=="e:32" && direct.TravelCue()==null,"II board enabled Passage exit only");
             var localized=Load("localized","G2_town");
             localized.ObserveQuestStep("След Порчи","Поднимитесь по Тропе изменницы");
-            check(localized.Next(here,[],[table,exit])=="e:32" && localized.ObjectiveText!.Contains("Путь предателя"),
+            check(localized.Next(here,[],[table,exit])=="e:32" && localized.ObjectiveText!.Contains("Тропа изменницы"),
                 "II localized instruction already requires the exit");
             direct.Enter("G2_2",6);
             direct.Next(here,[],[freed,table,exit]);
@@ -236,8 +314,31 @@ internal static class TrackerChecks
                     "II early gates still leave mine for "+instruction);
                 early.Enter("G2_town",3);
                 check(early.Next(here,[],[councilRisu,asala,table])==
-                    (instruction==council ? "e:40" : instruction==passage ? "e:31" : "e:41") &&
-                    (instruction!=passage || early.TravelCue()?.Area=="G2_2"),"II early gates skip obsolete stops for "+instruction);
+                    (instruction==council ? "e:40" : "e:31") &&
+                    (instruction==council || early.TravelCue()?.Area=="G2_2"),"II early gates skip obsolete stops for "+instruction);
+            }
+            foreach (var oldStage in new[]{"toHalani","townAsala"})
+            {
+                var oldDir=Directory.CreateDirectory(Path.Combine(folder.FullName,oldStage));
+                var old=new CampaignGuide(oldDir.FullName);
+                old.SelectCharacter("legacy","League");
+                old.Enter("G2_town",1);
+                var file=oldDir.GetFiles("*.json").Single();
+                var save=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file.FullName))!;
+                save["origin"]="G2_3a";
+                save["pending"]=oldStage;
+                save["legs"]=new System.Text.Json.Nodes.JsonArray("asalaCamp","risu","tracker-stage/"+oldStage,"zarka");
+                save["passed"]=new System.Text.Json.Nodes.JsonArray("rudja","risuReady");
+                File.WriteAllText(file.FullName,save.ToJsonString());
+                var upgraded=new CampaignGuide(oldDir.FullName);
+                upgraded.SelectCharacter("legacy","League");
+                upgraded.Enter("G2_town",2);
+                check(upgraded.Next(here,[],[table,Dot("RisuCaravan",44),asala])==
+                    (oldStage=="toHalani" ? "e:44" : "e:31"),"II restore dev.28 "+oldStage);
+                upgraded.ObserveQuestStep("След Порчи","Поговорите с Асалой о предоставленных Рису сведениях");
+                check(upgraded.Next(here,[],[table,councilRisu,asala])=="e:31" &&
+                    upgraded.TravelCue() is {Area:"G2_2",Label:"Сюда · Тропа изменницы",Expedition:true},
+                    "II restore dev.28 map without visiting Asala or Halani");
             }
             var water=Load("Q066","G2_4_3");
             water.ObserveQuestStep("The City of Seven Waters","Talk to Zarka");

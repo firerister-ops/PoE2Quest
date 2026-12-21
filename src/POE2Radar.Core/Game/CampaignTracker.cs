@@ -16,13 +16,13 @@ public sealed partial class CampaignGuide
 
     private const string Trail = "The Trail of Corruption", Crown = "A Crown of Stone",
         Vaal = "Legacy of the Vaal", Search = "The Search", Siege = "The Siege of Oriath",
-        Supply = "Restoring the Supply", Edge = "The Edge of Oblivion";
+        Supply = "Restoring the Supply", Edge = "The Edge of Oblivion", Blighted = "The Blighted";
 
     private static readonly Dictionary<string, string> QuestTitles = new(StringComparer.OrdinalIgnoreCase)
     {
         ["След Порчи"] = Trail, ["Каменная жемчужина"] = Crown, ["Наследие ваал"] = Vaal,
         ["Поиски"] = Search, ["Осада Ориата"] = Siege, ["Возобновление снабжения"] = Supply,
-        ["Заражённые"] = "The Blighted", ["Граница забвения"] = Edge, ["Тайны в темноте"] = "Secrets in the Dark",
+        ["Заражённые"] = Blighted, ["Граница забвения"] = Edge, ["Тайны в темноте"] = "Secrets in the Dark",
         ["Загадочная тень"] = "The Mysterious Shade", ["Дорога в Клирфелл"] = "Reaching Clearfell",
         ["Город Семи вод"] = "The City of Seven Waters", ["Спасение Сехемы"] = "Saving the Sekhema",
         ["Спасение вождя"] = "Saving the Chieftain", ["Спасение волшебника"] = "Saving the Thaumaturge",
@@ -50,29 +50,23 @@ public sealed partial class CampaignGuide
     private static readonly Step RescueRisu = new(Trail, 11, "Question the Faridun Defector",
         "Поговорите с отступницей", "freeRisu", "Освободите Рису и поговорите с ней", Advance: "rudja");
 
-    // The tracker can advance before leaving the mine or the gates. The same
-    // instruction points to the way back outside town and to the actual stop inside.
+    // Keep the tracker keys for dev.28 saves. Since 0.5.0 freeing Risu opens
+    // Traitor's Passage without a visit to the closed Halani Gates. The Asala
+    // instruction here proves the caravan conversation with Risu is over.
     private static readonly Step[] RisuCaravanSteps =
     [
         new(Trail, 13, "Use the Desert Map to travel to the Halani Gates", "Откройте карту пустыни и отправляйтесь к Воротам Халани", "toHalani", Advance: "rudja"),
         new(Trail, 14, "Talk to Risu about the closed Gates", "Поговорите с Рису о закрытых Воротах",
             "townRisu", "Поговорите с Рису о воротах", "RisuCouncil|RisuCaravan"),
         new(Trail, 15, "Talk to Asala about Risu's information", "Поговорите с Асалой о предоставленных Рису сведениях",
-            "townAsala", "Поговорите с Асалой о Рису", "MarakethMatriarchCouncil|MarakethMatriarchWalk"),
+            "townAsala"),
         new(Trail, 16, "Use the Desert Map to travel to Traitor's Passage", "Откройте карту пустыни и отправляйтесь к Тропе изменницы",
             "toTraitor", Advance: "rudja"),
     ];
 
     private static Step CaravanReturn(Step step, bool portal)
     {
-        var stop = step.Key switch
-        {
-            "toHalani" => "Ворота Халани",
-            "townRisu" => "Рису",
-            "townAsala" => "Асала",
-            "toTraitor" => "Путь предателя",
-            _ => throw new ArgumentOutOfRangeException(nameof(step))
-        };
+        var stop = step.Key is "toHalani" or "townRisu" ? "Рису" : PassageName;
         return new(step.Quest, step.Order, step.En, step.Ru, step.Key, "Вернитесь в караван → " + stop,
             Home: portal ? stop : null);
     }
@@ -93,7 +87,7 @@ public sealed partial class CampaignGuide
             new(Trail, 12, "Return to the Caravan with the Defector", "Вернитесь к каравану вместе с отступницей",
                 "returnRisu", "Вернитесь с Рису в караван", Advance: "rudja", Home: "Рису"),
             .. RisuCaravanSteps.Select(s => CaravanReturn(s, portal: true))],
-        ["G2_3a"] = [.. RisuCaravanSteps.Where(s => s.Key != "toHalani").Select(s => CaravanReturn(s, portal: false))],
+        ["G2_3a"] = [.. RisuCaravanSteps.Select(s => CaravanReturn(s, portal: false))],
         ["G2_3"] = [
             new(Trail, 23, "Return to the Caravan", "Вернитесь к каравану", "stormReturn",
                 "Вернитесь в караван после бури", Advance: "tower", Home: "караван")],
@@ -231,9 +225,14 @@ public sealed partial class CampaignGuide
             new(Siege, 25, "Speak to Innocence", "Поговорите с Невинностью", "innocence", "Поговорите с Невинностью", "InnocenceTemple"),
             new(Siege, 26, "Enter the Hallowed Tombs", "Войдите на Освящённый погост", "enterTombs", "Войдите на Освящённый погост", Tile: "hallowed")],
         ["G5_8_2"] = [
-            new("The Blighted", 10, "Pick up the Gemcrust Skull", "Подберите Череп с кристальной коркой", "takeSkull", "Подберите череп"),
-            new("The Blighted", 11, "Consume the Gemcrust Skull", "Поглотите Череп с кристальной коркой", "useSkull", "Разбейте череп · +40 духа"),
-            new("The Blighted", 12, "Speak to Elwynian", "Поговорите с Эльвиниен", "afterSkull", "Вернитесь к Эльвиниен", Advance: "blight", Home: "Эльвиниен")],
+            new(Blighted, 4, "Summon Elwynian", "Позовите Эльвиниен", "summonElwynian", "Позовите Эльвиниен в крипте"),
+            new(Blighted, 5, "Speak to Elwynian", "Поговорите с Эльвиниен", "cryptTalk", "Поговорите с Эльвиниен в крипте"),
+            new(Blighted, 6, "Find the Source of the Blight", "Найдите источник заражения", "cryptSource"),
+            new(Blighted, 7, "Defeat the swarming Blighted monsters", "Победите наступающих заражённых монстров", "cryptSwarm"),
+            new(Blighted, 8, "Defeat the Blighted Revulsion", "Победите Раздутое омерзение", "cryptBoss"),
+            new(Blighted, 10, "Pick up the Gemcrust Skull", "Подберите Череп с кристальной коркой", "takeSkull", "Подберите череп"),
+            new(Blighted, 11, "Consume the Gemcrust Skull", "Поглотите Череп с кристальной коркой", "useSkull", "Разбейте череп · +40 духа"),
+            new(Blighted, 12, "Speak to Elwynian", "Поговорите с Эльвиниен", "cryptReturn", "Вернитесь к Эльвиниен", Advance: "blight", Home: "Эльвиниен")],
         ["G5_11"] = [
             new(Siege, 41, "Meet Elwynian in the Dining Room", "Встретьтесь с Эльвиниен в столовой", "meetDining",
                 "Найдите Эльвиниен в столовой", "ElwynianDominusBossArena", "dining"),
@@ -292,13 +291,15 @@ public sealed partial class CampaignGuide
     private void RememberStage(Step s)
     {
         _legs.Add(StagePrefix + s.Key);
-        if (s.Key is "firstMap" or "toMawdun" or "exitMawdun" or "toHalani" or "toTraitor" or "exitTraitor" or "toDreadnought" or "toDeshar")
-            _legs.UnionWith(["risu", "asalaCamp", "zarka"]);
+        if (s.Key is "firstMap" or "toMawdun" or "exitMawdun" or "toHalani" or "townAsala" or "toTraitor" or "exitTraitor" or "toDreadnought" or "toDeshar")
+            _legs.UnionWith(["asalaCamp", "zarka"]);
+        if (s.Key is "townAsala" or "toTraitor" or "exitTraitor") _passed.Add("risuTalked");
     }
 
     private void RestoreStage()
     {
         _step = Stages.GetValueOrDefault(_area)?.FirstOrDefault(s => _legs.Contains(StagePrefix + s.Key));
+        if (_step != null) RememberStage(_step);
     }
 
     private bool ObserveStage(string title, string objective)
@@ -312,6 +313,7 @@ public sealed partial class CampaignGuide
             if (!string.Equals(title, s.Quest, StringComparison.OrdinalIgnoreCase) ||
                 !(string.Equals(objective, s.En, StringComparison.OrdinalIgnoreCase) ||
                   string.Equals(objective, s.Ru, StringComparison.OrdinalIgnoreCase))) continue;
+            if (s.Key is "toHalani" or "townRisu" && (Known("risuTalked") || Known("G2_2"))) return true;
             // The same Asala instruction occurs before and after the horn and Tor Gul.
             if (s.Key is "closedAsala" or "afterStormFight" or "afterHorn" or "beforeDreadnought")
             {
@@ -319,6 +321,13 @@ public sealed partial class CampaignGuide
                     : Known("ruby") || _step?.Key is "useHorn" or "sandstorm" ? "afterHorn"
                     : Known("tower") || _origin == "G2_3" ? "afterStormFight" : "closedAsala";
                 if (s.Key != wanted) continue;
+            }
+            // The crypt uses identical dialogue at steps 5 and 12. Only a
+            // subsequent tracker change after the skull can mean a return.
+            if (s.Key == "cryptTalk")
+            {
+                if (_held.Contains("SpiritDraught3")) return true;
+                if (_step?.Key == "useSkull" || Known("SpiritDraught3")) continue;
             }
             // The first conversation with Elwynian predates the Cisterns.
             if (s.Key == "talkVial" && !Known("G5_3_1")) return true;
@@ -345,7 +354,6 @@ public sealed partial class CampaignGuide
             if (s.Key == "enterExpanse") _legs.Add("dreamMentor");
             if (s.Key == "enterGrotto") _passed.UnionWith(["seal1", "seal2", "seal3"]);
             if (s.Key == "returnCore") _passed.UnionWith(["sanctum", "barrens"]);
-            if (s.Key is "townRisu" or "townAsala" or "toTraitor" or "exitTraitor") _passed.Add("closedGates");
             if (s.Key == "stormReturn") _legs.Remove("atTower");
             if (s.Key == "toArastas") _passed.Add("arastasOpen");
             if (s.Key is "talkRescue" or "openCocoon")
@@ -396,13 +404,16 @@ public sealed partial class CampaignGuide
 
     private bool TrackedStageActive => _step is { Hint: not null } s && s.Key switch
     {
+        "townRisu" => _departure != "G2_2" && !Known("risuTalked") && !Known("G2_2"),
         "fightOdyg" => !Known("odyg"),
         "takeRuby" => !Known("ruby"),
         "takeCore" or "reachCore" or "generators" or "zicoatl" => !Known("VaalSoulGem"),
         "takeIdol" => !Known("ZigguratDoorKey"),
         "fightOriana" or "findBeast" or "listenOriana" => !_passed.Contains("fractured"),
         "takeWater" or "waitWater" or "talkWater" or "freeWater" => !Known("EssenceOfTheWaterGod"),
+        "cryptTalk" or "summonElwynian" => !Known("SpiritDraught3") && !_legs.Contains("local/bossDown"),
         "takeSkull" => !Known("SpiritDraught3"),
+        "cryptReturn" => !_held.Contains("SpiritDraught3"),
         "returnRunes" => !Known("spikes"),
         _ => true
     };
