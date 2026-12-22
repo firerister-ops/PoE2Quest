@@ -168,6 +168,37 @@ internal static class TrackerChecks
             check(king.TravelCue() is { Area:null }, "II final Jamanra without tracker");
             king.Enter("G2_town", 2);
             check(king.Next(here,[],[Dot("HoodedMentorReveal")])=="e:31","II town after Jamanra");
+            var shrine = Tile("GarukhanShrine") with { Center = new(368,782) };
+            var asalaCart = Tile("caravan_front_01") with { Center = new(552,241.5f) };
+            var camp = new V(352.5f,252.5f);
+            var shrineGuide = Load("caravan-shrine", "G2_town");
+            check(shrineGuide.WantsTile(shrine.Path) && shrineGuide.Next(camp,[shrine],[])==null,
+                "II shrine tile alone cannot start the post-Jamanra quest");
+            shrineGuide.ObserveQuestStep(trail,"Speak to the Hooded One in the Shrine to the Northwest of the Caravan");
+            var shrineId = shrineGuide.Next(camp,[shrine],[]);
+            check(shrineId!=null && shrineGuide.StaticTarget(shrineId)==new V(378,800) &&
+                shrineGuide.ObjectiveKey=="caravanShrine", "II walkable shrine offset before the mentor streams in");
+            check(shrineGuide.Next(camp,[shrine,shrine],[])==null, "II never guess between two shrine tiles");
+            var mentor = Dot("HoodedMentorReveal",105) with { Grid = new(378.5f,800.5f) };
+            check(shrineGuide.Next(mentor.Grid,[shrine],[mentor])=="e:105" &&
+                shrineGuide.Next(mentor.Grid,[shrine],[])=="e:105" && shrineGuide.StaticTarget("e:105")==mentor.Grid,
+                "II live mentor and retained position outrank tile, proximity does not turn in");
+            shrineGuide = Load("caravan-shrine", "G2_town", 2);
+            check(shrineGuide.Next(camp,[shrine],[])==shrineId, "II shrine after reload without stale entity ID");
+            shrineGuide.ObserveQuestStep(trail,"Head down a ramp northwest of the Caravan's midpoint");
+            check(shrineGuide.Next(camp,[shrine],[])==shrineId && shrineGuide.ObjectiveKey=="caravanRamp",
+                "II ramp instruction continues to the same shrine");
+            shrineGuide.ObserveQuestStep(trail,"Talk to Asala to travel south to the Sandswept Marsh");
+            check(shrineGuide.Next(mentor.Grid,[shrine,asalaCart],[mentor])=="t:"+asalaCart.Key &&
+                shrineGuide.ObjectiveKey=="leaveCaravan", "II leave the shrine on the tracker change");
+            shrineGuide = Load("caravan-shrine","G2_town",3);
+            check(shrineGuide.Next(camp,[shrine,asalaCart],[mentor,Dot("MarakethMatriarchCouncil",32)])=="e:32",
+                "II return to Asala survives restart");
+            var fallback = Load("fallback-shrine", "G2_12");
+            fallback.ObserveQuestStep(trail,"Speak to the Hooded One in the Shrine to the Northwest");
+            fallback.Enter("G2_town",2);
+            check(fallback.Next(camp,[shrine],[])==shrineId && fallback.ObjectiveKey=="caravanMentor",
+                "II use the shrine after Dreadnought before the town tracker loads");
             var seals = Load("Q067", "G2_6");
             var marks = new[] {Tile("TitanQuest01", 100), Tile("TitanQuest02", 300), Tile("TitanQuest03", 500), Tile("CentreTile_Larger", 800)};
             foreach (var m in marks.Take(3)) seals.Next(m.Center, marks, []);

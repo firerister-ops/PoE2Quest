@@ -436,7 +436,8 @@ public sealed partial class CampaignGuide
             VisibleGoal(player, entities) is { } signal) return signal;
 
         // The return transition at the gates may have left entity range.
-        if (_area == "G2_3a" || s.Key is "sandstorm" or "useHorn") return Travel(player, marks, entities);
+        if (_area == "G2_3a" || s.Key is "sandstorm" or "useHorn" or "caravanShrine" or "caravanRamp" or "leaveCaravan")
+            return Travel(player, marks, entities);
 
         if (s.Key == "freeRisu")
         {

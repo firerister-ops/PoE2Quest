@@ -70,7 +70,7 @@ public sealed partial class CampaignGuide
             case "G5_8_2": _tileNames.Add("BlightCore01"); break;
             case "G6_town": _tileNames.Add("G6_Town_Main_01"); break;
             case "G1_town": _tileNames.Add("Encampment_01"); break;
-            case "G2_town": _tileNames.Add("caravan_front_01"); break;
+            case "G2_town": _tileNames.UnionWith(["caravan_front_01", "GarukhanShrine"]); break;
             case "G3_town": _tileNames.UnionWith(["jungle_town","UtzaalCity_Transition_Past_01"]); break;
             case "G4_town": _tileNames.Add("KalguurShip_Town_01_ghost"); break;
             case "G4_2_2": _tileNames.Add("BossArena_02"); break;
@@ -201,6 +201,24 @@ public sealed partial class CampaignGuide
             return south.Id == 0 ? null : Point(south, "southExit");
         }
 
+        Goal? Shrine(string key, string? hint)
+        {
+            if (Find("HoodedMentorReveal") is { } mentor) return Point(mentor, key, hint);
+            if (UniqueTile(marks, "GarukhanShrine") is not { } shrine) return null;
+            // Visit 100: the mentor at (378,800) streams in halfway down the ramp.
+            // The shrine centroid (368,782) is blocked on the caravan walk grid.
+            return new(new(_area, _area, TravelStage, [], key, "entity", "HoodedMentorReveal", hint),
+                "shrine:" + shrine.Key, shrine.Center + new Vec(10, 18));
+        }
+
+        // Both tracker wordings refer to the same shrine. Approaching it does
+        // not complete the dialogue. Asala can still be outside streaming range.
+        if (InCaravan && _step is { Key: "caravanShrine" or "caravanRamp" } visit)
+            return Shrine(visit.Key, visit.Hint);
+        if (InCaravan && _step is { Key: "leaveCaravan" } leave)
+            return Point(Find("MarakethMatriarchCouncil"), leave.Key, leave.Hint)
+                ?? Mark("caravan_front_01", leave.Key, leave.Hint);
+
         // Travel to the barrier and sounding the horn both happen in G2_town.
         // The table stays visible at the barrier, well behind the horn interaction.
         if (InCaravan && _step?.Key == "sandstorm")
@@ -317,7 +335,7 @@ public sealed partial class CampaignGuide
                 if (Known("jamanra"))
                 {
                     if (!_legs.Contains("caravanMentor") && Find("HoodedMentorReveal") == null)
-                        return null;
+                        return Known("G3_1") ? null : Shrine("caravanMentor", "Незнакомец → Асала");
                     return Point(Find("HoodedMentorReveal"), "caravanMentor", "Незнакомец → Асала", 23)
                         ?? Point(Find("MarakethMatriarchCouncil"), "actThree");
                 }
