@@ -5,6 +5,7 @@ public sealed partial class CampaignGuide
 {
     private static bool MatchesPin(string key, string text) => key switch
     {
+        "activateMatlan" => text.Equals("Find the control mechanisms and activate The Matlan Waterways to drain the area", StringComparison.OrdinalIgnoreCase),
         "afterJamanra" => text.Equals("Speak to the Hooded One in the Shrine to the Northwest of the Caravan", StringComparison.OrdinalIgnoreCase),
         "afterStormFight" => text.Equals("Speak to Asala to learn about Orbala's footsteps", StringComparison.OrdinalIgnoreCase),
         "beastExit" => text.Equals("Use the World Map to Quick Travel to the Ziggurat Refuge", StringComparison.OrdinalIgnoreCase),
@@ -14,6 +15,7 @@ public sealed partial class CampaignGuide
         "consultAsala" => text.Equals("Consult with Asala about the Beast", StringComparison.OrdinalIgnoreCase),
         "cryptBoss" => text.Equals("Destroy the Heart of the Blight and defeat the Blighted Revulsion", StringComparison.OrdinalIgnoreCase),
         "cryptSwarm" => text.Equals("Destroy the Heart of the Blight by defeating the swarming Blighted monsters", StringComparison.OrdinalIgnoreCase),
+        "drownedCity" => text.Equals("Enter The Drowned City and search for Aggorat", StringComparison.OrdinalIgnoreCase),
         "enterKopec" => text.Equals("Enter the Temple of Kopec underneath the treasure hunter encampment", StringComparison.OrdinalIgnoreCase),
         "essie" => text.Equals("Speak to Essie, the Missing Child", StringComparison.OrdinalIgnoreCase),
         "exitMawdun" => text.Equals("Explore Mawdun Quarry", StringComparison.OrdinalIgnoreCase),
@@ -29,7 +31,10 @@ public sealed partial class CampaignGuide
             text.Equals("Explore the Islands in search of other Weapon Pieces", StringComparison.OrdinalIgnoreCase) ||
             text.Equals("Explore the Islands in search of the final Weapon Piece", StringComparison.OrdinalIgnoreCase),
         "kopecPortal" => text.Equals("Enter the Gateway", StringComparison.OrdinalIgnoreCase),
+        "lowerStairs" => text.Equals("Return to the Encampment and find Alva at the base of the Ziggurat", StringComparison.OrdinalIgnoreCase),
         "mapMakoru" => text.Equals("Speak to Makoru in Kingsmarch", StringComparison.OrdinalIgnoreCase),
+        "matlanCity" => text.Equals("Enter The Drowned City and search for Aggorat", StringComparison.OrdinalIgnoreCase),
+        "matlanDrained" => text.Equals("Return to the Encampment and find Alva at the base of the Ziggurat", StringComparison.OrdinalIgnoreCase),
         "nests" => text.Equals("Destroy the Roach Nests on the Waterwheel", StringComparison.OrdinalIgnoreCase),
         "nextIsland" => text.Equals("Explore the Islands in search of Weapon Pieces", StringComparison.OrdinalIgnoreCase) ||
             text.Equals("Explore the Islands in search of other Weapon Pieces", StringComparison.OrdinalIgnoreCase) ||

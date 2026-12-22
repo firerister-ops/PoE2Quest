@@ -22,8 +22,8 @@ public sealed partial class CampaignGuide
             "G1_13_2" => [PrisonerLever, LeitisNpc, "AreaTransition_Animate"],
             "G1_15" => [ManorStairs, ManorElevator, ManorHuman],
             "G1_7" or "G1_11" or "G1_12" or "G5_10" or "G5_15" or "G6_1" => ["AreaTransition_Animate"],
-            "G3_2_2" => ["AreaTransition_Animate", "WaterLevelLeverA1", "WaterLevelLeverA3", "WaterLevelLeverA4",
-                "WaterLevelLeverL4", "WaterLevelLeverL6", "WaterLevelLeverL1", "WaterLevelLeverF3",
+            "G3_2_2" => ["AreaTransition_Animate", "WaterLevelLeverA1", "WaterLevelLeverA2", "WaterLevelLeverA3", "WaterLevelLeverA4",
+                "WaterLevelLeverL4", "WaterLevelLeverL6", "WaterLevelLeverL3", "WaterLevelLeverL1", "WaterLevelLeverF3",
                 "WaterLevelLever_FinalLever"],
             "G5_7" => ["CedrusPantheon", "InnocenceTemple"],
             "G5_4" => ["DwarvenPipeBoss"],
@@ -69,7 +69,7 @@ public sealed partial class CampaignGuide
             case "G3_6_1": _tileNames.UnionWith(WorkshopTiles); break;
             case "G3_6_2": _tileNames.Add("VaalGenerator"); break;
             case "G3_4": _tileNames.Add("Machinarium_Entrance_01"); break;
-            case "G3_2_2": _tileNames.Add("EntranceBog_02"); break;
+            case "G3_2_2": _tileNames.UnionWith(["EntranceBog_02", "WaterWays_to_CarverBog"]); break;
             case "G3_5": _tileNames.UnionWith(["ChimeralJungle_to_ChaosTemple", "JungleWall_Cv_01"]); break;
             case "G5_11": _tileNames.UnionWith(["GrandStaircase_Lower_01", "GrandStaircase_Upper_01"]); break;
             case "G5_4": _tileNames.Add("Den_PleasureDaddy_02"); break;
@@ -77,7 +77,10 @@ public sealed partial class CampaignGuide
             case "G6_town": _tileNames.Add("G6_Town_Main_01"); break;
             case "G1_town": _tileNames.Add("Encampment_01"); break;
             case "G2_town": _tileNames.UnionWith(["caravan_front_01", "GarukhanShrine"]); break;
-            case "G3_town": _tileNames.UnionWith(["jungle_town","UtzaalCity_Transition_Past_01"]); break;
+            case "G3_town":
+                _tileNames.UnionWith(["jungle_town", "UtzaalCity_Transition_Past_01", "jungle_town_waterlowered",
+                    "jungle_town_staircase_mid_01", "jungle_town_lower_entrance_01", "SunkenCity_Transition_Present_01"]);
+                break;
             case "G4_town": _tileNames.Add("KalguurShip_Town_01_ghost"); break;
             case "G4_2_2": _tileNames.Add("BossArena_02"); break;
             case "G4_1_1": _tileNames.UnionWith(["GoblinTownArena_01","GoblinMinesEntrance_01"]); break;
@@ -114,6 +117,12 @@ public sealed partial class CampaignGuide
                     break;
                 }
                 if (name is "TitanBoss" or "TheRustKingBoss" && (!e.HasLife || !e.IsAlive)) break;
+                if (name == "WaterLevelLever_FinalLever" && Vec.Distance(player, e.Grid) <= 23)
+                {
+                    if (e.CanTarget == true) _legs.Add("local/leverReady");
+                    if ((e.CanTarget == false && _legs.Contains("local/leverReady")) || e.Opened || e.IconComplete)
+                        _passed.Add("drain");
+                }
                 _anchors[e.Id] = new(e.Id, name, e.Grid);
                 break;
             }
@@ -148,6 +157,9 @@ public sealed partial class CampaignGuide
     private bool CoreWaypoint => _area == "G3_town" && (Known("VaalSoulGem") || _passed.Contains("core"))
         && !Known("G3_2_2") && !Known("drain") && !Known("queen") && !Known("ZigguratDoorKey")
         && !Known("kopec") && !Known("doryani");
+    private const string CanalWaypointHint = "Путевая точка → каналы Матлана";
+    private bool ReturningFromBog => _area == "G3_town" && _origin == "G3_7" && Known("SpiritDraught2")
+        && Known("G3_2_2") && !Known("drain");
     private const string CoreWaypointHint = "Путевая точка → Руины в джунглях";
 
     private Goal? Travel(Vec player, IReadOnlyList<Poe2Live.Landmark> marks, IReadOnlyList<Poe2Live.EntityDot> entities)
@@ -427,13 +439,25 @@ public sealed partial class CampaignGuide
                         ?? Point(Find("LowerDoorTransition"), "kopecDoor", "Вход в храм Копек");
                 }
                 if (Known("drain"))
-                    return Point(Find("LowerDoorTransition"), "lowerDoor", "Спуск к Затопленному городу", 23)
-                        ?? Point(Find("SunkenCityEntrance"), "cityEntrance");
+                {
+                    const string stairs = "Спуск к Затопленному городу";
+                    if (!_legs.Contains("lowerDoor") && Find("LowerDoorTransition") == null && Find("SunkenCityEntrance") == null)
+                    {
+                        if (Tile("jungle_town_staircase_mid_01") is { } middle && Vec.Distance(player, middle.Center) <= 46)
+                            _legs.Add("local/lowerStairs");
+                        if (!_legs.Contains("local/lowerStairs") && Mark("jungle_town_staircase_mid_01", "lowerStairs", stairs) is { } down)
+                            return down;
+                        return Mark("jungle_town_lower_entrance_01", "lowerDoor", stairs);
+                    }
+                    return Point(Find("LowerDoorTransition"), "lowerDoor", stairs, 23)
+                        ?? Point(Find("SunkenCityEntrance"), "cityEntrance", "Войти в Затопленный город")
+                        ?? Mark("SunkenCity_Transition_Present_01", "cityEntrance", "Войти в Затопленный город");
+                }
                 if (_origin == "G3_2_1" && _legs.Contains("viaPortal") && !Known("sanctum"))
                     return Portal("Заражённые пустоши");
                 if (_origin == "G3_4" && !VenomCollected) return Portal("склепы");
                 if (_origin == "G3_6_1" && !Known("sanctum")) return Portal("Машинариум Джиквани");
-                if (Known("G3_2_2")) return Point(Find("WaypointTimePresent"), "canalWaypoint", "Путевая точка → каналы Матлана");
+                if (Known("G3_2_2")) return Point(Find("WaypointTimePresent") ?? Find("Waypoint"), "canalWaypoint", CanalWaypointHint);
                 return SouthExit("jungle_town");
 
             case "G4_town":

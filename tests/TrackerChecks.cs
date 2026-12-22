@@ -596,6 +596,105 @@ internal static class TrackerChecks
                 check(home.TravelCue()?.Area != "G3_3" && home.Next(here,[jungle],[present]) != "e:662" &&
                     home.TravelCue()?.Area == "G3_2_2", "III no return to ruins after entering canals " + hero);
             }
+            foreach (bool alternate in new[] { false, true })
+            {
+                string hero = "Matlan" + alternate;
+                var mat = Load(hero, "G3_2_2", 83);
+                string[] order = alternate ? ["A1","A2","A3","L4","L3","L1"] : ["A1","A3","A4","L4","L6","L1"];
+                var plates = order.Select((suffix,i) => Dot("WaterLevelLever" + suffix,(uint)(700+i),170+70*i)).ToArray();
+                var matApproach = Tile("WaterWays_to_CarverBog", 840);
+                var bog = Tile("EntranceBog_02", 1030);
+                var way = Dot("Waypoint_LongActivationRadius",710,730) with
+                    { Metadata = "Metadata/MiscellaneousObjects/Waypoint_LongActivationRadius" };
+                var f3 = Dot("WaterLevelLeverF3",711,1190);
+                var gate = Dot("AreaTransition_Animate",712,1020);
+                Poe2Live.Landmark[] landmarks = [matApproach,bog];
+                check(mat.Next(here,landmarks,plates.Reverse().ToArray()) == "e:700", hero + " select first plate");
+                for (int i = 0; i < plates.Length; ++i)
+                {
+                    var expected = i == 5 ? "t:" + matApproach.Key : "e:" + plates[i+1].Id;
+                    check(mat.Next(plates[i].Grid,landmarks,[f3]) == expected && mat.WaterwayPlateReached,
+                        hero + " advance from " + order[i]);
+                    check(mat.Next(plates[i].Grid,landmarks,[]) == expected && !mat.WaterwayPlateReached,
+                        hero + " refresh terrain once per plate " + order[i]);
+                }
+                check(mat.Next(plates[5].Grid,landmarks,[way]) == "e:710", hero + " use actual waypoint");
+                check(mat.Next(way.Grid,landmarks,[f3]) == "t:" + bog.Key, hero + " waypoint before spirit detour");
+                mat = Load(hero,"G3_2_2",83);
+                check(mat.Next(way.Grid,landmarks,[gate,f3]) == "e:712", hero + " relog on fork leads to bog");
+                mat.Enter("G3_7",84);
+                mat.Next(here,[Tile("BurningWitchArena")],[]);
+                check(mat.TravelCue() == null, hero + " arena is not a skull");
+                mat.ObserveItems(["SpiritDraught2"]);
+                mat.Next(here,[],[]);
+                check(mat.TravelCue() is { Area: null }, hero + " portal after skull");
+                mat.Enter("G3_town",85);
+                mat.ObserveItems([]);
+                check(mat.Next(here,[],[]) == null && mat.TravelCue()?.Area == "G3_2_2" &&
+                    mat.ObjectiveText!.Contains("Матлана"), hero + " town menu while waypoint loads");
+                mat = Load(hero,"G3_town",85);
+                check(mat.Next(here,[],[Dot("Waypoint",713),Dot("MultiplexPortal",714)]) == "e:713" &&
+                    mat.TravelCue()?.Area == "G3_2_2", hero + " town relog continues by waypoint");
+                mat.Enter("G3_2_2",83);
+                check(mat.Next(way.Grid,landmarks,[way,gate,plates[4],plates[5],f3]) == "e:711",
+                    hero + " no repeat plates or detour after skull");
+                check(mat.Next(f3.Grid,landmarks,[Dot("WaterLevelLever_FinalLever",715,1400)]) == "e:715",
+                    hero + " final lever");
+            }
+            {
+                var old = Load("MatlanUpgrade","G3_2_2",83);
+                old.Next(here,[],[Dot("WaterLevelLeverL4",147,100)]);
+                old = Load("MatlanUpgrade","G3_2_2",83);
+                check(old.Next(here,[],[Dot("WaterLevelLeverA2",33,180),Dot("WaterLevelLeverL4",147,200),
+                    Dot("WaterLevelLeverL1",142,310),Dot("WaterLevelLeverL3",143,220)]) == "e:143",
+                    "Matlan update at L4 ignores missed A2 and restores L3 before L1");
+            }
+            {
+                var pendingLever = Load("UnfinishedLever","G3_2_2");
+                pendingLever.Next(here,[],[Dot("WaterLevelLever_FinalLever",725,100)]);
+                pendingLever.Enter("G3_town",86);
+                check(pendingLever.Next(here,[Tile("jungle_town"),Tile("jungle_town_staircase_mid_01")],
+                    [Dot("WaypointTimePresent",733)]) != null && pendingLever.TravelCue()?.Area == "G3_2_2",
+                    "III a trip to town before the lever is used cannot unlock the stairs");
+            }
+            foreach (string signal in new[] { "tracker", "pin", "target", "icon" })
+            {
+                string hero = "Drain" + signal;
+                var mat = Load(hero,"G3_2_2",83);
+                var handle = Dot("WaterLevelLever_FinalLever",726,100) with { CanTarget = true };
+                mat.ObserveQuestStep(vaal, "Activate The Matlan Waterways");
+                check(mat.Next(here,[],[handle]) == "e:726" && mat.TravelCue() == null,
+                    hero + " standing by the lever is not activation");
+                if (signal == "tracker") mat.ObserveQuestStep("Наследие ваал", "Поговорите с Альвой");
+                if (signal == "pin") mat.ObserveQuestStep(vaal,
+                    "Return to the Encampment and find Alva at the base of the Ziggurat");
+                if (signal == "target") handle = handle with { CanTarget = false };
+                if (signal == "icon") handle = handle with { IconComplete = true };
+                check(mat.Next(here,[],[handle]) == null && mat.TravelCue() is { Area: null } &&
+                    mat.ObjectiveText?.Contains("В город") == true, hero + " portal after activation");
+                mat = Load(hero,"G3_2_2",83);
+                check(mat.Next(here,[],[]) == null && mat.TravelCue() is { Area: null }, hero + " portal on relog");
+                mat.Enter("G3_town",86);
+                var stairs = Tile("jungle_town_staircase_mid_01",550);
+                var past = Tile("jungle_town_past_staircase_mid_01",120);
+                var matDoor = Dot("LowerDoorTransition",730,680);
+                var city = Dot("SunkenCityEntrance",731,810);
+                check(mat.Next(here,[past,stairs],[Dot("MultiplexPortal",732),Dot("WaypointTimePresent",733)]) == "t:" + stairs.Key &&
+                    mat.TravelCue() == null, hero + " present stairs before door loads");
+                check(mat.Next(stairs.Center,[stairs],[matDoor]) == "e:730", hero + " lower door");
+                check(mat.Next(matDoor.Grid,[stairs],[city]) == "e:731", hero + " enter Drowned City");
+            }
+            {
+                var city = Load("DrainedCamp","G3_town");
+                var stairs = Tile("jungle_town_staircase_mid_01");
+                city.ObserveQuestStep(vaal,"Talk to Alva");
+                check(city.Next(here,[stairs],[]) == null, "III early Alva cannot lower water");
+                check(city.Next(here,[stairs,Tile("jungle_town_waterlowered")],[]) == "t:" + stairs.Key,
+                    "III lowered camp recovers stairs without lever history");
+                city = Load("EnterCity","G3_town");
+                city.ObserveQuestStep(vaal,"Enter The Drowned City");
+                check(city.Next(here,[stairs],[]) == "t:" + stairs.Key, "III tracker recovers town descent");
+            }
             var seals = Load("Q067", "G2_6");
             var marks = new[] {Tile("TitanQuest01", 100), Tile("TitanQuest02", 300), Tile("TitanQuest03", 500), Tile("CentreTile_Larger", 800)};
             foreach (var m in marks.Take(3)) seals.Next(m.Center, marks, []);

@@ -67,6 +67,9 @@ public sealed partial class CampaignGuide
 
         // Menu destinations follow the selected leg. Never pick an arbitrary open map node.
         var key = _current?.Rule.Key;
+        if (_area == "G3_2_2" && Known("drain")) return Home("спуск в Затопленный город");
+        if (ReturningFromBog && key is null or "canalWaypoint")
+            return Map("G3_2_2", "Каналы Матлана");
         if (CoreWaypoint && key is null or "ruinsWaypoint")
             return Map("G3_3", "Руины в джунглях");
         if (_current is { Rule.Key: "returnWaypoint" } jump && ReturnWaypoint(jump.Rule.Destination) is { } destinationName)
@@ -107,6 +110,7 @@ public sealed partial class CampaignGuide
                 && Known("MastodonTusks") => Home(Known("water") ? "Долина титанов" : "Кет"),
             "G2_5_2" when _held.Contains("MastodonTusks") && !Known("G2_4_1") => Home("карта каравана"),
             "G2_4_3" when _held.Contains("EssenceOfTheWaterGod") => Home("Зарка"),
+            "G3_7" when Known("SpiritDraught2") && Known("G3_2_2") && !Known("drain") => Home("к путевой точке"),
             "G3_6_2" when Known("VaalSoulGem") && !Known("G3_2_2") => Home("к путевой точке"),
             "G3_11" when _held.Contains("ZigguratDoorKey") => Home("Альва"),
             "G4_3_2" when _passed.Contains("siren") => Home("Кингсмарш"),

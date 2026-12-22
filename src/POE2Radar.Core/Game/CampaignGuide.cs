@@ -471,6 +471,7 @@ public sealed partial class CampaignGuide
         ObjectiveText = null;
         SearchAreas = [];
         CoreActivated = false;
+        WaterwayPlateReached = false;
         if (!IsCampaign || _suppressed || player == Vec.Zero || (_progressDirectory != null && _character.Length == 0))
             return null;
         if (_area == Freythorn)
@@ -550,6 +551,10 @@ public sealed partial class CampaignGuide
         ObserveLocalWaypoint(player, entities);
         ObserveTravel(player, entities);
         ObserveCores(player, entities, marks);
+        if (_area == "G3_town" && !Known("drain") && (UniqueTile(marks, "jungle_town_waterlowered") != null ||
+            _origin == "G3_2_2" && _anchors.Values.Any(a => a.Name == "LowerDoorTransition") &&
+            UniqueTile(marks, "jungle_town") == null))
+            _passed.Add("drain");
         if (TownHandIn(player, entities) is { } exchange)
         {
             _current = exchange;
@@ -717,11 +722,6 @@ public sealed partial class CampaignGuide
             return dagger.Id;
         }
         if (_area == "G1_5") return null; // Multiple checkpoints, only the boss confirms completion.
-        if (_area == "G3_2_2" && !Known("drain") && WaterwayLeg(player) is { } lever)
-        {
-            _current = lever;
-            return lever.Id;
-        }
         if (_area == "G6_1")
         {
             // Honour an approach to a different unfinished dream. Do not mark a rescue.
@@ -815,9 +815,9 @@ public sealed partial class CampaignGuide
                 // until both items leave, even across repeated inventory polls.
                 return current.Id;
             }
-            else if (current.Rule.Key is "crowbell" or "torgul" or "jamanra" or "fractured" or "ruby")
+            else if (current.Rule.Key is "drain" or "crowbell" or "torgul" or "jamanra" or "fractured" or "ruby")
             {
-                // Starting the encounter does not complete it. Wait for the living boss.
+                // Reaching the tile does not complete the encounter or operate the lever.
                 return current.Id;
             }
             else if ((current.Rule.Area == current.Rule.Destination || current.Rule.Key is "mausoleum" or "tomb") &&

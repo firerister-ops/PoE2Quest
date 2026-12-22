@@ -61,11 +61,21 @@ public sealed partial class CampaignGuide
         return false;
     }
 
-    private Goal? WaterwayLeg(Vec player)
+    public bool WaterwayPlateReached { get; private set; }
+
+    private Goal? WaterwayLeg(Vec player, IReadOnlyList<Poe2Live.Landmark> marks)
     {
-        // The sequence is local to this encounter. Only use levers that actually loaded.
-        // On parallel channels the closest lever can be on the far side of a wall.
-        Anchor? best = null;
+        const string waypoint = "local/matlanWaypoint";
+        const string toWaypoint = "Путевая точка каналов Матлана";
+        const string detour = "Болото · Игнагдук и череп +30 духа";
+        if (_localWaypoint is { } pad && Vec.Distance(player, pad.Grid) <= 23)
+            _legs.Add(waypoint);
+
+        // Only loaded plates participate. A later contact supersedes earlier channels,
+        // including visits saved before A2 and L3 were recognized.
+        Anchor? next = null;
+        bool atJunction = _legs.Contains(waypoint);
+        bool crossedL1 = false, crossedF3 = false;
         foreach (var name in _travelNames)
         {
             if (!name.StartsWith("WaterLevelLever", StringComparison.Ordinal)) continue;
@@ -73,25 +83,51 @@ public sealed partial class CampaignGuide
             {
                 if (lever.Name != name) continue;
                 float d = Vec.Distance(player, lever.Grid);
-                if (name == "WaterLevelLever_FinalLever")
-                {
-                    if (d <= 23) _reached.Add("drain");
-                    return Lever(lever);
-                }
+                if (name == "WaterLevelLever_FinalLever") return Lever(lever);
+                bool last = name == "WaterLevelLeverF3";
+                if (atJunction && !last) continue;
                 var visited = "local/lever/" + lever.Id;
-                if (d <= Near) _legs.Add(visited);
-                if (best == null && d <= 30 * 23 && !_legs.Contains(visited)) best = lever;
+                if (d <= Near && _legs.Add(visited)) WaterwayPlateReached = true;
+                if (_legs.Contains(visited))
+                {
+                    next = null;
+                    if (name == "WaterLevelLeverL1") crossedL1 = true;
+                    if (last) crossedF3 = true;
+                }
+                else if (next == null && d <= 30 * 23) next = lever;
             }
         }
-        if (best is not { } target) return null;
-        return Lever(target);
+
+        if (crossedF3) return null;
+        if (!Known("SpiritDraught2") && UniqueTile(marks, "EntranceBog_02") is { } bog &&
+            (atJunction || !Known("G3_7") && Vec.Distance(player, bog.Center) <= 138))
+        {
+            var gate = _anchors.Values.FirstOrDefault(a => a.Name == "AreaTransition_Animate" &&
+                Vec.Distance(a.Grid, bog.Center) <= 46);
+            if (gate.Id > 0)
+                return new(new(_area, "G3_7", TravelStage, [], "bog", "entity", gate.Name, detour),
+                    "e:" + gate.Id, gate.Grid, gate.Id);
+            return new(new(_area, "G3_7", TravelStage, [], "bog", "tile", bog.Name, detour),
+                "t:" + bog.Key, bog.Center);
+        }
+        if (!atJunction && (crossedL1 || next is null or { Name: "WaterLevelLeverF3" }))
+        {
+            if (_localWaypoint is { } wp)
+                return new(new(_area, _area, TravelStage, [], "matlanWaypoint", "entity", wp.Name, toWaypoint),
+                    "e:" + wp.Id, wp.Grid, wp.Id);
+            // The approach is shared by both layouts. It is not evidence of activation.
+            if (crossedL1 && UniqueTile(marks, "WaterWays_to_CarverBog") is { } approach)
+                return new(new(_area, _area, TravelStage, [], "matlanWaypoint", "tile", approach.Name, toWaypoint),
+                    "t:" + approach.Key, approach.Center);
+        }
+        return next is { } target ? Lever(target) : null;
     }
 
     private Goal Lever(Anchor target)
     {
         bool end = target.Name == "WaterLevelLever_FinalLever";
         return new(new(_area, _area, TravelStage, [], end ? "finalLever" : "waterLever", "entity",
-            target.Name, end ? "Последний рычаг · спустить воду" : "Рычаг · открыть путь по каналам"),
+            target.Name, end ? "Спустите воду рычагом → вернитесь в город" : "Встаньте на нажимную плиту"),
             "e:" + target.Id, target.Grid, target.Id);
     }
 }

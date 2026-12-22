@@ -147,6 +147,10 @@ public sealed partial class CampaignGuide
                 "caravanRamp", "Спуститесь по пандусу на северо-западе", Advance: "jamanra"),
             new(Trail, 42, "Talk to Asala to travel south to the Sandswept Marsh", "Поговорите с Асалой для отправления на юг в занесённое песком болото",
                 "leaveCaravan", "Асала → акт III", "MarakethMatriarchCouncil", Advance: "jamanra")],
+        ["G3_2_2"] = [
+            new(Vaal, 30, "Activate The Matlan Waterways", "Активируйте Водотоки Матлан", "activateMatlan"),
+            new(Vaal, 31, "Talk to Alva", "Поговорите с Альвой", "matlanDrained", Advance: "drain"),
+            new(Vaal, 32, "Enter The Drowned City", "Войдите в Затопленный город", "matlanCity", Advance: "drain")],
         ["G3_6_2"] = [
             new(Vaal, 24, "Activate two Generators", "Включите два генератора", "generators", "Включите оба генератора"),
             new(Vaal, 25, "Retrieve the Large Soul Core", "Заберите большое Ядро душ", "reachCore", "Найдите большое ядро душ", Tile: "core"),
@@ -171,6 +175,8 @@ public sealed partial class CampaignGuide
             new(Vaal, 56, "Speak to Doryani in Ziggurat Encampment", "Поговорите с Дориани в Лагере на зиккурате",
                 "returnDoryani", "Вернитесь в лагерь и поговорите с Дориани", Advance: "doryani", Home: "Дориани")],
         ["G3_town"] = [
+            new(Vaal, 31, "Talk to Alva", "Поговорите с Альвой", "lowerStairs", Advance: "drain"),
+            new(Vaal, 32, "Enter The Drowned City", "Войдите в Затопленный город", "drownedCity", Advance: "drain"),
             new(Vaal, 39, "Open the door to the Temple of Kopec", "Откройте дверь в Храм Копека", "openKopec", "Откройте храм Копека", "LowerDoorTransition", Advance: "queen"),
             new(Vaal, 40, "Enter the Temple of Kopec", "Войдите в Храм Копека", "enterKopec", "Войдите в храм Копека", "LowerDoorTransition", Advance: "queen"),
             new(Vaal, 47, "Enter the Time Portal", "Войдите во временной портал", "toPast", "Войдите во временной портал", "TimePortal", Advance: "kopec"),
@@ -342,6 +348,7 @@ public sealed partial class CampaignGuide
             if (s.Key == "talkVial" && !Known("G5_3_1")) return true;
             if (s.Quest == Supply && (Known("supplyClosed") || RewardObserved("vial"))) return true;
             if (s.Quest == Blighted && s.Key != "cryptReturn" && RewardObserved("blight")) return true;
+            if (s.Key == "lowerStairs" && (!Known("G3_2_2") || Known("doryani") || Known("queen"))) continue;
             if (s.Key == "presentAlva" && !Known("doryani")) return true;
             // Makoru appears before Arastas and again before departing for Oriath.
             if (s.Key == "mapMakoru" && Known("tribe")) continue;
@@ -394,6 +401,7 @@ public sealed partial class CampaignGuide
     }
 
     internal static bool StageInteraction(string name) =>
+        NameMatches(name, "WaterLevelLever_FinalLever") ||
         SealSwitch(name) || NameMatches(name, "Risu") || NameMatches(name, "RisuCage") || NameMatches(name, "KeySocket1") ||
         NameMatches(name, "KeySocket2") || NameMatches(name, "KeySocket3") || NameMatches(name, "KeySocket4");
 

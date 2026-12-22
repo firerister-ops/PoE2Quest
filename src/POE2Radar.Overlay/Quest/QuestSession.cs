@@ -178,7 +178,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     if (terrain != null) guide.ObserveCheckpointApproaches(grid, entities, terrain);
                 }
                 var id = manual ?? (automatic ? guide.Next(grid, marks, entities, terrain) : null);
-                if (automatic && guide.CoreActivated)
+                if (automatic && (guide.CoreActivated || guide.WaterwayPlateReached))
                 {
                     terrain = live.Terrain(area);
                     route.BeginVisit();

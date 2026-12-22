@@ -44,7 +44,9 @@ act|id|kind|quest|steps|label|next
 3|chimera|route|SearchForTheVaalRepository|11-18|Заражённые пустоши → Химера → Машинариум|sanctum,chaos
 3|chaos|reward|Ultimatum|1-6|Забрать ультиматум и открыть Храм Хаоса в любом порядке. Внутри пауза|
 3|sanctum|gate|SearchForTheVaalRepository|19-27|Святилище Джиквани → вызвать Альву → генераторы → Зикоатль → ядро|drain
-3|drain|route|SearchForTheVaalRepository|28-32|Каменный алтарь → каналы → спустить воду → Альва в лагере|idol
+3|drain|route|SearchForTheVaalRepository|28-30|Алтарь в руинах → плиты Матлана → путевая точка|azak,lever
+3|azak|reward|KillTheBogWitch|1-7|Болото Азак → Игнагдук → череп +30 духа → лагерь → путевая точка Матлана|lever
+3|lever|route|SearchForTheVaalRepository|30-32|Последняя плита → рычаг → лагерь → лестница к Альве и Затопленному городу|idol
 3|idol|gate|SearchForTheVaalRepository|33-40|Королева Скверны → идол → Альва → открыть Копек|kopec
 3|kopec|gate|SearchForTheVaalRepository|41-47|Кецули → вызвать Альву и поговорить → временные врата|viper
 3|viper|route|SearchForTheVaalRepository|48-55|Утзаал → Вайпер → освободить Альву → Аггорат → Дориани|zig

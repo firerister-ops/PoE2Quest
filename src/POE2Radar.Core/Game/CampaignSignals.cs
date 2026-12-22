@@ -72,7 +72,7 @@ public sealed partial class CampaignGuide
                 if (!_drops.TryGetValue(item, out var label) || _held.Contains(item) || CoveredByPassive(item)) continue;
                 // Spare cores must never displace a socket, boss, exit or reward.
                 if (item.StartsWith("VaalKeyGem", StringComparison.Ordinal)) continue;
-                if (item == "QuadrillaSkillBook" && Known(item)) continue;
+                if (item is "QuadrillaSkillBook" or "SpiritDraught2" && Known(item)) continue;
                 if (item is "CraftingBenchTools" or "SanctumKeyQuest" or "UltimatumKeyQuest" or "SuicideNote" && RequirementKnown(item)) continue;
                 if (BookSource is { } source && source.Item == item && RewardObserved(source.Key)) continue;
                 float distance = Vec.DistanceSquared(e.Grid, player);
@@ -274,12 +274,8 @@ public sealed partial class CampaignGuide
                 if (UniqueTile(marks, "Machinarium_Entrance_01") is { } sector && Vec.Distance(player, sector.Center) > Near)
                     return Sector(sector, "venomSector", "Возможный сектор сундука · искать яд для Серви");
                 break;
-            case "G3_2_2" when !RewardObserved("witch") && !Known("G3_7") && UniqueTile(marks, "EntranceBog_02") is { } bog &&
-                Vec.Distance(player, bog.Center) <= 138:
-                const string detour = "Болото · Игнагдук и череп +30 духа";
-                var gate = _anchors.Values.FirstOrDefault(a => a.Name == "AreaTransition_Animate" &&
-                    Vec.Distance(a.Grid, bog.Center) <= 46);
-                return gate.Id > 0 ? Fixed(gate, "bog", detour) : Sector(bog, "bog", detour);
+            case "G3_2_2" when !Known("drain"):
+                return WaterwayLeg(player, marks);
             case "G4_5_1" when !RewardObserved("chapel") && _held.Contains("PrisonKey"):
                 const string unlock = "Открыть дверь часовни → Богиня правосудия";
                 if (_anchors.Values.FirstOrDefault(a => a.Name == "JusticeDoorLocked") is { Id: > 0 } door)
