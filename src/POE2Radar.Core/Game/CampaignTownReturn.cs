@@ -9,7 +9,9 @@ public sealed partial class CampaignGuide
     // act entrances and scripted transfers keep their existing onward directions.
     private bool ResumeFromTown => _area.EndsWith("_town", StringComparison.Ordinal)
         && CampaignArea(_origin) && !_origin.EndsWith("_town", StringComparison.OrdinalIgnoreCase)
-        && _origin[1] == _area[1] && _origin switch
+        && _origin[1] == _area[1] && UnfinishedArea(_origin);
+
+    private bool UnfinishedArea(string area) => area switch
         {
             "G1_1" or "G2_1" or "G2_3a" or "G3_1" or "G3_10_Airlock" or "G5_1" => false,
             "G1_5" => !Known("rust") && !Known("spikes"),

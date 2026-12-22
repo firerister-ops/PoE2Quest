@@ -79,6 +79,23 @@ internal static class TravelUiChecks
             var portal=new CampaignCue(null,"В город · Зарка");
             var valley=new CampaignCue("G2_6","Сюда · Долина титанов");
             Poe2Live.TravelHighlight? Read(CampaignCue cue) => live.ReadTravelHighlight(state,cue,800,600);
+            var route = new CampaignGuide();
+            route.Enter("G2_7", 1);
+            route.Enter("G2_6", 2);
+            var pad = new Poe2Live.EntityDot(722, 0, new(105,100), default, default,
+                "Metadata/MiscellaneousObjects/Waypoint", 0, 0, true, 0, default, false);
+            var testRow = Block();
+            Marshal.WriteIntPtr(testRow, 0, StringData("G2_7"));
+            Marshal.WriteIntPtr(marker,744,testRow);
+            live.ReadTravelHighlight(state, default, 800,600,route);
+            check(route.Next(new(100,100),[],[pad]) != "e:722", "locked UI marker cannot authorize shortcut");
+            Marshal.WriteByte(marker,814,1);
+            Marshal.WriteInt32(marker,0x168,0x40800);
+            live.ReadTravelHighlight(state,default,800,600,route);
+            check(route.Next(new(100,100),[],[pad]) == "e:722" && route.TravelCue()?.Area == "G2_7",
+                "available UI marker feeds routing before any highlight");
+            Marshal.WriteIntPtr(marker,744,row);
+            Marshal.WriteByte(marker,814,0);
             check(Read(portal)==null,"HUD hidden behind WorldScreen");
             check(Read(valley)==null,"locked waypoint ignored");
             var header = Widget("header",0,0);

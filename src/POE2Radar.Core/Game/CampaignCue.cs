@@ -67,6 +67,8 @@ public sealed partial class CampaignGuide
 
         // Menu destinations follow the selected leg. Never pick an arbitrary open map node.
         var key = _current?.Rule.Key;
+        if (_current is { Rule.Key: "returnWaypoint" } jump && ReturnWaypoint(jump.Rule.Destination) is { } destinationName)
+            return Map(jump.Rule.Destination, destinationName);
         if (key == "resumeWaypoint" && ReturnWaypoint(_origin) is { } zone) return Map(_origin, zone);
         if (key == "caravanMap")
         {

@@ -46,7 +46,7 @@ public sealed partial class Poe2Live
         return scale is > 0 and <= 1 && top >= height / 2f && top <= height ? top : null;
     }
 
-    public TravelHighlight? ReadTravelHighlight(nint state, CampaignCue cue, int width, int height)
+    public TravelHighlight? ReadTravelHighlight(nint state, CampaignCue cue, int width, int height, CampaignGuide? guide = null)
     {
         var root = Ptr(state + Poe2.InGameState.UiRoot);
         if (root == 0) return null;
@@ -74,9 +74,9 @@ public sealed partial class Poe2Live
         }
 
         var panel = VisibleUiChild(root, "WorldScreen", Poe2.AtlasPanel.UiRootChildIndex);
-        if (cue.Area == null)
+        if (panel == 0)
         {
-            if (panel != 0) return null;
+            if (cue.Area != null || string.IsNullOrEmpty(cue.Label)) return null;
             var hud = VisibleUiChild(root, "HUD", 103);
             var right = VisibleUiChild(hud, "HUDRight", 10);
             var button = VisibleUiChild(right, "create_portal_button", 8);
@@ -90,8 +90,9 @@ public sealed partial class Poe2Live
         // waypoint unlocks, not the caravan destinations on the Travel screen.
         var header = VisibleUiChild(panel, "header", -1);
         var title = VisibleUiChild(header, "title_label", -1);
-        bool expedition = cue.Expedition && title != 0 && VisibleUiChild(header, "act_buttons_layout", -1) == 0 &&
+        bool travelMap = title != 0 && VisibleUiChild(header, "act_buttons_layout", -1) == 0 &&
             ReadStdWString(title + Ui.Text).Trim() is "Travel" or "Путешествие";
+        bool expedition = cue.Expedition && travelMap;
         TravelHighlight? selected = null;
         foreach (var canvas in VisibleUiChildren(control))
         {
@@ -103,7 +104,10 @@ public sealed partial class Poe2Live
                 if (!_reader.TryReadStruct<uint>(marker + Ui.Flags, out var flags) || (flags & Interactive) == 0 ||
                     !_reader.TryReadStruct<byte>(marker + TravelAvailable, out var unlocked) || !(unlocked == 1 || expedition && unlocked == 0)) continue;
                 var row = Ptr(marker + AreaRow);
-                if (row == 0 || _reader.ReadStringUtf16(Ptr(row + Poe2.AreaInfo.Code), 64) != cue.Area) continue;
+                if (row == 0) continue;
+                var area = _reader.ReadStringUtf16(Ptr(row + Poe2.AreaInfo.Code), 64);
+                if (!travelMap && unlocked == 1 && !string.IsNullOrEmpty(area)) guide?.ObserveAvailableWaypoint(area);
+                if (cue.Area == null || area != cue.Area) continue;
                 // Waypoint marker positions are already absolute, unlike the nested HUD button.
                 if (Bounds(marker, true) is not { } box) continue;
                 if (selected != null && selected != box) return null;

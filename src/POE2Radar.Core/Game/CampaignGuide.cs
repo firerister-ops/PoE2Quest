@@ -172,6 +172,10 @@ public sealed partial class CampaignGuide
         _visited.Clear();
         _items.Clear();
         _checkpointVisits.Clear();
+        _waypoints.Clear();
+        _interrupted = null;
+        _localWaypoint = null;
+        _returnPath = [];
         _freythornAltars.Clear();
         _freythornCompleted.Clear();
         _freythornInstance = 0;
@@ -221,6 +225,12 @@ public sealed partial class CampaignGuide
                 _reached.Remove("letter");
                 // Earlier builds could retire a living Silverfist or Servi on approach.
                 _reached.ExceptWith(["silver", "servi"]);
+                _interrupted = saved.Interrupted;
+                _waypoints.UnionWith(saved.Waypoints ?? []);
+                // Migrate only contact with a real waypoint, never a mere area visit.
+                if (saved.Checkpoints is { } prior)
+                    foreach (var visit in prior.Visits)
+                        if (visit.Points.Any(p => p.IsWaypoint)) _waypoints.Add(visit.Area);
                 if (saved.Checkpoints is { } checkpoints && checkpoints.GameSession == _gameSession)
                     foreach (var visit in checkpoints.Visits) _checkpointVisits[visit.Area] = visit;
                 if (saved.Freythorn is { } ritual && ritual.GameSession == _gameSession)
@@ -272,6 +282,8 @@ public sealed partial class CampaignGuide
                 Reached = _reached.Order(StringComparer.Ordinal).ToArray(),
                 Visited = _visited.Order(StringComparer.Ordinal).ToArray(),
                 Items = _items.Order(StringComparer.Ordinal).ToArray(),
+                Waypoints = _waypoints.Order(StringComparer.Ordinal).ToArray(),
+                Interrupted = _interrupted,
                 Checkpoints = _checkpointVisits.Count == 0 ? null : new(_gameSession,
                     _checkpointVisits.Values.OrderBy(v => v.Area, StringComparer.Ordinal).ToArray()),
                 Freythorn = _freythornCompleted.Count == 0 ? null : new(_gameSession, _freythornInstance,
@@ -323,6 +335,7 @@ public sealed partial class CampaignGuide
         if (string.IsNullOrEmpty(area)) { _inArea = false; _tileNames.Clear(); return; }
         if (_inArea && _area == area && _instance == instance) return;
         var previous = _current?.Rule ?? _pendingTransition;
+        TrackInterruption(area, previous);
         if (_area == area) _current = null;
         else _druidArena = null;
         // An ordinary exit is reusable. Choosing a transition never proves a rescue.
@@ -363,6 +376,11 @@ public sealed partial class CampaignGuide
         if (area == "G4_town" && _area == "G4_11_1b" && _legs.Contains("islandFinHeld"))
             _reached.Remove("kaimana");
         _held.Clear();
+        _coreDrops.Clear();
+        _coreBagRead = false;
+        _coreChange = 0;
+        _wings = null;
+        SearchAreas = [];
         _townBagRead = false;
         ResetRewardEvidence();
         _nearby = null;
@@ -425,6 +443,7 @@ public sealed partial class CampaignGuide
         _encounter = Encounters.GetValueOrDefault(area);
         ConfigureTravel();
         if (area == "G2_12") _tileNames.Add("DreadnoughtArena_03");
+        ResumeInterruption();
         RestoreStage();
         foreach (var r in _rules)
             if (r.Selector == "tile") _tileNames.Add(r.Match);
@@ -445,6 +464,8 @@ public sealed partial class CampaignGuide
                         IReadOnlyList<Poe2Live.EntityDot> entities, Poe2Live.TerrainData? terrain)
     {
         ObjectiveText = null;
+        SearchAreas = [];
+        CoreActivated = false;
         if (!IsCampaign || _suppressed || player == Vec.Zero || (_progressDirectory != null && _character.Length == 0))
             return null;
         if (_area == Freythorn)
@@ -521,7 +542,9 @@ public sealed partial class CampaignGuide
                         if (rule.Key is "seal1" or "seal2" or "seal3" && TileMatches(rule, mark))
                             _reached.Add(rule.Key);
         }
+        ObserveLocalWaypoint(player, entities);
         ObserveTravel(player, entities);
+        ObserveCores(player);
         if (TownHandIn(player, entities) is { } exchange)
         {
             _current = exchange;
@@ -530,7 +553,7 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return exchange.Id;
         }
-        if (ActiveStage is { } stage)
+        if (ActiveStage is { } stage && stage.Key != "generators")
         {
             _current = StageGoal(stage, player, marks, entities);
             _pendingTransition = null;
@@ -597,6 +620,14 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return _current?.Id;
         }
+        if (WaypointReturn(player, marks) is { } jump)
+        {
+            _current = jump;
+            _nearby = null;
+            ObjectiveText = Describe(jump.Rule);
+            SaveProgress();
+            return jump.Id;
+        }
         // A missing rescue anchor must not bring back the finished arena route.
         if (WaypointDetour || AfterExecutioner || AfterRath)
         {
@@ -604,6 +635,16 @@ public sealed partial class CampaignGuide
             _pendingTransition = null;
             _nearby = null;
             ObjectiveText = Describe(_current?.Rule);
+            SaveProgress();
+            return _current?.Id;
+        }
+        if (_area == "G3_6_1" && !Known("sanctum") || _area == "G3_6_2" && !Known("VaalSoulGem") && !_passed.Contains("core"))
+        {
+            _current = _area == "G3_6_1" ? MachineGoal(player, marks, entities, out var hint) :
+                SanctumGoal(player, marks, entities, terrain, out hint);
+            _pendingTransition = null;
+            _nearby = null;
+            ObjectiveText = _current != null ? Describe(_current.Rule) : hint;
             SaveProgress();
             return _current?.Id;
         }

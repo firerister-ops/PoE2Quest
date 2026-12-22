@@ -58,8 +58,15 @@ public sealed partial class CampaignGuide
         if (!_inArea) return;
         var previous = BookSource is { } source && _held.Contains(source.Item) ? source.Item : null;
         bool hadSpikes = _area == "G1_4" && _held.Contains("Spikes");
+        int before = HeldCores();
         _held.Clear();
         _held.UnionWith(items);
+        if (_area is "G3_6_1" or "G3_6_2")
+        {
+            foreach (var item in _held) _coreDrops.Remove(item);
+            if (_coreBagRead) _coreChange += HeldCores() - before;
+            _coreBagRead = true;
+        }
         _townBagRead = _area.EndsWith("_town", StringComparison.Ordinal);
         if (previous != null && !_held.Contains(previous)) ObserveItemChange(previous);
         _items.UnionWith(_held);

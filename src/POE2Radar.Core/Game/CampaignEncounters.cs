@@ -96,6 +96,8 @@ public sealed partial class CampaignGuide
                 return false;
             if (_area == "G3_5" && !ChaosOpened && !started && boss.HpCur == boss.HpMax)
                 return false;
+            if (_area == "G3_6_1" && !started && boss.HpCur == boss.HpMax &&
+                !Used(Closest(BossSocket, player))) return false;
             // A streamed full-life Executioner must not displace Renly's tools.
             if (_area == "G1_13_2" && !started && boss.HpCur == boss.HpMax &&
                 !RequirementKnown("CraftingBenchTools")) return false;

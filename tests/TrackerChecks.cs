@@ -316,6 +316,147 @@ internal static class TrackerChecks
             check(dual.Next(here, [], pair) == "e:982", "I nearer hand-in first");
             dual.ObserveItems(["Lute"]);
             check(dual.Next(here, [], pair) == "e:981", "I second hand-in after first item leaves bag");
+            {
+                static Poe2Live.EntityDot Pad(uint id, int x) => Dot("Waypoint", id, x) with {
+                    Metadata = "Metadata/MiscellaneousObjects/Waypoint", CanTarget = true
+                };
+                var pad = Pad(721, 120);
+                var remote = Pad(722, 101);
+                var field = Load("pet", "G3_3");
+                field.Enter("G3_2_1", 2);
+                field.Enter("G3_5", 3);
+                field.ObserveItems(["UltimatumKeyQuest"]);
+                field.Next(here, [], [remote]);
+                field.Enter("G3_6_1", 4);
+                field.Next(here, [], [remote]);
+                field.Enter("G3_3", 5);
+                var far = Tile("Infested Barrens", 660);
+                check(field.Next(here, [far], [pad]) == "e:721" && field.TravelCue()?.Area == "G3_6_1",
+                    "III pet detour skips Barrens and Wetlands for confirmed Machinarium");
+                field = Load("pet", "G3_3", 6);
+                check(field.Next(here, [far], [pad with { Id = 723 }]) == "e:723" &&
+                    field.TravelCue()?.Area == "G3_6_1", "III relog rebinds local pad and remembers destination only");
+                field.Enter("G3_town", 7);
+                field.ObserveItems(["SnakeLadyPotion"]);
+                check(field.Next(here, [], [pad, Dot("ServiZigguratEncampment")]) == "e:31",
+                    "III side delivery before waypoint");
+                field.ObserveItems([]);
+                check(field.Next(here, [], [pad, Dot("MultiplexPortal", 725, 101)]) == "e:721" &&
+                    field.TravelCue()?.Area == "G3_6_1", "III town skips portal back to detour");
+                field.Enter("G3_3", 8);
+                check(field.Next(here, [far], [pad]) == "e:721" && field.TravelCue()?.Area == "G3_6_1",
+                    "III interrupted route retained through visit to town");
+                field.Enter("G3_6_1", 9);
+                check(field.Next(here, [], [pad]) != "e:721" && field.TravelCue()?.Area == null,
+                    "III no waypoint loop at destination");
+                field.Enter("G3_6_2", 10);
+                field.ObserveItems(["VaalSoulGem"]);
+                field.Enter("G3_3", 11);
+                var ramp = Tile("Jungle_Waterway_Ramp_02");
+                check(field.Next(here, [far, ramp], [pad]) == "t:" + ramp.Key, "III story return to canals wins");
+                var partial = Load("partialWp", "G3_3");
+                partial.Enter("G3_2_1", 2);
+                partial.Enter("G3_5", 3);
+                partial.ObserveAvailableWaypoint("G3_5");
+                partial.Enter("G3_6_1", 4);
+                partial.Next(here, [], [Pad(901, 490)]);
+                partial.Enter("G3_3", 5);
+                check(partial.Next(here, [far], [pad]) == "e:721" && partial.TravelCue()?.Area == "G3_5",
+                    "III closest confirmed waypoint on path, not distant sighting");
+                var walking = Load("nearExit", "G3_2_1");
+                walking.ObserveAvailableWaypoint("G3_2_1");
+                walking.Enter("G3_3", 2);
+                check(walking.Next(here, [far], [Pad(722, 995)]) == "t:" + far.Key, "III prefer closer adjacent exit");
+                foreach (var (prior, later) in new[] {
+                    ("G1_13_1", "G1_13_2"), ("G2_10_1", "G2_10_2"), ("G3_3", "G3_2_1"),
+                    ("G4_3_1", "G4_3_2"), ("G5_9", "G5_10"), ("G6_6_1", "G6_6_2") })
+                {
+                    var path = Load("wp" + later, later);
+                    path.Enter(prior, 2);
+                    check(path.Next(here, [], [pad]) != "e:721", later + " visit alone cannot unlock");
+                    path.ObserveAvailableWaypoint(later);
+                    check(path.Next(here, [], [pad]) == "e:721" && path.TravelCue()?.Area == later,
+                        later + " available destination restores interrupted branch");
+                }
+            }
+            {
+                var jimachine = Load("JI", "G3_6_1");
+                var entry = Dot("KeyPedestal_Entrance", 91, 500);
+                var bossDoor = Dot("KeyPedestal_Boss", 92, 900);
+                var lastDoor = Dot("KeyPedestal_Exit", 93, 1200);
+                var pile = Dot("Checkpoint_VaalWorkshopGem", 94, 210);
+                var nextPile = pile with { Id = 95, Grid = new(700,100) };
+                var storage = Tile("dungeon_blank_MachinariumStorageDummy") with { TileCount = 18 };
+                Poe2Live.Landmark[] rooms = [storage, storage with { Center = new(100, 800) },
+                    Tile("The Oubliette (10% Fire Res)"), Tile("Jiquani's Sanctum")];
+                Poe2Live.EntityDot[] sockets = [entry, bossDoor, lastDoor];
+                jimachine.ObserveItems([]);
+                check(jimachine.Next(here, rooms, sockets) == null && jimachine.SearchAreas.Count == 2 &&
+                    jimachine.ObjectiveText == "Ищите малое ядро душ", "III unknown first core shows wings only");
+                check(jimachine.WantsEntity(pile.Metadata) && jimachine.Next(here, rooms, [pile]) == "e:94" &&
+                    jimachine.SearchAreas.Count == 0, "III proven gem checkpoint replaces all search circles");
+                var spare = Dot("VaalKeyGem2", 99) with { Metadata = "Metadata/Items/QuestItems/Gallows/Act3/VaalKeyGem2" };
+                check(jimachine.Next(here, rooms, [spare, Dot("BlackJaw", 74, 120) with { HpCur=100, HpMax=100 }]) == "e:99"
+                    && jimachine.SearchAreas.Count == 0, "III a dormant full-life boss cannot preempt a definite core");
+                jimachine.ObserveItems(["VaalKeyGem2"]);
+                check(jimachine.Next(pile.Grid, rooms, []) == "e:91" && jimachine.Next(entry.Grid, rooms, [spare]) == "e:91",
+                    "III held core to entrance, proximity cannot open");
+                jimachine.ObserveItems([]);
+                check(jimachine.Next(entry.Grid, rooms, [nextPile]) == "e:95", "III ignore collected core");
+                jimachine.Enter("G3_town", 2);
+                jimachine = Load("JI", "G3_6_1", 3);
+                jimachine.ObserveItems([]);
+                check(jimachine.Next(here, rooms, [.. sockets, pile, nextPile]) == "e:95", "III used source and door survive town and relog");
+                jimachine.ObserveItems(["VaalKeyGem3"]);
+                check(jimachine.Next(nextPile.Grid, rooms, []) == "e:92", "III second core to Blackjaw");
+                jimachine.ObserveItems([]);
+                check(jimachine.Next(bossDoor.Grid, rooms, [spare]) == "t:" + rooms[2].Key, "III opened Blackjaw gate");
+                jimachine.ObserveItems(["SoulCoreConsumable","VaalKeyGem5"]);
+                check(jimachine.Next(here, rooms, []) == "e:93", "III bonus confirmed, last pedestal");
+                jimachine.ObserveItems([]);
+                check(jimachine.Next(lastDoor.Grid, rooms, []) == "t:" + rooms[3].Key, "III Sanctum after final spend");
+                var jifresh = Load("JII", "G3_6_1");
+                jifresh.ObserveItems(["VaalKeyGem"]);
+                jifresh.Next(here, rooms, sockets);
+                jifresh.ObserveItems([]);
+                jifresh.Next(here, rooms, sockets);
+                jifresh.ObserveItems(["VaalKeyGem2"]);
+                check(jifresh.Next(here, rooms, sockets) == "e:91", "III unrelated disappearance away from door not activation");
+
+                var north = Dot("MachinariumGeneratorButton", 81, 200);
+                var south = Dot("MachinariumGeneratorButton", 82, 800);
+                var jiarena = Tile("Boss");
+                var floor = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1, 1000*200).ToArray(), 1000, 200);
+                var jitemple = Load("JIII", "G3_6_2");
+                jitemple.ObserveQuestStep(vaal, "Activate two Generators");
+                jitemple.ObserveItems([]);
+                check(jitemple.Next(here, [jiarena], [north, south], floor) == null && jitemple.SearchAreas.Count == 2 &&
+                    jitemple.ObjectiveText!.EndsWith("0/2"), "III Sanctum search wings without false generator target");
+                jitemple.ObserveItems(["VaalKeyGemMedium3"]);
+                check(jitemple.Next(here, [jiarena], [], floor) == "e:81" && jitemple.SearchAreas.Count == 0 &&
+                    jitemple.Next(north.Grid, [jiarena], []) == "e:81", "III nearest generator until real spend");
+                jitemple.ObserveItems([]);
+                check(jitemple.Next(north.Grid, [jiarena], [], floor) == null && jitemple.SearchAreas.Count == 1 &&
+                    jitemple.SearchAreas[0].Center.X > south.Grid.X && jitemple.ObjectiveText!.EndsWith("1/2"),
+                    "III remove only collected wing");
+                jitemple = Load("JIII", "G3_6_2", 4);
+                jitemple.ObserveItems(["VaalKeyGemMedium2"]);
+                check(jitemple.Next(here, [jiarena], [north, south]) == "e:82", "III skip used generator across restart");
+                jitemple.ObserveItems([]);
+                check(jitemple.Next(south.Grid, [jiarena], [spare with { Metadata = spare.Metadata.Replace("Gem2", "GemMedium2") }]) == "t:" + jiarena.Key, "III distinct spends unlock Zicoatl");
+                var extra = Load("extraCore", "G3_6_2");
+                extra.ObserveItems(["VaalKeyGemMedium3"]);
+                extra.Next(north.Grid, [jiarena], [north, south]);
+                extra.ObserveItems([]);
+                var middle = spare with { Id = 105, Grid = new(700,100), Metadata = spare.Metadata.Replace("Gem2", "GemMedium2") };
+                var behind = middle with { Id = 106, Grid = here, Metadata = middle.Metadata.Replace("Medium2", "Medium4") };
+                check(extra.Next(north.Grid, [jiarena], [behind, middle]) == "e:105" &&
+                    extra.Next(north.Grid, [jiarena], []) == "e:105", "III prefer known core on way to remaining generator across missing frames");
+                var late = Load("JIV", "G3_6_2");
+                late.ObserveQuestStep(vaal, "Defeat Zicoatl");
+                check(late.Next(here, [jiarena], [north, south], floor) == "t:" + jiarena.Key &&
+                    late.SearchAreas.Count == 0, "III tracker past generators takes priority");
+            }
             var seals = Load("Q067", "G2_6");
             var marks = new[] {Tile("TitanQuest01", 100), Tile("TitanQuest02", 300), Tile("TitanQuest03", 500), Tile("CentreTile_Larger", 800)};
             foreach (var m in marks.Take(3)) seals.Next(m.Center, marks, []);

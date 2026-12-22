@@ -35,8 +35,11 @@ public sealed partial class CampaignGuide
         ["G2_8"] = new() { ["SuicideNote"] = "прощальное письмо для Шамбрин" },
         ["G3_3"] = new() { ["QuadrillaSkillBook"] = "книгу Silverfist · +2" },
         ["G3_5"] = new() { ["UltimatumKeyQuest"] = "ультиматум Химеры" },
-        ["G3_6_1"] = new() { ["SoulCoreConsumable"] = "награду Blackjaw · +10% огня" },
-        ["G3_6_2"] = new() { ["VaalSoulGem"] = "большое ядро" },
+        ["G3_6_1"] = new() { ["VaalKeyGem"] = "малое ядро душ", ["VaalKeyGem2"] = "малое ядро душ",
+            ["VaalKeyGem3"] = "малое ядро душ", ["VaalKeyGem4"] = "малое ядро душ", ["VaalKeyGem5"] = "малое ядро душ",
+            ["SoulCoreConsumable"] = "награду Blackjaw · +10% огня" },
+        ["G3_6_2"] = new() { ["VaalKeyGemMedium"] = "ядро душ", ["VaalKeyGemMedium2"] = "ядро душ",
+            ["VaalKeyGemMedium3"] = "ядро душ", ["VaalKeyGemMedium4"] = "ядро душ", ["VaalSoulGem"] = "большое ядро" },
         ["G3_7"] = new() { ["SpiritDraught2"] = "череп · +30 духа" },
         ["G3_11"] = new() { ["ZigguratDoorKey"] = "ключ Зиккурата" },
         ["G3_14"] = new() { ["SacrificialHeart"] = "жертвенное сердце" },
@@ -67,6 +70,8 @@ public sealed partial class CampaignGuide
                 if (e.Grid == Vec.Zero || !IsCampaignItem(e.Metadata)) continue;
                 var item = Path.GetFileName(e.Metadata);
                 if (!_drops.TryGetValue(item, out var label) || _held.Contains(item) || CoveredByPassive(item)) continue;
+                // Spare cores must never displace a socket, boss, exit or reward.
+                if (item.StartsWith("VaalKeyGem", StringComparison.Ordinal)) continue;
                 if (item == "QuadrillaSkillBook" && Known(item)) continue;
                 if (item is "CraftingBenchTools" or "SanctumKeyQuest" or "UltimatumKeyQuest" or "SuicideNote" && RequirementKnown(item)) continue;
                 if (BookSource is { } source && source.Item == item && RewardObserved(source.Key)) continue;

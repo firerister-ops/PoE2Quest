@@ -83,6 +83,7 @@ internal sealed class QuestSession(string config) : IQuestSession
         (nint Address, uint Hash, string Code, string Character, string League) zone = default;
         Poe2Live.TerrainData? terrain = null;
         IReadOnlyList<Poe2Live.Landmark>? previousMarks = null;
+        IReadOnlyList<Poe2Live.Landmark> displayMarks = [];
         Choice[] choices = [Choice.Automatic];
         QuestView? previous = null;
         void Publish(QuestView view)
@@ -152,7 +153,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                 if (!ReferenceEquals(previousMarks, marks))
                 {
                     previousMarks = marks;
-                    choices = [Choice.Automatic, .. marks.Select(m => new Choice("t:" + m.Key, m.CuratedName ?? m.Name))
+                    displayMarks = code == "G3_6_1" ? marks.Where(m => !CampaignGuide.SearchTile(m)).ToArray() : marks;
+                    choices = [Choice.Automatic, .. displayMarks.Select(m => new Choice("t:" + m.Key, m.CuratedName ?? m.Name))
                         .OrderBy(c => c.Label)];
                 }
                 var manual = _manual;
@@ -176,6 +178,11 @@ internal sealed class QuestSession(string config) : IQuestSession
                     if (terrain != null) guide.ObserveCheckpointApproaches(grid, entities, terrain);
                 }
                 var id = manual ?? (automatic ? guide.Next(grid, marks, entities, terrain) : null);
+                if (automatic && guide.CoreActivated)
+                {
+                    terrain = live.Terrain(area);
+                    route.BeginVisit();
+                }
                 var goal = Resolve(id, marks, entities);
                 if (automatic && settings.Route && code == "G1_1" && guide.ObjectiveKey == "river" &&
                     goal?.Tile is { } camp && terrain != null)
@@ -212,8 +219,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                     var map = live.ReadMap(state, area);
                     var world = !map.IsVisible && points.Count != 0;
                     var cue = automatic && settings.Route ? guide.TravelCue() : null;
-                    var highlight = cue is { } travel
-                        ? live.ReadTravelHighlight(state, travel, window.Width, window.Height) : null;
+                    var highlight = automatic && settings.Route && guide.IsCampaign
+                        ? live.ReadTravelHighlight(state, cue.GetValueOrDefault(), window.Width, window.Height, guide) : null;
                     var (caption, portal) = PortalCaption(cue, highlight);
                     var camera = world ? live.CameraMatrix(state) : null;
                     var objective = automatic ? guide.ObjectiveText ?? cue?.Label ?? goal?.Label ?? "—" : goal?.Label;
@@ -221,10 +228,10 @@ internal sealed class QuestSession(string config) : IQuestSession
                         objective = (Vec.DistanceSquared(grid, new(warpStep.From.X, warpStep.From.Y)) <= 23 * 23
                             ? "Откройте чекпоинт · " : "Через чекпоинт · ") + objective;
                     renderer.Draw(grid, map, hash, settings.Reveal ? terrain : null,
-                        settings.Tiles ? marks : [], points, world ? live.PlayerWorld(player) : null,
+                        settings.Tiles ? displayMarks : [], points, world ? live.PlayerWorld(player) : null,
                         camera, highlight, caption ?? (automatic && settings.Route ? guide.SearchHint : null),
                         objective, objective == null ? null : live.ReadExperienceBarTop(state, window.Height), shortcut,
-                        automatic ? guide.ItemHint : null);
+                        automatic ? guide.ItemHint : null, automatic ? guide.SearchAreas : null);
                     var view = map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
                     log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal);

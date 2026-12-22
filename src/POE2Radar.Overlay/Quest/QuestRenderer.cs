@@ -58,7 +58,7 @@ public sealed partial class OverlayRenderer : IDisposable
         IReadOnlyList<Poe2Live.Landmark> marks, IReadOnlyList<(int x, int y)> points,
         POE2Radar.Core.Game.Vector3? world, float[]? camera, Poe2Live.TravelHighlight? highlight = null,
         string? hint = null, string? objective = null, float? experienceBarTop = null,
-        CheckpointShortcut? checkpoint = null, string? itemHint = null)
+        CheckpointShortcut? checkpoint = null, string? itemHint = null, IReadOnlyList<CampaignSearchArea>? searches = null)
     {
         DrawnSegments = 0;
         var ctx = new RenderContext(_window.Width, _window.Height, world, camera,
@@ -95,6 +95,16 @@ public sealed partial class OverlayRenderer : IDisposable
                     rt.DrawText(mark.CuratedName ?? mark.Name, _font, new Rect(p.X+7,p.Y-9,p.X+250,p.Y+10),
                         _text, DrawTextOptions.Clip);
                 }
+                if (searches != null)
+                    foreach (var search in searches)
+                    {
+                        var p = Project(search.Center, player, center, scale);
+                        float radius = Vec.Distance(p, Project(search.Center + Vec.UnitX * search.Radius, player, center, scale));
+                        Vec Edge(int i) => p + radius * new Vec(MathF.Cos(i * MathF.Tau / 64), MathF.Sin(i * MathF.Tau / 64));
+                        for (int i = 0; i < 64; i += 2) rt.DrawLine(Edge(i), Edge(i + 1), _gold, 2f);
+                        using var label = _window.DWriteFactory.CreateTextLayout(search.Label, _font, _window.Width, 24);
+                        rt.DrawTextLayout(p - new Vec(label.Metrics.Width / 2, label.Metrics.Height / 2), label, _gold);
+                    }
                 DrawPaths(rt, ctx, player, center, scale);
                 if (highlight == null && checkpoint is { } warp &&
                     Vec.DistanceSquared(player, new(warp.From.X, warp.From.Y)) <= 23 * 23)
