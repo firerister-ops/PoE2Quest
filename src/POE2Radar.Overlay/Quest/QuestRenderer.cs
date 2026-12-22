@@ -99,8 +99,13 @@ public sealed partial class OverlayRenderer : IDisposable
                     foreach (var search in searches)
                     {
                         var p = Project(search.Center, player, center, scale);
-                        float radius = Vec.Distance(p, Project(search.Center + Vec.UnitX * search.Radius, player, center, scale));
-                        Vec Edge(int i) => p + radius * new Vec(MathF.Cos(i * MathF.Tau / 64), MathF.Sin(i * MathF.Tau / 64));
+                        // Project the whole grid circle, including the map's foreshortened axis.
+                        Vec Edge(int i)
+                        {
+                            float angle = i * MathF.Tau / 64;
+                            var delta = search.Radius * new Vec(MathF.Cos(angle), MathF.Sin(angle));
+                            return Project(search.Center + delta, player, center, scale);
+                        }
                         for (int i = 0; i < 64; i += 2) rt.DrawLine(Edge(i), Edge(i + 1), _gold, 2f);
                         using var label = _window.DWriteFactory.CreateTextLayout(search.Label, _font, _window.Width, 24);
                         rt.DrawTextLayout(p - new Vec(label.Metrics.Width / 2, label.Metrics.Height / 2), label, _gold);

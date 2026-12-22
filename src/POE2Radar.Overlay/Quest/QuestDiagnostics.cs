@@ -19,6 +19,7 @@ internal sealed class QuestDiagnostics(string config)
     private static readonly string Build = typeof(QuestSession).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? Version;
     private int? _pid;
+    private IReadOnlyList<POE2Radar.Core.Game.CampaignSearchArea>? _searches;
     private (string State, string View, string? Target, int Points, bool Drawn, string? Reason, string? Portal)? _previous;
 
     public void Start(int selectedPid = 0)
@@ -34,14 +35,17 @@ internal sealed class QuestDiagnostics(string config)
     }
 
     public void Route(string state, string view, Objective? target = null, int points = 0,
-        int segments = 0, double? endGap = null, string? reason = null, string? portal = null)
+        int segments = 0, double? endGap = null, string? reason = null, string? portal = null,
+        IReadOnlyList<POE2Radar.Core.Game.CampaignSearchArea>? searches = null)
     {
         var next = (state, view, target?.Id, points, segments > 0, reason, portal);
-        if (_previous == next) return;
+        if (_previous == next && ReferenceEquals(_searches, searches)) return;
+        _searches = searches;
         _previous = next;
         Append("route", route: new
         {
             state, reason, view, points, segments, portal,
+            searchAreas = searches?.Select(s => new { x = s.Center.X, y = s.Center.Y, radius = s.Radius }),
             targetX = target?.Grid.X, targetY = target?.Grid.Y, endGap
         });
     }

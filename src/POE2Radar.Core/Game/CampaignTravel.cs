@@ -66,7 +66,7 @@ public sealed partial class CampaignGuide
             case "G1_15": _tileNames.Add("ArenaBottom_01"); break;
             case "G2_3": _tileNames.UnionWith(["CliffBorderOuter_Transition", "GatesSubcanyonTracks_Long_1"]); break;
             case "G3_3": _tileNames.UnionWith(["RuinedThinwall_End_02", "RuinedThinwall_Tri_06", "RuinedThinwall_End_03_feature"]); break;
-            case "G3_6_1": _tileNames.Add(StorageRoom); break;
+            case "G3_6_1": _tileNames.UnionWith(WorkshopTiles); break;
             case "G3_6_2": _tileNames.Add("VaalGenerator"); break;
             case "G3_4": _tileNames.Add("Machinarium_Entrance_01"); break;
             case "G3_2_2": _tileNames.Add("EntranceBog_02"); break;

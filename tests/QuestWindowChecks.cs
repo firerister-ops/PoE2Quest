@@ -132,6 +132,10 @@ internal static class QuestWindowChecks
         session.Route("hint-only", "world", portal: "caption");
         session.Route("hint-only", "world", portal: "caption");
         session.Route("hint-only", "world", portal: "button");
+        CampaignSearchArea[] search = [new(new(388,917),188,"private-label")];
+        session.Route("hint-only","map", searches: search);
+        session.Route("hint-only","map", searches: search);
+        session.Route("hint-only","map");
         session.Error("planner", new IOException("private-message"));
         session.Stop();
         var logs = Directory.GetFiles(Path.Combine(directory, "logs"), "*.jsonl");
@@ -145,9 +149,12 @@ internal static class QuestWindowChecks
             entries.All(e => e.GetProperty("pid").GetInt32() == 43210) &&
             entries[4].GetProperty("area").GetString() == "G1_1" &&
             entries[4].GetProperty("goal").GetString() == "river", "session identity and route context");
-        Check(records.Length == 6 && records[4].GetProperty("portal").GetString() == "caption" &&
+        Check(records.Length == 8 && records[6].GetProperty("searchAreas")[0].GetProperty("x").GetSingle() == 388 &&
+            records[7].GetProperty("searchAreas").ValueKind == System.Text.Json.JsonValueKind.Null,
+            "III record displayed search circles and clearing without duplicate frames");
+        Check(records.Length == 8 && records[4].GetProperty("portal").GetString() == "caption" &&
             records[5].GetProperty("portal").GetString() == "button", "portal: log presentation changes only");
-        Check(records.Length == 6 && records[1].GetProperty("segments").GetInt32() == 3 &&
+        Check(records.Length == 8 && records[1].GetProperty("segments").GetInt32() == 3 &&
             records[1].GetProperty("endGap").GetDouble() == 1.25 &&
             records[2].GetProperty("view").GetString() == "background" &&
             records[3].GetProperty("state").GetString() == "no-path" &&

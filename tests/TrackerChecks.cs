@@ -386,8 +386,8 @@ internal static class TrackerChecks
                 var lastDoor = Dot("KeyPedestal_Exit", 93, 1200);
                 var pile = Dot("Checkpoint_VaalWorkshopGem", 94, 210);
                 var nextPile = pile with { Id = 95, Grid = new(700,100) };
-                var storage = Tile("dungeon_blank_MachinariumStorageDummy") with { TileCount = 18 };
-                Poe2Live.Landmark[] rooms = [storage, storage with { Center = new(100, 800) },
+                var sideDoor = Tile("dungeon_entrance_thin_v01_01") with { Center = new(100, -150) };
+                Poe2Live.Landmark[] rooms = [sideDoor, sideDoor with { Center = new(100, 800) },
                     Tile("The Oubliette (10% Fire Res)"), Tile("Jiquani's Sanctum")];
                 Poe2Live.EntityDot[] sockets = [entry, bossDoor, lastDoor];
                 jimachine.ObserveItems([]);
@@ -456,6 +456,64 @@ internal static class TrackerChecks
                 late.ObserveQuestStep(vaal, "Defeat Zicoatl");
                 check(late.Next(here, [jiarena], [north, south], floor) == "t:" + jiarena.Key &&
                     late.SearchAreas.Count == 0, "III tracker past generators takes priority");
+            }
+            {
+                // Cluster centres from the two G3_6_1 layouts. Neither the
+                // character nor the map seed supplies a target coordinate.
+                Poe2Live.Landmark Room(string name, float x, float y) =>
+                    Tile("dungeon_" + name) with { Center = new(x, y) };
+                const string jidoor = "entrance_thin_v01_01", jiwall = "wall_thin_end_v01_02",
+                    shadow = "ruinroofshadow_v02_02", ruin = "ruin_v02_03";
+                bool Covers(CampaignGuide g, V pos) => g.SearchAreas.Any(r => V.Distance(pos, r.Center) <= r.Radius);
+                var roomGuide = Load("WorkshopMap", "G3_6_1");
+                var jifront = Dot("KeyPedestal_Entrance", 110) with { Grid = new(509,816) };
+                var farDoor = Dot("KeyPedestal_Exit", 111) with { Grid = new(2104,1008) };
+                var blackjawDoor = Dot("KeyPedestal_Boss", 112) with { Grid = new(1652,264) };
+                Poe2Live.EntityDot[] fixtures = [jifront, farDoor, blackjawDoor];
+                Poe2Live.Landmark[] tiles = [Room(jidoor,322,621), Room(jidoor,491,307), Room(jidoor,506,1104),
+                    Room(jiwall,1472,414), Room(shadow,1460,391), Room(ruin,1541,196), Room(shadow,1484,253),
+                    Room(jiwall,1771,736), Room(shadow,1806,759), Room(jiwall,1840,1058), Room(shadow,1874,989)];
+                V[] hall = [new(1560,204),new(1779,765),new(1868,1070),new(1509,407)];
+                roomGuide.ObserveItems([]);
+                check(roomGuide.Next(jifront.Grid, tiles, fixtures) == null && Covers(roomGuide, new(543,301)) &&
+                    !hall.Any(p => Covers(roomGuide, p)), "III first wings cover recorded core without marking the hall");
+                roomGuide.ObserveItems(["VaalKeyGem"]);
+                check(roomGuide.Next(new(543,301), tiles, []) == "e:110" && roomGuide.SearchAreas.Count == 0,
+                    "III carrying first core clears the search");
+                roomGuide.ObserveItems([]);
+                check(roomGuide.Next(jifront.Grid, tiles, []) == null && hall.All(p => Covers(roomGuide, p)) &&
+                    !Covers(roomGuide, new(543,301)), "III first spend changes search to four recorded hall pickups");
+                roomGuide = Load("WorkshopMap", "G3_6_1", 2);
+                roomGuide.ObserveItems([]);
+                check(roomGuide.Next(jifront.Grid, tiles, fixtures) == null && hall.All(p => Covers(roomGuide, p)),
+                    "III restore hall search across restart without a nearby checkpoint");
+                var seenDrop = Dot("VaalKeyGem5", 113) with { Grid = hall[3], Metadata = "Metadata/Items/QuestItems/Gallows/Act3/VaalKeyGem5" };
+                roomGuide.ObserveItems(["VaalKeyGem3"]);
+                check(roomGuide.Next(hall[1], tiles, [seenDrop]) == "e:112" && roomGuide.SearchAreas.Count == 0,
+                    "III visible spare cannot displace boss socket");
+                roomGuide.ObserveItems([]);
+                roomGuide.Next(blackjawDoor.Grid, tiles, []);
+                roomGuide.ObserveItems(["SoulCoreConsumable"]);
+                check(roomGuide.Next(blackjawDoor.Grid, tiles, []) == "e:113" && roomGuide.SearchAreas.Count == 0,
+                    "III exact spare seen on socket leg resumes after Blackjaw");
+                roomGuide = Load("WorkshopMap", "G3_6_1", 3);
+                roomGuide.Next(jifront.Grid, tiles, fixtures);
+                check(!Covers(roomGuide, hall[1]) && Covers(roomGuide, hall[3]), "III collected hall room retired on relog");
+                var liveMap = Load("OtherWorkshopMap", "G3_6_1");
+                var door2 = jifront with { Grid = new(693,632) };
+                var exit2 = farDoor with { Grid = new(2104,732) };
+                Poe2Live.Landmark[] second = [Room(jidoor,230,345), Room(jidoor,598,368), Room(jidoor,276,805),
+                    Room(jidoor,299,874), Room(jidoor,477,1006), Room(jiwall,1104,552), Room(shadow,1081,518)];
+                liveMap.ObserveItems([]);
+                liveMap.Next(door2.Grid, second, [door2, exit2]);
+                check(liveMap.SearchAreas.Count == 2 && Covers(liveMap, new(351.5f,881.5f)),
+                    "III second layout includes actual pickup outside storage cluster");
+                liveMap.ObserveItems(["VaalKeyGem"]);
+                liveMap.Next(new(351.5f,881.5f), second, []);
+                liveMap.ObserveItems([]);
+                liveMap.Next(door2.Grid, second, []);
+                check(liveMap.SearchAreas.Count == 1 && !Covers(liveMap, new(351.5f,881.5f)),
+                    "III second layout switches to hall rooms with no phantom pickup");
             }
             var seals = Load("Q067", "G2_6");
             var marks = new[] {Tile("TitanQuest01", 100), Tile("TitanQuest02", 300), Tile("TitanQuest03", 500), Tile("CentreTile_Larger", 800)};

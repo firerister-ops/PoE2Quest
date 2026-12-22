@@ -380,6 +380,7 @@ public sealed partial class CampaignGuide
         _coreBagRead = false;
         _coreChange = 0;
         _wings = null;
+        _workshopRooms = null;
         SearchAreas = [];
         _townBagRead = false;
         ResetRewardEvidence();
@@ -544,7 +545,7 @@ public sealed partial class CampaignGuide
         }
         ObserveLocalWaypoint(player, entities);
         ObserveTravel(player, entities);
-        ObserveCores(player);
+        ObserveCores(player, entities, marks);
         if (TownHandIn(player, entities) is { } exchange)
         {
             _current = exchange;
@@ -640,8 +641,8 @@ public sealed partial class CampaignGuide
         }
         if (_area == "G3_6_1" && !Known("sanctum") || _area == "G3_6_2" && !Known("VaalSoulGem") && !_passed.Contains("core"))
         {
-            _current = _area == "G3_6_1" ? MachineGoal(player, marks, entities, out var hint) :
-                SanctumGoal(player, marks, entities, terrain, out hint);
+            _current = _area == "G3_6_1" ? MachineGoal(player, marks, out var hint) :
+                SanctumGoal(player, marks, terrain, out hint);
             _pendingTransition = null;
             _nearby = null;
             ObjectiveText = _current != null ? Describe(_current.Rule) : hint;
