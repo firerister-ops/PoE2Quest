@@ -26,6 +26,7 @@ public sealed partial class CampaignGuide
         ["Загадочная тень"] = "The Mysterious Shade", ["Дорога в Клирфелл"] = "Reaching Clearfell",
         ["Город Семи вод"] = "The City of Seven Waters", ["Спасение Сехемы"] = "Saving the Sekhema",
         ["Спасение вождя"] = "Saving the Chieftain", ["Спасение волшебника"] = "Saving the Thaumaturge",
+        ["Дань традиции"] = "Tradition's Toll",
         ["Плата за проезд"] = "Earning Passage"
     };
 

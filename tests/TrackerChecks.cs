@@ -434,6 +434,56 @@ internal static class TrackerChecks
             fresh.ObserveCaravanExit(["Deshar"]);
             check(fresh.Next(here,[front],[table,exit])=="e:32" && fresh.TravelCue()==null,
                 "II leave for Deshar only after caravan arrival");
+            // Live Deshar: the arena was 687 cells from the actual Fallen Dekhara.
+            const string toll = "Tradition's Toll";
+            var deshar = Load("deshar", "G2_8");
+            var falseArena = Tile("Forgotten Corpses") with { Center = new(2231, 851) };
+            var mourning = Tile("Path of Mourning") with { Center = new(2541.5f, 2024) };
+            var soldier = Dot("SpireCorpseChest", 701) with
+                { Metadata = "Metadata/Chests/SpireCorpseChest", Grid = new(1772.5f, 1362.5f) };
+            var note = Dot("note", 702) with
+                { Metadata = "Metadata/Items/QuestItems/Gallows/Act2/SuicideNote", Grid = new(1770, 1362) };
+            var anOldSave = Directory.GetFiles(folder.FullName, "*.json").Single(path =>
+                System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!["character"]!.GetValue<string>() == "deshar");
+            var oldDeshar = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(anOldSave))!;
+            oldDeshar["reached"] = new System.Text.Json.Nodes.JsonArray("letter");
+            File.WriteAllText(anOldSave, oldDeshar.ToJsonString());
+            deshar = Load("deshar", "G2_8");
+            check(deshar.Next(here, [falseArena], []) == null && deshar.ItemHint?.Contains("тело солдата") == true,
+                "II unrelated arena never marks the letter, including old proximity saves");
+            deshar.Next(here, [falseArena, mourning], []);
+            deshar.ObserveQuestStep(toll, "Look for the owner of the abandoned rhoa in Deshar");
+            check(deshar.Next(here, [falseArena, mourning], [Dot("MarakethZombieCorpse@28")]) == null &&
+                deshar.ObjectiveText?.Contains("солдата") == true, "II active search overrides an early exit, ignoring zombie corpses");
+            check(deshar.WantsEntity(soldier.Metadata) && deshar.WantsEntity(note.Metadata) &&
+                deshar.Next(new(1734.5f,1380.5f), [falseArena, mourning], [soldier]) == "e:701" &&
+                deshar.StaticTarget("e:701") == soldier.Grid, "II direct line to the measured Fallen Dekhara");
+            check(deshar.Next(soldier.Grid, [mourning], [soldier with { Opened=true }]) == "e:701" &&
+                deshar.Next(soldier.Grid, [mourning], []) == "e:701", "II approach, opening and lost frame do not confirm pickup");
+            deshar = Load("deshar", "G2_8", 2);
+            check(deshar.Next(here, [falseArena, mourning], []) == null && deshar.StaticTarget("e:701") == null &&
+                deshar.Next(here, [mourning], [soldier with { Id=705 }]) == "e:705",
+                "II restart keeps search but resolves the current instance");
+            check(deshar.Next(here, [falseArena, mourning], [soldier, note]) == "e:702" && deshar.ItemHint != null,
+                "II letter on the ground outranks the body");
+            deshar.ObserveItems(["SuicideNote"]);
+            check(deshar.Next(here, [falseArena, mourning], [soldier, note]) == "t:"+mourning.Key && deshar.ItemHint == null,
+                "II inventory releases the path of mourning");
+            deshar.ObserveItems([]);
+            deshar = Load("deshar", "G2_8", 3);
+            check(deshar.Next(here, [falseArena, mourning], [soldier, note]) == "t:"+mourning.Key && deshar.ItemHint == null,
+                "II no return to the corpse after hand-in or relog");
+            var noteTracker = Load("noteTracker", "G2_8");
+            noteTracker.ObserveQuestStep("Unrelated", "Return the letter to someone in the Ardura Caravan");
+            check(noteTracker.Next(here, [mourning], [soldier]) == "e:701", "II letter tracker scoped to the quest");
+            noteTracker.ObserveQuestStep(toll, "Return the letter to someone in the Ardura Caravan");
+            noteTracker = Load("noteTracker", "G2_8");
+            check(noteTracker.ItemHint == null && noteTracker.Next(here, [mourning], [soldier, note]) == "t:"+mourning.Key,
+                "II actual return instruction covers a missed bag snapshot");
+            var noteRu = Load("noteRu", "G2_8");
+            noteRu.ObserveQuestStep("Дань традиции", "Верните прощальное письмо");
+            check(noteRu.ItemHint == null && noteRu.Next(here, [mourning], [soldier]) == "t:"+mourning.Key,
+                "II localized instruction also confirms pickup");
             var asc=Load("barya","G2_2");
             var gatesTile=Tile("The Halani Gates");
             var balbala=Dot("Balbala",601) with {HpCur=0,HpMax=10};

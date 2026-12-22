@@ -29,6 +29,7 @@ public sealed partial class CampaignGuide
             Missing("MedallionSerpentClan", "Реликвия клана Кабалы · убивайте монстров по пути"),
             Missing("SerpentClanCasterBossDrop", "Книга +2 · Кабала")),
         "G2_4_3" when _step?.Key != "returnWater" => Missing("EssenceOfTheWaterGod", "Эссенция бога воды · у богини после Азариана"),
+        "G2_8" => Missing("SuicideNote", "Прощальное письмо · ищите тело солдата у основания башни"),
         "G3_3" => Missing("QuadrillaSkillBook", "Книга +2 · Silverfist"),
         "G3_4" when !Known("SnakeLadyPotionConsumable") =>
             Missing("SnakeLadyPotion", "Яд для Серви · ищите в сундуке"),

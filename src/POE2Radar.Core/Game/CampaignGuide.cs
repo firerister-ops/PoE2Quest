@@ -38,7 +38,7 @@ public sealed partial class CampaignGuide
         _inArea && !_suppressed && _current is { } g && g.Id == id && g.Rule.Selector == "entity"
         && (g.Rule.Stage == TravelStage || g.Rule.Key is "mausoleumExit" or "tombExit" or "una" or "renly" or "navali"
             or "bust1" or "bust2" or "bust3" or "bust4" or "vial" or "veronica" or "tujen" or "finalBook"
-            or "waterControl" or "venom" or "servi" or "kaimana" or "mentor")
+            or "waterControl" or "venom" or "letter" or "servi" or "kaimana" or "mentor")
         ? g.Grid : null;
 
     // Distance to the centre of a landmark, not an interaction or reward flag.
@@ -213,6 +213,8 @@ public sealed partial class CampaignGuide
                 _reached.Remove("mists");
                 // Older versions treated arriving at the workshop as picking up the tools.
                 _reached.Remove("tools");
+                // dev.35 counted proximity to the unrelated Forgotten Corpses arena.
+                _reached.Remove("letter");
                 if (saved.Checkpoints is { } checkpoints && checkpoints.GameSession == _gameSession)
                     foreach (var visit in checkpoints.Visits) _checkpointVisits[visit.Area] = visit;
                 if (saved.Freythorn is { } ritual && ritual.GameSession == _gameSession)
@@ -707,6 +709,11 @@ public sealed partial class CampaignGuide
                     && r.Needs.All(Eligible) && marks.Any(m => TileMatches(r, m))))
                 _current = null;
         }
+        // A live search instruction outranks the exit, even if it arrives after
+        // the first frame. The corpse tile repeats and cannot locate the soldier.
+        bool searchingLetter = _area == "G2_8" && _legs.Contains("searchLetter") && !RequirementKnown("SuicideNote");
+        if (searchingLetter && _current?.Rule.Key == "mourning") _current = null;
+
         // Keep a selected leg stable across ticks unless stronger evidence arrives.
         if (_current is { } selected && (Done(selected.Rule) || !selected.Rule.Needs.All(Eligible)))
             _current = null;
@@ -730,7 +737,7 @@ public sealed partial class CampaignGuide
                 }
                 if ((visible || StaticTarget(current.Id) != null) && !Done(current.Rule))
                 {
-                    if (current.Rule.Hint == null || current.Rule.Key == "darkMists" || !Arrived(current, player)) return current.Id;
+                    if (current.Rule.Hint == null || current.Rule.Key is "darkMists" or "letter" || !Arrived(current, player)) return current.Id;
                     _reached.Add(current.Rule.Key);
                     _nearby = current;
                 }
@@ -781,6 +788,7 @@ public sealed partial class CampaignGuide
         int stage = int.MaxValue;
         foreach (var r in _rules)
         {
+            if (searchingLetter && r.Key == "mourning") continue;
             if (Done(r) || r.Stage > stage || !r.Needs.All(Eligible)) continue;
             // An unobserved bonus must never mask a real story target.
             int before = _choices.Count;

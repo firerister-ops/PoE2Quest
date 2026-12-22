@@ -30,6 +30,7 @@ public sealed partial class CampaignGuide
         ["G2_5_2"] = new() { ["MastodonTusks"] = "бивни", ["MedallionHyenaClan"] = "реликвию клана Солнца" },
         ["G2_4_1"] = new() { ["SerpentClanCasterBossDrop"] = "награду Кабалы · +2", ["MedallionSerpentClan"] = "реликвию клана Кабалы" },
         ["G2_4_3"] = new() { ["EssenceOfTheWaterGod"] = "эссенцию бога воды" },
+        ["G2_8"] = new() { ["SuicideNote"] = "прощальное письмо для Шамбрин" },
         ["G3_3"] = new() { ["QuadrillaSkillBook"] = "книгу Silverfist · +2" },
         ["G3_5"] = new() { ["UltimatumKeyQuest"] = "ультиматум Химеры" },
         ["G3_6_1"] = new() { ["SoulCoreConsumable"] = "награду Blackjaw · +10% огня" },
@@ -64,7 +65,7 @@ public sealed partial class CampaignGuide
                 if (e.Grid == Vec.Zero || !IsCampaignItem(e.Metadata)) continue;
                 var item = Path.GetFileName(e.Metadata);
                 if (!_drops.TryGetValue(item, out var label) || _held.Contains(item)) continue;
-                if (item is "CraftingBenchTools" or "SanctumKeyQuest" or "UltimatumKeyQuest" && RequirementKnown(item)) continue;
+                if (item is "CraftingBenchTools" or "SanctumKeyQuest" or "UltimatumKeyQuest" or "SuicideNote" && RequirementKnown(item)) continue;
                 if (BookSource is { } source && source.Item == item && RewardObserved(source.Key)) continue;
                 float distance = Vec.DistanceSquared(e.Grid, player);
                 if (distance >= best) continue;

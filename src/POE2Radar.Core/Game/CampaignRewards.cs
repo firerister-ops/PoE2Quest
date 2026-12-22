@@ -6,6 +6,7 @@ public sealed partial class CampaignGuide
     {
         "G1_1" or "G1_4" or "G1_7" => true,
         "G2_1" => !CanBoard,
+        "G2_8" => !RequirementKnown("SuicideNote"),
         "G1_town" => !RequirementKnown("Lute") || !RequirementKnown("CraftingBenchTools"),
         "G1_13_2" => !RequirementKnown("CraftingBenchTools") || !Known(LeitisRescued),
         "G4_11_1b" => !RequirementKnown("GreatWhiteOneDrop") && !Known("KaomTotem"),
@@ -50,8 +51,20 @@ public sealed partial class CampaignGuide
             }
             return;
         }
+        if (_area == "G2_8" && quest == "Tradition's Toll" && objective is
+            "Look for the owner of the abandoned rhoa in Deshar" or "Search for a recent corpse" or
+            "Search for evidence of Lailuma's fate" or "Отыщите свежий труп" or "Найдите свидетельства судьбы Лайлумы")
+        {
+            if (_legs.Add("searchLetter")) SaveProgress();
+            return;
+        }
         var item = (quest, objective) switch
         {
+            ("Tradition's Toll", "Return the letter to someone in the Ardura Caravan" or
+                "Return the Final Letter to Shambrin" or "Return the Final Letter" or "Верните прощальное письмо" or
+                "Use the Book of Specialisation" or
+                "Используйте Книгу специализации" or "Quest Complete" or "Задание выполнено")
+                when _area is "G2_8" or "G2_town" => "SuicideNote",
             ("The Lost Lute", "Return Una's Lute to her") => "Lute",
             ("Finding the Forge", "Bring the tools back to Renly") => "CraftingBenchTools",
             ("Tribal Medicine", "Find a use for the Shark Fin") => "GreatWhiteOneDrop",
@@ -63,7 +76,7 @@ public sealed partial class CampaignGuide
 
     private bool RequirementKnown(string key) => Known(key) ||
         (key == "lachlann" && (Known("RingOfTheCount") || Known("G1_11"))) ||
-        (key is "Lute" or "CraftingBenchTools" or "GreatWhiteOneDrop" && _reached.Contains("tracker/" + key));
+        (key is "Lute" or "CraftingBenchTools" or "GreatWhiteOneDrop" or "SuicideNote" && _reached.Contains("tracker/" + key));
 
     private (string Key, string Item)? BookSource => _area switch
     {

@@ -14,7 +14,7 @@ G1_town,G1_town,una,Lute,entity,Una|UnaAfterIronCount|UnaAfterHealHoodedMentor,�
 G2_2,G2_2,balbala,!SanctumKeyQuest,label,Prison of the Disgraced (Djinn Barya),Балбала · забрать барью
 G2_4_1,G2_4_1,kabala,!SerpentClanCasterBossDrop,label,Kabala (+2 Passive),Кабала · книга +2
 G2_6,G2_6,relics,MedallionHyenaClan MedallionSerpentClan,label,Medallion,Вставить обе реликвии · слот талисмана
-G2_8,G2_8,letter,,label,Forgotten Corpses,Найти последнее письмо для Шамбрин
+G2_8,G2_8,letter,!SuicideNote,entity,SpireCorpseChest,Осмотрите тело солдата · прощальное письмо для Шамбрин
 G2_9_2,G2_9_2,sisters,,label,Sisters of Garukhan (10% Lightning Res),Сёстры Гарухан · +10% молнии
 G3_3,G3_3,waterControl,sanctum !G3_2_2,entity,WaterwaysUnlockControl,Вставить большое ядро → каналы Матлана
 G3_3,G3_3,silver,!QuadrillaSkillBook,entity,QuadrillaBoss,Silverfist · использовать книгу +2
