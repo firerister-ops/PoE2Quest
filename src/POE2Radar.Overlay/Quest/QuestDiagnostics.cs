@@ -46,7 +46,21 @@ internal sealed class QuestDiagnostics(string config)
         });
     }
 
-    private void Append(string kind, string? error = null, object? route = null)
+    private (bool Open, string Active)? _lastPassives;
+
+    public void Passives(bool open, IReadOnlyDictionary<ushort, bool> rewards)
+    {
+        var active = rewards.Where(x => x.Value).Select(x => x.Key).Order().ToArray();
+        var key = (open, string.Join(",", active));
+        if (_lastPassives == key) return;
+        _lastPassives = key;
+        Append("campaign-passives", passives: new
+        {
+            open, active, inactive = rewards.Where(x => !x.Value).Select(x => x.Key).Order().ToArray()
+        });
+    }
+
+    private void Append(string kind, string? error = null, object? route = null, object? passives = null)
     {
         try
         {
@@ -54,7 +68,7 @@ internal sealed class QuestDiagnostics(string config)
             var entry = new
             {
                 utc = DateTimeOffset.UtcNow, build = Build, pid = _pid,
-                @event = kind, area = _area, goal = _goal, error, route
+                @event = kind, area = _area, goal = _goal, error, route, passives
             };
             File.AppendAllText(_file, JsonSerializer.Serialize(entry) + Environment.NewLine);
         }
@@ -68,6 +82,7 @@ internal sealed class QuestDiagnostics(string config)
 
     public void Enter(string area)
     {
+        _lastPassives = null;
         _area = area;
         _goal = null;
         _visits++;

@@ -162,6 +162,14 @@ internal sealed class QuestSession(string config) : IQuestSession
                 if (changed || !automatic || !guide.IsCampaign) grants.Reset(guide);
                 if (automatic && guide.IsCampaign)
                 {
+                    if (live.ReadCampaignRewards(state, out var treeOpen) is { } rewards &&
+                        live.TryResolve(out var currentState, out var currentArea, out var currentPlayer) &&
+                        currentState == state && currentArea == area && currentPlayer == player &&
+                        live.PlayerName(currentPlayer) == character && live.LeagueName(currentArea) == league)
+                    {
+                        guide.ObserveCampaignRewards(rewards);
+                        log.Passives(treeOpen, rewards);
+                    }
                     live.ObserveQuestItems(area, guide);
                     grants.Poll(guide, Environment.TickCount64);
                     live.ObserveTrackedReturns(state, guide);

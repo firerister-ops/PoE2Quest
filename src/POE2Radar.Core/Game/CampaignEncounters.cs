@@ -63,7 +63,8 @@ public sealed partial class CampaignGuide
     private bool FightingGoal(Vec player, IReadOnlyList<Dot> entities, out Goal? goal)
     {
         goal = null;
-        if (_encounter is not { } fight || AfterExecutioner || AfterRath) return false;
+        if (_encounter is not { } fight || AfterExecutioner || AfterRath ||
+            fight.Drop != null && CoveredByPassive(fight.Drop)) return false;
         Dot? alive = null, rector = null;
         bool dead = false, started = _legs.Contains(Fighting);
         var after = Rescue;

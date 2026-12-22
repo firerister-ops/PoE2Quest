@@ -340,7 +340,8 @@ public sealed partial class CampaignGuide
             }
             // The first conversation with Elwynian predates the Cisterns.
             if (s.Key == "talkVial" && !Known("G5_3_1")) return true;
-            if (s.Quest == Supply && Known("supplyClosed")) return true;
+            if (s.Quest == Supply && (Known("supplyClosed") || RewardObserved("vial"))) return true;
+            if (s.Quest == Blighted && s.Key != "cryptReturn" && RewardObserved("blight")) return true;
             if (s.Key == "presentAlva" && !Known("doryani")) return true;
             // Makoru appears before Arastas and again before departing for Oriath.
             if (s.Key == "mapMakoru" && Known("tribe")) continue;
@@ -411,7 +412,9 @@ public sealed partial class CampaignGuide
     private Step? ActiveStage => _step == null && _area == "G2_10_2" && _passed.Contains("rudja")
         && !Known("risuReady") && !Known("G2_2") ? RescueRisu : TrackedStageActive ? _step : null;
 
-    private bool TrackedStageActive => _step is { Hint: not null } s && s.Key switch
+    private bool TrackedStageActive => _step is { Hint: not null } s &&
+        !(s.Quest == Supply && RewardObserved("vial")) &&
+        !(s.Quest == Blighted && s.Key != "cryptReturn" && RewardObserved("blight")) && s.Key switch
     {
         "townRisu" => _departure != "G2_2" && !Known("risuTalked") && !Known("G2_2"),
         "fightOdyg" => !Known("odyg"),

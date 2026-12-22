@@ -14,7 +14,7 @@ public sealed partial class CampaignGuide
     private readonly HashSet<string> _visited = new();
     private readonly HashSet<string> _items = new();
     private bool Known(string key) => _passed.Contains(key) || _reached.Contains(key)
-        || _visited.Contains(key) || _items.Contains(key);
+        || _visited.Contains(key) || _items.Contains(key) || CoveredByPassive(key);
     private readonly HashSet<string> _tileNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Goal> _choices = new();
     private string _area = "";
@@ -387,6 +387,8 @@ public sealed partial class CampaignGuide
         _crowbellPosition = null;
         _transitionTerrain = null;
         _transitionMarks = null;
+        _dreadTerrain = null;
+        _dreadFloor = null;
         _manorTerrain = null;
         _manorMarks = null;
         _manorFloor = null;
@@ -410,6 +412,7 @@ public sealed partial class CampaignGuide
         _drops = Drops.GetValueOrDefault(area);
         _encounter = Encounters.GetValueOrDefault(area);
         ConfigureTravel();
+        if (area == "G2_12") _tileNames.Add("DreadnoughtArena_03");
         RestoreStage();
         foreach (var r in _rules)
             if (r.Selector == "tile") _tileNames.Add(r.Match);
@@ -465,7 +468,16 @@ public sealed partial class CampaignGuide
             }
         }
         // A missing entity snapshot during combat cannot unlock a cemetery exit.
-        if (Boss is { } boss && !_passed.Contains(boss.Key))
+        if (_area == "G2_12" && !Known("jamanra"))
+        {
+            _current = DreadnoughtGoal(player, marks, entities, terrain);
+            _pendingTransition = null;
+            _nearby = null;
+            ObjectiveText = _current?.Rule.Hint ?? (Known("jamanra") ? Describe(null) : "Победите Джаманру");
+            SaveProgress();
+            return _current?.Id;
+        }
+        if (Boss is { } boss && !_passed.Contains(boss.Key) && !CoveredByPassive(boss.Key))
             foreach (var e in entities)
             {
                 if (!e.HasLife || !NameMatches(e.Metadata, boss.Name)) continue;
@@ -881,6 +893,7 @@ public sealed partial class CampaignGuide
 
     private bool Done(Rule rule) => RewardObserved(rule.Key) || rule.Key switch
     {
+        _ when rule.Key.StartsWith("totems/", StringComparison.Ordinal) && CoveredByPassive("totems") => true,
         "vial" when Known("supplyClosed") => true,
         "ruby" when Known("titanDown") => true,
         "draven" or "asinia" or "gate" when _area == "G1_7" && RequirementKnown("lachlann") => true,

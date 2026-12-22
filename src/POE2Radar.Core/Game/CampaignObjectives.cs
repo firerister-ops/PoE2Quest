@@ -101,6 +101,7 @@ public sealed partial class CampaignGuide
         string? use = null;
         foreach (var item in _held)
         {
+            if (CoveredByPassive(item)) continue;
             use = item switch
             {
                 "ManorGargoyleDrop" => "Применить награду +20 HP",
@@ -168,7 +169,7 @@ public sealed partial class CampaignGuide
         "G2_3" when key == null => "Ворота Халани · победить босса у башни → проход к буре",
         "G2_7" when Known("titanDown") || Known("ruby") => "Забрать огненный рубин → караван",
         "G2_7" when key == null => "Залмарат → забрать огненный рубин",
-        "G2_5_2" when Known("MedallionHyenaClan") && Known("MedallionSerpentClan") && Known("MastodonTusks") =>
+        "G2_5_2" when !RewardObserved("relics") && Known("MedallionHyenaClan") && Known("MedallionSerpentClan") && Known("MastodonTusks") =>
             Known("water") ? "Обе реликвии → алтарь в Долине титанов" : "Вернуться в Кет · затем обе реликвии на алтарь",
         "G2_5_2" when Known("MedallionHyenaClan") => Known("MastodonTusks") ? "Караван → Кет" : "Бивни мастодонта",
         "G2_5_2" when Known("MastodonTusks") && !Known("G2_4_1") => "Караван → Кет · проверить реликвию солнечного клана",
@@ -176,7 +177,7 @@ public sealed partial class CampaignGuide
         "G2_5_2" => "Бивни и реликвия солнечного клана",
         "G2_4_1" when Known("MedallionSerpentClan") => "Затерянный город",
         "G2_4_1" => "Взять реликвию Кабалы → Затерянный город",
-        "G2_6" when _legs.Contains("local/choose") && key != "grotto" => "Проверить выбор бонуса на алтаре → печати",
+        "G2_6" when !RewardObserved("relics") && _legs.Contains("local/choose") && key != "grotto" => "Проверить выбор бонуса на алтаре → печати",
         "G2_6" when !Known("relics") => "Печати · обе реликвии на алтарь",
         "G2_8" when key == "mourning" || RequirementKnown("SuicideNote") => "Путь скорби",
         "G2_8" => "Найдите тело солдата в Дешаре",
@@ -212,19 +213,20 @@ public sealed partial class CampaignGuide
         "G4_2_2" => "Dark Mists → Омнифобия → Туджен",
         "G4_4_1" when !Known("navali") => "Дар Навали +5% маны → Залы мёртвых",
         "G4_4_2" when Known("BlankTattoo4") => "Испытание предков → Навали",
+        "G4_4_2" when CoveredByPassive("totems") => "Яма → испытание предков",
         "G4_4_2" => "Три татуировки → Яма → испытание предков",
         "G4_4_3" => "Завершить испытание → применить книгу +2",
-        "G4_5_1" when _legs.Contains("local/unlocked") && !_legs.Contains("local/statue") =>
+        "G4_5_1" when !RewardObserved("chapel") && _legs.Contains("local/unlocked") && !_legs.Contains("local/statue") =>
             "Проверить статую Богини правосудия · +30%",
         "G4_5_1" or "G4_5_2" when !Known("PrisonKey") && !Known("chapel") => "Ключ от часовни → Богиня правосудия +30%",
         "G4_8a" => "Три компонента → открыть проход Арастас",
         "G5_town" => Hideaway(),
         "G5_2" => "Пройти трущобы к цистернам",
-        "G5_3_1" => "Уничтожить гнёзда на колесе → Elwynian · +5% HP",
+        "G5_3_1" when !RewardObserved("vial") => "Уничтожить гнёзда на колесе → Elwynian · +5% HP",
         "G5_5" when !Known("G5_6") => "Большая арена → Тракс → Вероника",
         "G5_5" => "Пантеон → храм Иннокентия",
         "G5_6" => "Тракс → забрать Веронику для Cedrus",
-        "G5_8_2" => "Сердце → босс → разбить череп +40 духа",
+        "G5_8_2" when !RewardObserved("blight") => "Сердце → босс → разбить череп +40 духа",
         "G5_4" when !RewardObserved("armando") => "Армандо → использовать книгу +2",
         "G5_11" when key == "dining" => "Установить четыре бюста → Сиро",
         "G5_11" when key == null => "Найти бюсты · осталось " + Enumerable.Range(1,4).Count(i => !Known("bust" + i)),
@@ -278,7 +280,7 @@ public sealed partial class CampaignGuide
         // Remind on a natural return, without claiming either reward or targeting an NPC.
         bool late = _visited.Overlaps(["G5_7", "G5_8_1", "G5_8_2", "G5_9", "G5_10", "G5_11",
             "G5_12", "G5_13", "G5_14", "G5_15", "G5_16"]);
-        bool needVial = !_passed.Contains("vial") && !Known("supplyClosed");
+        bool needVial = !RewardObserved("vial") && !_passed.Contains("vial") && !Known("supplyClosed");
         bool needBook = !_passed.Contains("veronica") && !RewardObserved("veronica");
         if (late && needVial && needBook && !Known("G5_3_1") && !Known("G5_6"))
             return "Проверить колесо в цистернах · флакон +5% HP и книгу +2 за Веронику";

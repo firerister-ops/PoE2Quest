@@ -64,7 +64,7 @@ public sealed partial class CampaignGuide
             {
                 if (e.Grid == Vec.Zero || !IsCampaignItem(e.Metadata)) continue;
                 var item = Path.GetFileName(e.Metadata);
-                if (!_drops.TryGetValue(item, out var label) || _held.Contains(item)) continue;
+                if (!_drops.TryGetValue(item, out var label) || _held.Contains(item) || CoveredByPassive(item)) continue;
                 if (item is "CraftingBenchTools" or "SanctumKeyQuest" or "UltimatumKeyQuest" or "SuicideNote" && RequirementKnown(item)) continue;
                 if (BookSource is { } source && source.Item == item && RewardObserved(source.Key)) continue;
                 float distance = Vec.DistanceSquared(e.Grid, player);
@@ -79,7 +79,7 @@ public sealed partial class CampaignGuide
             if (drop?.Rule.Key == "pickup/ManorGargoyleDrop") _reached.Add("candlemass");
             if (drop != null) return drop;
         }
-        if (_fighting && Boss is { } boss && !_passed.Contains(boss.Key))
+        if (_fighting && Boss is { } boss && !_passed.Contains(boss.Key) && !CoveredByPassive(boss.Key))
         {
             string? hint = boss.Key switch
             {
@@ -187,7 +187,7 @@ public sealed partial class CampaignGuide
                     Vec.Distance(a.Grid, tower.Center) <= 92).Take(2).ToArray();
                 if (exits.Length == 1) return Fixed(exits[0], "towerExit", "Войдите в проход → к песчаной буре");
                 break;
-            case "G2_6" when Known("MedallionHyenaClan") && Known("MedallionSerpentClan") &&
+            case "G2_6" when !RewardObserved("relics") && Known("MedallionHyenaClan") && Known("MedallionSerpentClan") &&
                 (_held.Contains("MedallionHyenaClan") || _held.Contains("MedallionSerpentClan")):
                 const string insert = "Вставить реликвии → выбрать бонус";
                 if (_anchors.Values.FirstOrDefault(a => a.Name == "MedallionUI") is { Id: > 0 } altar)
@@ -201,20 +201,20 @@ public sealed partial class CampaignGuide
                 if (UniqueTile(marks, "Machinarium_Entrance_01") is { } sector && Vec.Distance(player, sector.Center) > Near)
                     return Sector(sector, "venomSector", "Возможный сектор сундука · искать яд для Серви");
                 break;
-            case "G3_2_2" when !Known("G3_7") && UniqueTile(marks, "EntranceBog_02") is { } bog &&
+            case "G3_2_2" when !RewardObserved("witch") && !Known("G3_7") && UniqueTile(marks, "EntranceBog_02") is { } bog &&
                 Vec.Distance(player, bog.Center) <= 138:
                 const string detour = "Болото · Игнагдук и череп +30 духа";
                 var gate = _anchors.Values.FirstOrDefault(a => a.Name == "AreaTransition_Animate" &&
                     Vec.Distance(a.Grid, bog.Center) <= 46);
                 return gate.Id > 0 ? Fixed(gate, "bog", detour) : Sector(bog, "bog", detour);
-            case "G4_5_1" when _held.Contains("PrisonKey"):
+            case "G4_5_1" when !RewardObserved("chapel") && _held.Contains("PrisonKey"):
                 const string unlock = "Открыть дверь часовни → Богиня правосудия";
                 if (_anchors.Values.FirstOrDefault(a => a.Name == "JusticeDoorLocked") is { Id: > 0 } door)
                     return Fixed(door, "chapelDoor", unlock);
                 foreach (var m in marks)
                     if (m.CuratedName == "Flask buff - Need key") return Sector(m, "chapel", unlock);
                 break;
-            case "G4_5_1" when _legs.Contains("local/unlocked") && !_legs.Contains("local/statue"):
+            case "G4_5_1" when !RewardObserved("chapel") && _legs.Contains("local/unlocked") && !_legs.Contains("local/statue"):
                 if (_anchors.Values.FirstOrDefault(a => a.Name == "GoddessOfJusticeUI") is { Id: > 0 } statue)
                 {
                     if (Vec.Distance(player, statue.Grid) > Near)

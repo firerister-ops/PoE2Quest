@@ -26,7 +26,7 @@ internal static class TrackerChecks
             {
                 ("Q047", "G2_10_2", trail, "Munitions Bunker", "Talk to the Defector", "freeRisu", "Risu"),
                 ("Q075", "G2_9_2", trail, "Arena", "Speak to Asala", "afterTorGul", ""),
-                ("Q078", "G2_12", trail, "DreadnoughtArena", "Speak to the Hooded One in the Shrine to the Northwest", "afterJamanra", ""),
+                ("Q078", "G2_12", trail, "DreadnoughtArena_03", "Speak to the Hooded One in the Shrine to the Northwest", "afterJamanra", ""),
                 ("Q100", "G3_12", vaal, "ZigguratArena_Flip", "Ride the Elevator", "elevator", ""),
                 ("Q103", "G3_17", vaal, "Arena", "Speak to Doryani in Ziggurat Encampment", "returnDoryani", ""),
                 ("Q120", "G4_10", "The Search", "Boss", "Enter the Excavated Site", "excavatedSite", "PrecursorEntranceDoor"),
@@ -71,12 +71,100 @@ internal static class TrackerChecks
             mine.ObserveQuestStep(trail,"Question the Faridun Defector");
             check(mine.Next(here,[],[risu,cage])==null && mine.TravelCue() is {Area:null} &&
                 mine.ObjectiveKey=="returnRisu", "II confirmed return survives restart and stale cage");
+            (ushort Id, string InternalId, bool Active)[] observed =
+            [
+                (34570, "QuestFlagRewardPassiveCroneDropUsed", true),
+                (46213, "QuestFlagRewardPassiveSpiritDraught1Used", true),
+                (17386, "QuestFlagRewardPassiveManorGargoyleUsed", true),
+                (22820, "QuestFlagRewardPassiveMedallion", true),
+                (49308, "QuestFlagRewardPassiveKinarhaShrineActivated", true),
+                (52660, "QuestFlagRewardPassiveSnakeLadyPotion_", false),
+                (49123, "QuestFlagRewardPassiveSoulCoreConsumableUsed", false),
+                (14354, "QuestFlagRewardPassiveSpiritDraught2Used", false),
+                (61963, "QuestFlagRewardPassiveAct4Totem", false),
+                (9654, "QuestFlagRewardPassiveNavaliCorpseActivated", false),
+                (30762, "QuestFlagRewardPassiveTattoo1_", false),
+                (61559, "QuestFlagRewardPassiveTattoo2", false),
+                (7855, "QuestFlagRewardPassiveTattoo3", false),
+                (64768, "QuestFlagRewardPassiveJusticeScaleActive", false),
+                (48343, "QuestFlagRewardPassiveWaterWheelVial-TitansHeadUsed", false),
+                (55625, "QuestFlagRewardPassiveGemcrustSkullUsed", false),
+                (44745, "QuestFlagRewardPassiveLogbookQuestRune2Used_", false),
+                (7753, "QuestFlagRewardPassiveLogbookQuestRune3Used", false),
+                (57906, "QuestFlagRewardPassiveLogbookQuestRune4Used__", false),
+            ];
+            var passives = CampaignPassiveRewards.Collect(observed)!;
+            check(passives.Count == 19 && passives.Count(x => x.Value) == 5 && !passives[48343],
+                "I-VI open and retained closed tree, five active plus fourteen hidden");
+            check(CampaignPassiveRewards.Collect(observed.Skip(1)) == null &&
+                CampaignPassiveRewards.Collect(observed.Append(observed[0])) == null &&
+                CampaignPassiveRewards.Collect(observed.Skip(1).Append((observed[0].Id, observed[1].InternalId, true))) == null,
+                "I-VI partial, duplicate and mismatched passive trees are unknown");
+            var bonus = Load("passives", "G2_9_2");
+            var sisters = Tile("Sisters of Garukhan (10% Lightning Res)");
+            var tor = Tile("Arena", 770);
+            check(bonus.Next(here,[sisters,tor],[]) == "t:"+sisters.Key, "II shrine is initially needed");
+            bonus.ObserveCampaignRewards(passives);
+            check(bonus.Next(here,[sisters,tor],[]) == "t:"+tor.Key && bonus.RewardObserved("relics"),
+                "II active shrine and altar leave Tor Gul mandatory");
+            bonus = Load("passives", "G2_9_2", 3);
+            bonus.ObserveCampaignRewards(null);
+            bonus.ObserveCampaignRewards(passives.ToDictionary(x=>x.Key,x=>false));
+            check(bonus.Next(here,[sisters,tor],[]) == "t:"+tor.Key && bonus.RewardObserved("beira") &&
+                bonus.RewardObserved("candlemass") && bonus.RewardObserved("mists") && !bonus.RewardObserved("vial"),
+                "I-II restart and inactive data do not erase confirmed rewards or grant the vial");
+            check(!Load("other", "G2_9_2").RewardObserved("sisters"), "II separate character");
+            var otherLeague = new CampaignGuide(folder.FullName);
+            otherLeague.SelectCharacter("passives", "Other");
+            check(!otherLeague.RewardObserved("sisters"), "II separate league");
+            bonus.Enter("G2_5_2", 4);
+            check(bonus.ItemHint?.Contains("Реликвия") != true, "II applied relics retire drop reminders");
+            bonus.Enter("G5_3_1", 5);
+            bonus.Enter("G5_town", 6);
+            bonus.ObserveQuestStep(supply,"Drink the Mysterious Vial");
+            bonus.Next(here,[],[]);
+            check(bonus.ObjectiveKey=="drinkVial", "V hidden 48343 keeps the current tracker objective");
+            var all = passives.ToDictionary(x=>x.Key,x=>true);
+            bonus.ObserveCampaignRewards(all.Where(x=>x.Key!=34570).ToDictionary());
+            check(!bonus.RewardObserved("vial"), "V partial snapshot cannot grant 48343");
+            bonus.ObserveCampaignRewards(all);
+            bonus.ObserveQuestStep(supply,"Drink the Mysterious Vial");
+            bonus.Next(here,[],[]);
+            check(bonus.ObjectiveKey!="drinkVial" && bonus.ObjectiveText?.Contains("5% HP")!=true,
+                "V applied 48343 retires a stale tracker step and reminder");
+            bonus = Load("passives", "G5_town", 7);
+            check(new[] {"beira", "mists", "candlemass", "relics", "sisters", "servi", "blackjaw", "witch", "kaimana", "navali", "tattoo1", "tattoo2", "tattoo3", "chapel", "vial", "blight", "vorana", "uhtred", "medved"}.All(bonus.RewardObserved) &&
+                !bonus.RewardObserved("crowbell") && !bonus.RewardObserved("veronica"), "I-VI save all 19 separately from skill books");
+            bonus.Enter("G3_4", 8);
+            check(bonus.Next(here,[],[Dot("SnakeLadyPotionChest")])==null && bonus.ItemHint==null, "III no duplicate venom");
+            bonus.Enter("G4_4_2", 9);
+            check(bonus.Next(here,[Tile("3 Test Areas"),Tile("3 Test Areas",500),Tile("3 Test Areas",560),Tile("Boss - Yama")],[])=="t:"+Tile("Boss - Yama").Key,
+                "IV three tattoos do not grant the Yama book");
+            bonus.Enter("G5_8_2", 10);
+            bonus.ObserveQuestStep("The Blighted", "Consume the Gemcrust Skull");
+            bonus.Next(here,[],[]);
+            check(bonus.ObjectiveKey!="useSkull" && bonus.ItemHint==null && bonus.ObjectiveText?.Contains("40 духа")!=true, "V confirmed skull");
+            var deck = Tile("DreadnoughtArena_03", 110);
+            var sand = Tile("DreadnoughtArena", 470);
+            var map = new Poe2Live.TerrainData(new byte[600 * 200], 600, 200);
+            for (int x = 1; x < 599; x++) if (x != 250) map.Walkable[600 * 100 + x] = 1;
+            var liveBoss = Dot("PerennialKing@32", 37, 127) with { HpMax = 100, HpCur = 100 };
+            var phases = Load("phases", "G2_12");
+            check(phases.WantsTile(deck.Path) && phases.Next(here,[sand,deck],[],map)=="t:"+deck.Key, "II first reachable deck");
+            check(phases.Next(here,[sand,deck],[liveBoss],map)=="e:37", "II reachable live Jamanra");
+            check(phases.Next(deck.Center,[sand,deck],[liveBoss with {HpCur=0}],map)=="t:"+deck.Key &&
+                phases.TravelCue()==null, "II deck phase is not victory");
+            check(phases.Next(sand.Center,[sand,deck],[liveBoss],map)=="t:"+sand.Key, "II transfer ignores stranded first boss");
+            phases = Load("phases", "G2_12");
+            check(phases.Next(sand.Center,[sand,deck],[],map)=="t:"+sand.Key, "II restart after transfer");
+            phases.Next(sand.Center,[sand,deck],[liveBoss with { HpCur=0, Grid=sand.Center }],map);
+            check(phases.TravelCue() is { Area:null }, "II final arena corpse unlocks caravan");
             var king = Load("king", "G2_12");
             var boss = Dot("PerennialKing@32") with { HpMax=118842, HpCur=0 };
             var dread = Tile("DreadnoughtArena");
             king.Next(dread.Center,[dread],[boss with { Metadata="Metadata/Monsters/PerennialKingCorpseFriend5@32" }]);
             check(king.Next(dread.Center,[dread],[])=="t:"+dread.Key, "II minions and proximity do not retire Jamanra");
-            king.Next(here,[dread],[boss]);
+            king.Next(dread.Center,[dread],[boss]);
             check(king.TravelCue() is { Area:null }, "II final Jamanra without tracker");
             king.Enter("G2_town", 2);
             check(king.Next(here,[],[Dot("HoodedMentorReveal")])=="e:31","II town after Jamanra");
