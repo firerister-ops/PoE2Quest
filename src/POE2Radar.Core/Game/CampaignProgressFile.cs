@@ -20,6 +20,7 @@ internal sealed class CampaignProgress
     [JsonPropertyName("items")] public string[]? Items { get; init; }
     [JsonPropertyName("waypoints")] public string[]? Waypoints { get; init; }
     [JsonPropertyName("interrupted")] public InterruptedRoute? Interrupted { get; init; }
+    [JsonPropertyName("coreSurvey")] public CoreSurvey? CoreSurvey { get; init; }
     [JsonPropertyName("checkpoints")] public CheckpointProgress? Checkpoints { get; init; }
     [JsonPropertyName("freythorn")] public FreythornProgress? Freythorn { get; init; }
 }

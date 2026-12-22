@@ -172,6 +172,7 @@ public sealed partial class CampaignGuide
         _visited.Clear();
         _items.Clear();
         _checkpointVisits.Clear();
+        _survey = null;
         _waypoints.Clear();
         _interrupted = null;
         _localWaypoint = null;
@@ -225,6 +226,7 @@ public sealed partial class CampaignGuide
                 _reached.Remove("letter");
                 // Earlier builds could retire a living Silverfist or Servi on approach.
                 _reached.ExceptWith(["silver", "servi"]);
+                _survey = saved.CoreSurvey;
                 _interrupted = saved.Interrupted;
                 _waypoints.UnionWith(saved.Waypoints ?? []);
                 // Migrate only contact with a real waypoint, never a mere area visit.
@@ -284,6 +286,7 @@ public sealed partial class CampaignGuide
                 Items = _items.Order(StringComparer.Ordinal).ToArray(),
                 Waypoints = _waypoints.Order(StringComparer.Ordinal).ToArray(),
                 Interrupted = _interrupted,
+                CoreSurvey = _survey,
                 Checkpoints = _checkpointVisits.Count == 0 ? null : new(_gameSession,
                     _checkpointVisits.Values.OrderBy(v => v.Area, StringComparer.Ordinal).ToArray()),
                 Freythorn = _freythornCompleted.Count == 0 ? null : new(_gameSession, _freythornInstance,
@@ -411,6 +414,7 @@ public sealed partial class CampaignGuide
         _departure = null;
         _area = area;
         _instance = instance;
+        EnterCoreMap();
         _inArea = true;
         _fighting = false;
         _crowbellPosition = null;
@@ -621,7 +625,7 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return _current?.Id;
         }
-        if (WaypointReturn(player, marks) is { } jump)
+        if (!CoreWaypoint && WaypointReturn(player, marks) is { } jump)
         {
             _current = jump;
             _nearby = null;
@@ -643,6 +647,7 @@ public sealed partial class CampaignGuide
         {
             _current = _area == "G3_6_1" ? MachineGoal(player, marks, out var hint) :
                 SanctumGoal(player, marks, terrain, out hint);
+            RetireEmptyRooms(player, entities, terrain);
             _pendingTransition = null;
             _nearby = null;
             ObjectiveText = _current != null ? Describe(_current.Rule) : hint;

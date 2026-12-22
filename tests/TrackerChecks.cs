@@ -514,6 +514,87 @@ internal static class TrackerChecks
                 liveMap.Next(door2.Grid, second, []);
                 check(liveMap.SearchAreas.Count == 1 && !Covers(liveMap, new(351.5f,881.5f)),
                     "III second layout switches to hall rooms with no phantom pickup");
+                var emptyRoom = liveMap.SearchAreas.Single().Center;
+                liveMap.Next(emptyRoom, second, []);
+                check(liveMap.SearchAreas.Count == 1, "III empty entity frame cannot survey a room");
+                liveMap.Next(emptyRoom + new V(61,0), second, [door2]);
+                check(liveMap.SearchAreas.Count == 1, "III touching edge of small circle does not clear it");
+                liveMap.Next(emptyRoom + new V(30,0), second, [door2]);
+                check(liveMap.SearchAreas.Count == 0 && liveMap.ObjectiveText == "Ищите малое ядро душ",
+                    "III remove empty room on approach without crediting a pickup");
+                liveMap = Load("OtherWorkshopMap", "G3_6_1");
+                liveMap.Next(door2.Grid, second, [door2, exit2]);
+                check(liveMap.SearchAreas.Count == 0, "III empty room stays retired on helper restart");
+                check(liveMap.Next(door2.Grid, second, [seenDrop with { Grid = emptyRoom }]) == "e:113",
+                    "III exact ground item overrides retired hint");
+                liveMap = Load("OtherWorkshopMap", "G3_6_1", 2);
+                liveMap.Next(door2.Grid, second, [door2, exit2]);
+                check(liveMap.SearchAreas.Count == 1, "III different instance resets empty room");
+                var newBay = Load("ColumnBay", "G3_6_1");
+                Poe2Live.Landmark[] bayTiles = [..second,Room("column_v01_01",1288,460),
+                    Room("wall_thin_corner_v01_01",1288,506),Room(jidoor,1288,529),Room(shadow,1334,448)];
+                newBay.ObserveItems(["VaalKeyGem"]);
+                newBay.Next(door2.Grid,bayTiles,[door2,exit2]);
+                newBay.ObserveItems([]);
+                newBay.Next(door2.Grid,bayTiles,[door2,exit2]);
+                check(Covers(newBay,new(1322.5f,494.5f)) && !Covers(newBay,new(351.5f,881.5f)),
+                    "III second layout includes real fourth core in column bay");
+                var checkGem = Dot("Checkpoint_VaalWorkshopGem",114) with { Grid = new(1343,478) };
+                check(newBay.Next(new(1322,494),bayTiles,[door2,exit2,checkGem])=="e:114" &&
+                    newBay.SearchAreas.Count == 0, "III streamed checkpoint supersedes survey immediately");
+
+                var survey = Load("WingSurvey", "G3_6_2");
+                var g1 = Dot("MachinariumGeneratorButton",841,250);
+                var g2 = Dot("MachinariumGeneratorButton",842,750);
+                var mask = new byte[1000*200];
+                foreach(int x in new[]{32,216,504,976,984}) mask[96000+x]=1;
+                var surveyFloor = new Poe2Live.TerrainData(mask,1000,200);
+                survey.ObserveItems([]);
+                survey.Next(new(500,100),[],[g1,g2],surveyFloor);
+                survey.ObserveItems(["VaalKeyGemMedium4"]);
+                survey.Next(new(500,100),[],[g1,g2],surveyFloor);
+                survey.ObserveItems([]);
+                survey.Next(g1.Grid,[],[g1,g2],surveyFloor);
+                check(survey.SearchAreas.Count == 2, "III central medium pickup does not retire nearest wing");
+                survey.Next(new(220,100),[],[g1,g2],surveyFloor);
+                check(survey.SearchAreas.Count == 2, "III partially searched wing remains");
+                survey = Load("WingSurvey", "G3_6_2");
+                survey.Next(new(30,100),[],[g1,g2],surveyFloor);
+                check(survey.SearchAreas.Count == 1 && survey.SearchAreas[0].Center.X>750,
+                    "III partial survey survives restart and ignores walls and central corridor");
+                survey.Next(new(980,100),[],[g1,g2],surveyFloor);
+                check(survey.SearchAreas.Count == 0 && survey.ObjectiveText!.EndsWith("1/2"),
+                    "III no searches left is not generator progression");
+                var lateGem = seenDrop with { Metadata = seenDrop.Metadata.Replace("Gem5","GemMedium2") };
+                check(survey.Next(here,[],[g1,g2,lateGem],surveyFloor)=="e:113", "III exact medium pickup overrides empty wing");
+            }
+            foreach (bool trackerOnly in new[] { true, false })
+            {
+                string hero = "LargeCore" + trackerOnly;
+                var home = Load(hero, "G3_6_2");
+                if (trackerOnly) home.ObserveQuestStep(vaal, "Return to Jungle Ruins and activate the Stone Altar");
+                else home.ObserveItems(["VaalSoulGem"]);
+                home.Next(here, [], []);
+                check(home.TravelCue() is { Area: null } && home.TravelCue()?.Label.Contains("В город") == true,
+                    "III large core portal before waypoint " + hero);
+                var present = Dot("WaypointTimePresent",661);
+                var jungle = Tile("jungle_town");
+                var exitToRuins = Dot("AreaTransition_Animate",662) with { Grid = jungle.Center + new V(0,40) };
+                home.Enter("G3_town", 2);
+                check(home.Next(here,[jungle],[exitToRuins]) == null && home.TravelCue()?.Area == "G3_3" &&
+                    home.ObjectiveText!.Contains("Путевая точка"), "III wait for town pad, no walking exit " + hero);
+                check(home.Next(here,[jungle],[present,exitToRuins,Dot("MultiplexPortal",663,100)]) == "e:661" &&
+                    home.TravelCue()?.Area == "G3_3", "III waypoint to altar over south exit or portal " + hero);
+                home = Load(hero, "G3_town", 2);
+                check(home.Next(here,[jungle],[present,exitToRuins]) == "e:661" && home.TravelCue()?.Area == "G3_3",
+                    "III relog at town restores ruins waypoint " + hero);
+                home.Enter("G3_3",3);
+                check(home.Next(here,[Tile("Jungle_Waterway_Ramp_02")],[Dot("WaterwaysUnlockControl",664)]) == "e:664",
+                    "III waypoint to stone altar " + hero);
+                home.Enter("G3_2_2",4);
+                home.Enter("G3_town",5);
+                check(home.TravelCue()?.Area != "G3_3" && home.Next(here,[jungle],[present]) != "e:662" &&
+                    home.TravelCue()?.Area == "G3_2_2", "III no return to ruins after entering canals " + hero);
             }
             var seals = Load("Q067", "G2_6");
             var marks = new[] {Tile("TitanQuest01", 100), Tile("TitanQuest02", 300), Tile("TitanQuest03", 500), Tile("CentreTile_Larger", 800)};

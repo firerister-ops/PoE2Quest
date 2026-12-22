@@ -235,7 +235,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     var view = map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
                     log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal,
-                        automatic && map.IsVisible && code == "G3_6_1" && guide.SearchAreas.Count > 0 ? guide.SearchAreas : null);
+                        automatic && map.IsVisible && guide.SearchAreas.Count > 0 ? guide.SearchAreas : null);
                 }
                 if (route.ConsumeTerrainRefresh() && live.Terrain(area) is { } refreshed)
                 {

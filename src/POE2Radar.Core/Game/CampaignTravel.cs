@@ -41,7 +41,7 @@ public sealed partial class CampaignGuide
             "G4_5_1" => ["JusticeDoorLocked", "GoddessOfJusticeUI"],
             "G2_3a" => ["AreaTransition_Animate"],
             "G2_7" => ["TitanBoss"],
-            "G3_town" => ["TimePortal", "TimePortalPast", "AreaTransition_Animate",
+            "G3_town" => ["Waypoint", "TimePortal", "TimePortalPast", "AreaTransition_Animate",
                 "WaypointTimePresent", "WaypointTimePast", "MultiplexPortal", "LowerDoorTransition", "SunkenCityEntrance",
                 "AlvaZigguratEncampmentZigguratKeyHeld", "DoryaniZigguratEndgameSequence", "DoryaniZigguratEncampment"],
             "G3_5" => ["ChaosTempleTransition"],
@@ -145,6 +145,11 @@ public sealed partial class CampaignGuide
             _legs.UnionWith(["arrived", "viaPortal"]);
     }
 
+    private bool CoreWaypoint => _area == "G3_town" && (Known("VaalSoulGem") || _passed.Contains("core"))
+        && !Known("G3_2_2") && !Known("drain") && !Known("queen") && !Known("ZigguratDoorKey")
+        && !Known("kopec") && !Known("doryani");
+    private const string CoreWaypointHint = "Путевая точка → Руины в джунглях";
+
     private Goal? Travel(Vec player, IReadOnlyList<Poe2Live.Landmark> marks, IReadOnlyList<Poe2Live.EntityDot> entities)
     {
         Anchor? Find(string name, Vec? near = null, float limit = float.PositiveInfinity)
@@ -231,6 +236,11 @@ public sealed partial class CampaignGuide
             return Point(Find("MapTable"), "sandstorm") ?? Mark("caravan_front_01", "sandstorm");
         if (InCaravan && _step?.Key == "useHorn")
             return Point(Find("ClearSandstorm"), "useHorn");
+
+        // A return portal here goes back to the Sanctum. The Jungle Ruins
+        // waypoint is beside the stone altar, beyond the walking entrance.
+        if (CoreWaypoint)
+            return Point(Find("WaypointTimePresent") ?? Find("Waypoint"), "ruinsWaypoint", CoreWaypointHint);
 
         if (ResumeFromTown && _step?.Key is not ("toMawdun" or "toHalani" or "townRisu" or "townAsala" or "toTraitor" or "exitTraitor" or "toDeshar" or "toDreadnought" or "toArastas" or "toNgakanu" or "toOriath"))
         {

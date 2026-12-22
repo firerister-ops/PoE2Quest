@@ -224,6 +224,7 @@ public sealed partial class CampaignGuide
         "G3_town" when Known("kopec") => "Временной портал → Утзаал",
         "G3_town" when Known("ZigguratDoorKey") || Known("queen") => "Идол → Альва → храм Копек",
         "G3_town" when Known("drain") => "Затопленный город → Вершина скверны",
+        "G3_town" when CoreWaypoint => CoreWaypointHint,
         "G3_town" when Known("sanctum") => "Большое ядро → каналы Матлана",
         "G3_town" when _origin == "G3_6_1" => "Вернуться в Машинариум Джиквани",
         "G3_town" when _origin == "G3_4" && !VenomCollected => "Вернуться в склепы за ядом для Серви",

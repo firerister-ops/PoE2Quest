@@ -121,7 +121,8 @@ internal sealed class CampaignReplay(TextWriter output, string profile)
         string? target = _guide.Next(sample.Player, marks, entities);
         if (target != v.Resumed.Next(sample.Player, marks, entities) ||
             _guide.ObjectiveKey != v.Resumed.ObjectiveKey || _guide.ObjectiveText != v.Resumed.ObjectiveText ||
-            _guide.TravelCue() != v.Resumed.TravelCue())
+            _guide.TravelCue() != v.Resumed.TravelCue() ||
+            !_guide.SearchAreas.SequenceEqual(v.Resumed.SearchAreas))
             throw new InvalidDataException($"Restart mismatch in visit {v.Number}, line {line}");
 
         if (v.Area is not ['G', >= '1' and <= '6', '_', ..]) return;

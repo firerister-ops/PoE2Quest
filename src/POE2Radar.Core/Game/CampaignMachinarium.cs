@@ -17,7 +17,9 @@ public sealed partial class CampaignGuide
     private const string Pillar = "dungeon_wall_thin_pillar_v01_01";
     private const string Ruins = "dungeon_ruin_v02_03";
     private const string Roof = "dungeon_ruinroofshadow_v02_02";
-    private static readonly string[] WorkshopTiles = [SideDoor, Partition, Pillar, Ruins, Roof];
+    private const string Column = "dungeon_column_v01_01";
+    private const string BayCorner = "dungeon_wall_thin_corner_v01_01";
+    private static readonly string[] WorkshopTiles = [SideDoor, Partition, Pillar, Ruins, Roof, Column, BayCorner];
     public static bool SearchTile(Mark mark) => WorkshopTiles.Contains(Path.GetFileNameWithoutExtension(mark.Path));
     private const float WorkshopCell = 23;
     private const string SmallSearch = "Малое ядро душ ?";
@@ -56,6 +58,9 @@ public sealed partial class CampaignGuide
                 tiles[name].Any(q => Vec.DistanceSquared(p, q) <= cells * cells * WorkshopCell * WorkshopCell);
             var candidates = tiles[Partition].Where(p => NearTile(p, Roof, 4) || NearTile(p, Pillar, 3))
                 .Concat(tiles[Ruins].Where(p => NearTile(p, Roof, 4)))
+                // The second layout also had a core in an open column bay
+                // between a side door and a roof edge, without a partition end.
+                .Concat(tiles[Column].Where(p => NearTile(p, SideDoor, 3) && NearTile(p, Roof, 3) && NearTile(p, BayCorner, 2)))
                 .Where(p => Vec.Dot(p - entrance.Grid, axis) > 4 * WorkshopCell)
                 .OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
             while (candidates.Count != 0)
@@ -139,7 +144,12 @@ public sealed partial class CampaignGuide
                 if (point.Id != 0 && Vec.Distance(player, point.Grid) <= 46) _reached.Add(Fixture(point));
             }
             else if (Closest(Generator, player) is { Id: > 0 } wing)
-                _reached.Add("found/" + Fixture(wing));
+            {
+                // A core in the central hall does not clear either outer wing.
+                var other = _anchors.Values.FirstOrDefault(a => a.Name == Generator && a.Grid != wing.Grid);
+                if (other.Id != 0 && Vec.Dot(player - wing.Grid, wing.Grid - other.Grid) > 0)
+                    _reached.Add("outer/" + Fixture(wing));
+            }
             return;
         }
         // Only a decrease between complete observations by the same socket
@@ -222,7 +232,7 @@ public sealed partial class CampaignGuide
         {
             _wings ??= [OuterWing(terrain, generators[0].Grid, generators[1].Grid),
                         OuterWing(terrain, generators[1].Grid, generators[0].Grid)];
-            SearchAreas = _wings.Where((w, i) => w.Radius > 0 && !_reached.Contains("found/" + Fixture(generators[i]))).ToArray();
+            SearchAreas = _wings.Where((w, i) => w.Radius > 0 && !_reached.Contains("outer/" + Fixture(generators[i]))).ToArray();
         }
         return null;
     }

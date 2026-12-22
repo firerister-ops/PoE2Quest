@@ -153,7 +153,7 @@ public sealed partial class CampaignGuide
             new(Vaal, 26, "Defeat Zicoatl", "Победите Цикоатля", "zicoatl", "Победите Зикоатля", Tile: "core"),
             new(Vaal, 27, "Pick up the Large Soul Core", "Подберите большое Ядро душ", "takeCore", "Подберите большое ядро душ"),
             new(Vaal, 28, "Return to Jungle Ruins", "Вернитесь на Развалины в джунглях", "returnCore",
-                "Вернитесь в руины в джунглях", Advance: "core", Home: "к каналам")],
+                "В город → путевая точка → Руины в джунглях", Advance: "core", Home: "к путевой точке")],
         ["G3_11"] = [
             new(Vaal, 37, "Pick up the Temple Door Idol", "Подберите храмового идола", "takeIdol", "Подберите храмового идола", Advance: "queen"),
             new(Vaal, 38, "Return to Alva with the Temple Door Idol", "Вернитесь к Альве с храмовым идолом", "returnIdol",

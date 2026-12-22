@@ -30,7 +30,7 @@ public sealed partial class CampaignGuide
             "G2_13" or "G3_10" => false,
             "G3_4" => !VenomCollected,
             "G3_6_1" => !Known("sanctum"),
-            "G3_6_2" => !Known("VaalSoulGem"),
+            "G3_6_2" => !Known("VaalSoulGem") && !_passed.Contains("core"),
             "G3_7" => !Known("SpiritDraught2") && !Known("witch"),
             "G3_2_2" => !Known("drain"),
             "G3_11" => !Known("ZigguratDoorKey") && !Known("queen"),
