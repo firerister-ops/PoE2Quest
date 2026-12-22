@@ -199,6 +199,123 @@ internal static class TrackerChecks
             fallback.Enter("G2_town",2);
             check(fallback.Next(camp,[shrine],[])==shrineId && fallback.ObjectiveKey=="caravanMentor",
                 "II use the shrine after Dreadnought before the town tracker loads");
+            {
+                var venomGuide = Load("venom", "G3_3");
+                var cryptDoor = Tile("The Venom Crypts", 680);
+                var onward = Tile("Infested Barrens", 850);
+                var simianArena = Tile("RuinedThinwall_End_02", 430) with { TileCount = 36 };
+                Poe2Live.Landmark[] ruins = [
+                    Tile("RuinedThinwall_Tri_06", 120), cryptDoor, onward, simianArena,
+                    Tile("RuinedThinwall_Tri_06", 535), Tile("RuinedThinwall_End_03_feature", 327) with { TileCount = 18 }
+                ];
+                var firstRuins = Load("silverFirst", "G3_3");
+                check(firstRuins.Next(here, ruins, []) == "t:" + simianArena.Key,
+                    "III Silverfist first despite a nearby duplicate and the crypt entrance");
+                firstRuins.ObserveItems(["QuadrillaSkillBook"]);
+                check(firstRuins.Next(here, ruins, []) == "t:" + cryptDoor.Key, "III crypt after Silverfist");
+                firstRuins.Enter("G3_4", 2);
+                firstRuins.ObserveItems(["SnakeLadyPotion"]);
+                firstRuins.Enter("G3_3", 3);
+                check(firstRuins.Next(here, ruins, []) == "t:" + onward.Key && firstRuins.TravelCue() == null,
+                    "III shortcut to barrens without backtracking through the ruins");
+                check(venomGuide.Next(here, ruins.Where(m => m != simianArena).ToArray(), []) == "t:" + cryptDoor.Key,
+                    "III ambiguous junctions without arena cannot identify the boss");
+                venomGuide.Enter("G3_4", 2);
+                var bodyTile = Tile("Machinarium_Entrance_01", 400);
+                var venomBody = Dot("SnakeLadyPotionChest", 811, 335);
+                var cryptEntry = Dot("AreaTransition_Animate", 812, 110);
+                var shortcut = Dot("AreaTransition_Animate", 813, 420);
+                check(venomGuide.Next(here, [bodyTile], [cryptEntry, shortcut, venomBody]) == "e:811", "III chest before shortcut");
+                venomGuide.ObserveItems(["SnakeLadyPotion"]);
+                check(venomGuide.Next(here, [bodyTile], []) == "e:813" && venomGuide.TravelCue() == null,
+                    "III poison selects cached exit behind body, never entrance or portal");
+                venomGuide = Load("venom", "G3_4", 3);
+                check(venomGuide.Next(here, [], [cryptEntry]) == null && venomGuide.TravelCue() == null &&
+                    venomGuide.ObjectiveText?.Contains("Быстрый выход") == true, "III no invented exit after restart");
+                check(venomGuide.Next(here, [], [venomBody, shortcut]) == "e:813", "III exit identified by chest without tile");
+                var mask = Enumerable.Repeat((byte)1, 500 * 150).ToArray();
+                for (int y = 0; y < 150; y++) mask[y * 500 + 360] = 0;
+                var surface = new Poe2Live.TerrainData(mask, 500, 150);
+                var lip = venomGuide.Next(venomBody.Grid, [bodyTile], [shortcut], surface);
+                check(lip != null && venomGuide.StaticTarget(lip) == new V(359, 100) &&
+                    venomGuide.Next(new V(367, 100), [bodyTile], [], surface) == "e:813",
+                    "III short passage uses reachable edge then switches components to actual exit");
+                venomGuide.Enter("G3_3", 4);
+                venomGuide.ObserveItems(["SnakeLadyPotion"]);
+                check(venomGuide.Next(here, ruins, []) == "t:" + simianArena.Key && venomGuide.TravelCue() == null &&
+                    venomGuide.Next(simianArena.Center, ruins, []) == "t:" + simianArena.Key,
+                    "III ignore trader junction and retain arena until actual kill");
+                venomGuide = Load("venom", "G3_3", 5);
+                var simian = Dot("QuadrillaBoss@34", 814, 450) with { HpMax = 100, HpCur = 100 };
+                check(venomGuide.Next(here, ruins, []) == "t:" + simianArena.Key &&
+                    venomGuide.Next(here, ruins, [simian]) == "e:814", "III relog restores arena then live Silverfist");
+                var tome = Dot("book", 815) with { Metadata = "Metadata/Items/QuestItems/Gallows/QuadrillaSkillBook" };
+                check(venomGuide.Next(here, ruins, [simian with { HpCur = 0 }, tome]) == "e:815", "III take Silverfist book first");
+                venomGuide.ObserveItems(["SnakeLadyPotion", "QuadrillaSkillBook"]);
+                venomGuide.ObserveItems(["SnakeLadyPotion"]);
+                venomGuide = Load("venom", "G3_3", 6);
+                check(venomGuide.Next(here, ruins, [simian, tome]) == "t:" + onward.Key, "III no stale book or arena after reload");
+                var lateBook = Load("earlyBook", "G3_3");
+                lateBook.ObserveItems(["SnakeLadyPotion", "QuadrillaSkillBook"]);
+                check(lateBook.Next(here, ruins, [simian]) == "t:" + onward.Key, "III book alone retires Silverfist");
+                venomGuide.Enter("G3_town", 7);
+                venomGuide.ObserveItems(["SnakeLadyPotion"]);
+                venomGuide.ObserveQuestStep(vaal, "Open the door to the Temple of Kopec");
+                Poe2Live.EntityDot[] townNpcs = [Dot("ServiZigguratEncampment", 816), Dot("LowerDoorTransition", 817)];
+                check(venomGuide.Next(here, [], townNpcs) == "e:816" &&
+                    venomGuide.Next(townNpcs[0].Grid, [], townNpcs) == "e:816", "III hand in poison only on town visit");
+                venomGuide.ObserveItems(["SnakeLadyPotionConsumable"]);
+                check(venomGuide.Next(here, [], townNpcs) == "e:817", "III resume story after Servi");
+                venomGuide = Load("venom", "G3_town", 7);
+                check(venomGuide.Next(here, [], townNpcs) == "e:817", "III no repeat hand-in on restart");
+            }
+            foreach (var (zone, item, name, key) in new[]
+            {
+                ("G1_town", "CraftingBenchTools", "Renly", "renly"),
+                ("G1_town", "Lute", "UnaAfterHealHoodedMentor", "una"),
+                ("G1_town", "RingOfTheCount", "UnaHoodedOneInjured", "ringUna"),
+                ("G1_town", "RuneBlankQuest", "RenlyVisitedAct2", "runeRenly"),
+                ("G1_town", "RuneBlankQuestConquerors", "RenlyAfterIronCount", "runeRenly"),
+                ("G2_town", "SuicideNote", "MarakethTrader", "shambrin"),
+                ("G3_town", "SnakeLadyPotion", "ServiZigguratEncampmentAfterTimePortalEntered", "servi"),
+                ("G3_town", "BogWitchBroom", "ServiZigguratEncampment", "spearServi"),
+                ("G3_town", "VaalForgermasterHammer", "OswaldZigguratEncampmentNearTimePortal", "hammerOswald"),
+                ("G4_town", "GreatWhiteOneDrop", "KaruiMedicineWomanKingsmarch", "kaimana"),
+                ("G4_town", "SirenPearl", "Rog", "pearlRog"),
+                ("G4_town", "MapFragment1", "Dannig", "mapDannig"),
+                ("G4_town", "MapFragment2", "Dannig", "mapDannig"),
+                ("G4_town", "MapFragment3", "Dannig", "mapDannig"),
+                ("G4_town", "MapFragment4", "Dannig", "mapDannig"),
+                ("G4_town", "GreaterRuneBlankQuest", "Dannig", "runeDannig"),
+                ("G5_town", "CyclopsBossDrop", "CedrusTownIntro", "veronica")
+            })
+            {
+                var owner = "return" + item;
+                var delivery = Load(owner, zone);
+                var recipient = Dot(name, 990, 260);
+                var prefix = item.Contains("RuneBlank") ? "SoulCores/" : "Gallows/Act" + zone[1] + "/";
+                check(CampaignGuide.IsCampaignItem("Metadata/Items/QuestItems/" + prefix + item) &&
+                    delivery.WantsEntity(recipient.Metadata), item + " included by item and NPC filters");
+                delivery.ObserveItems([item]);
+                check(delivery.Next(here, [], [recipient]) == "e:990" && delivery.ObjectiveKey == key &&
+                    delivery.Next(recipient.Grid, [], [recipient]) == "e:990" && delivery.TravelCue() == null,
+                    item + " held in town keeps the NPC at interaction range");
+                delivery = Load(owner, zone, 2);
+                delivery.ObserveItems([item]);
+                check(delivery.Next(here, [], [recipient with { Id = 991 }]) == "e:991", item + " rebind on relog");
+                delivery.ObserveItems([]);
+                check(delivery.Next(here, [], [recipient]) != "e:990" && delivery.ObjectiveKey != key &&
+                    !delivery.RewardObserved(key), item + " leaving the bag ends direction without granting reward");
+                delivery = Load(owner, zone, 3);
+                delivery.ObserveItems([]);
+                check(delivery.Next(here, [], [recipient]) != "e:990", item + " history cannot repeat delivery");
+            }
+            var dual = Load("twoAtOnce", "G1_town");
+            var pair = new[] {Dot("Una", 981, 540), Dot("Renly", 982, 250)};
+            dual.ObserveItems(["CraftingBenchTools", "Lute"]);
+            check(dual.Next(here, [], pair) == "e:982", "I nearer hand-in first");
+            dual.ObserveItems(["Lute"]);
+            check(dual.Next(here, [], pair) == "e:981", "I second hand-in after first item leaves bag");
             var seals = Load("Q067", "G2_6");
             var marks = new[] {Tile("TitanQuest01", 100), Tile("TitanQuest02", 300), Tile("TitanQuest03", 500), Tile("CentreTile_Larger", 800)};
             foreach (var m in marks.Take(3)) seals.Next(m.Center, marks, []);
@@ -729,14 +846,39 @@ internal static class TrackerChecks
             var entrance=Dot("ChaosTempleTransition",606,590);
             check(ch.Next(here,[machine,templeTile],[entrance])=="e:606","III refine to actual entrance");
             ch.Enter("G3_10_Airlock",6);
-            check(ch.InTrial && ch.Next(here,[],[Dot("DoorUltimatum")])==null && ch.ObjectiveText==null,
-                "III airlock opens location without trial");
+            var chaosWp = Dot("Waypoint", 607, 361) with { Grid = new(361, 483) };
+            var backGate = Dot("AreaTransition_Animate", 608, 246) with { Grid = new(246, 486) };
+            check(!ch.InTrial && ch.IsCampaign && ch.UsesEntities && ch.WantsEntity(chaosWp.Metadata) &&
+                ch.Next(here, [], [Dot("DoorUltimatum")]) == null && ch.ObjectiveText!.Contains("путевой"),
+                "III lobby guides to waypoint only, never trial device");
+            check(ch.Next(new(288,485), [], [chaosWp, backGate]) == "e:607", "III visit 118 enter lobby");
+            ch = Load("ultimatum", "G3_10_Airlock", 6);
+            check(ch.Next(new(342,482), [], [chaosWp, backGate]) == "e:607" &&
+                ch.Next(new(344.65f,479.97f), [], []) == "e:608", "III recorded waypoint approach then return");
+            ch = Load("ultimatum", "G3_10_Airlock", 6);
+            check(ch.Next(here, [], [chaosWp, backGate]) == "e:608", "III restart after waypoint keeps return exit");
             ch=Load("ultimatum","G3_5",7);
             check(!ch.InTrial && ch.Next(here,[templeTile,machine],[entrance])=="t:"+machine.Key,
                 "III resume Machinarium after lobby, no trial loop");
+            ch.Enter("G3_town",8);
+            ch.Enter("G3_10_Airlock",9);
+            check(ch.InTrial && ch.Next(here, [], [chaosWp, backGate]) == null && ch.ObjectiveText == null,
+                "III visits 127 and 129: later voluntary trial visit stays silent");
             var firstTemple=Load("earlyTemple","G3_5");
+            var awakeChimera = chimera with { HpCur = 10, Grid = new(120, 100) };
+            check(firstTemple.Next(here,[machine,templeTile],[awakeChimera])=="t:"+templeTile.Key,
+                "III temple first even when full-life Chimera streams early");
             firstTemple.Enter("G3_10_Airlock",8);
             firstTemple.Enter("G3_5",9);
+            check(firstTemple.Next(here,[machine,templeTile],[])=="t:"+templeTile.Key,
+                "III entering without waypoint cannot finish detour");
+            firstTemple.Enter("G3_10_Airlock",10);
+            firstTemple.Next(chaosWp.Grid, [], [chaosWp]);
+            firstTemple=Load("earlyTemple","G3_5",11);
+            var wall = Tile("JungleWall_Cv_01") with { Center = machine.Center - new V(69,138) };
+            check(firstTemple.Next(here,[machine,templeTile,wall],[entrance])=="t:"+wall.Key &&
+                firstTemple.ObjectiveKey=="chimeraApproach", "III restart heads to Chimera ahead of Machinarium");
+            check(firstTemple.Next(here,[machine,templeTile],[awakeChimera])=="e:605", "III live Chimera after temple");
             check(firstTemple.Next(here,[machine,templeTile],[trialKey])=="e:604","III visit 119 key after opening temple");
             firstTemple.ObserveItems(["UltimatumKeyQuest"]);
             check(firstTemple.Next(here,[machine,templeTile],[trialKey])=="t:"+machine.Key,

@@ -6,7 +6,7 @@ namespace POE2Radar.Core.Game;
 public sealed partial class CampaignGuide
 {
     private sealed record Rule(string Area, string Destination, int Stage, string[] Needs,
-        string Key, string Selector, string Match, string? Hint = null);
+        string Key, string Selector, string Match, string? Hint = null, string[]? HandIn = null);
     private sealed record Goal(Rule Rule, string Id, Vec Grid, uint EntityId = 0);
     private readonly Dictionary<string, Rule[]> _areas;
     private readonly HashSet<string> _passed = new();
@@ -36,9 +36,9 @@ public sealed partial class CampaignGuide
     // Fixed objects and the last known enemy position within this visit.
     public Vec? StaticTarget(string id) =>
         _inArea && !_suppressed && _current is { } g && g.Id == id && g.Rule.Selector == "entity"
-        && (g.Rule.Stage == TravelStage || g.Rule.Key is "mausoleumExit" or "tombExit" or "una" or "renly" or "navali"
-            or "bust1" or "bust2" or "bust3" or "bust4" or "vial" or "veronica" or "tujen" or "finalBook"
-            or "waterControl" or "venom" or "letter" or "servi" or "kaimana" or "mentor")
+        && (g.Rule.Stage == TravelStage || g.Rule.HandIn != null || g.Rule.Key is "mausoleumExit" or "tombExit" or "navali"
+            or "bust1" or "bust2" or "bust3" or "bust4" or "vial" or "tujen" or "finalBook"
+            or "waterControl" or "venom" or "letter" or "kaimana" or "mentor")
         ? g.Grid : null;
 
     // Distance to the centre of a landmark, not an interaction or reward flag.
@@ -79,8 +79,11 @@ public sealed partial class CampaignGuide
         {
             var f = line.Split(',');
             if (f.Length != 7) throw new InvalidDataException(line);
-            rules.Add(new(f[0], f[1], 0, f[3].Split(' ', StringSplitOptions.RemoveEmptyEntries),
-                f[2], f[4], f[5], f[6]));
+            var needs = f[3].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            // The first requirement of a town exchange lists equivalent bag items.
+            var items = f[4] == "handin" ? needs[0].Split('|') : null;
+            if (items != null) needs = needs[1..];
+            rules.Add(new(f[0], f[1], 0, needs, f[2], items == null ? f[4] : "entity", f[5], f[6], items));
         }
         _areas = rules.GroupBy(r => r.Area).ToDictionary(g => g.Key, g => g.ToArray());
     }
@@ -160,6 +163,7 @@ public sealed partial class CampaignGuide
         SaveProgress();
         _departure = null;
         _character = character;
+        _townBagRead = false;
         _step = null;
         _druidArena = null;
         _league = league;
@@ -215,6 +219,8 @@ public sealed partial class CampaignGuide
                 _reached.Remove("tools");
                 // dev.35 counted proximity to the unrelated Forgotten Corpses arena.
                 _reached.Remove("letter");
+                // Earlier builds could retire a living Silverfist or Servi on approach.
+                _reached.ExceptWith(["silver", "servi"]);
                 if (saved.Checkpoints is { } checkpoints && checkpoints.GameSession == _gameSession)
                     foreach (var visit in checkpoints.Visits) _checkpointVisits[visit.Area] = visit;
                 if (saved.Freythorn is { } ritual && ritual.GameSession == _gameSession)
@@ -296,7 +302,10 @@ public sealed partial class CampaignGuide
         string? trial = area switch
         {
             "G2_13" => "G2_13",
-            "G3_10_Airlock" or "G3_10" => "G3_10_Airlock",
+            "G3_10" => "G3_10",
+            // Keep the return line on a lobby relog. Later visits to run
+            // the trial are silent, including the trip back from a trial room.
+            "G3_10_Airlock" when ChaosOpened && (_area != area || Known("G3_10")) => area,
             _ when area?.StartsWith("Sanctum_", StringComparison.Ordinal) == true => "G2_13",
             _ => null
         };
@@ -354,6 +363,7 @@ public sealed partial class CampaignGuide
         if (area == "G4_town" && _area == "G4_11_1b" && _legs.Contains("islandFinHeld"))
             _reached.Remove("kaimana");
         _held.Clear();
+        _townBagRead = false;
         ResetRewardEvidence();
         _nearby = null;
         if (area != _area)
@@ -389,6 +399,8 @@ public sealed partial class CampaignGuide
         _transitionMarks = null;
         _dreadTerrain = null;
         _dreadFloor = null;
+        _venomFloor = null;
+        _venomTerrain = null;
         _manorTerrain = null;
         _manorMarks = null;
         _manorFloor = null;
@@ -510,6 +522,14 @@ public sealed partial class CampaignGuide
                             _reached.Add(rule.Key);
         }
         ObserveTravel(player, entities);
+        if (TownHandIn(player, entities) is { } exchange)
+        {
+            _current = exchange;
+            _nearby = null;
+            ObjectiveText = Describe(exchange.Rule);
+            SaveProgress();
+            return exchange.Id;
+        }
         if (ActiveStage is { } stage)
         {
             _current = StageGoal(stage, player, marks, entities);
@@ -548,6 +568,8 @@ public sealed partial class CampaignGuide
         if (_current?.Rule.Stage == TravelStage) _current = null;
         if ((VisibleGoal(player, entities) ?? LocalGoal(player, marks)) is { } signal)
         {
+            if (signal.Rule.Key == "venomExit" && terrain != null)
+                signal = VenomApproach(signal, player, terrain);
             _current = signal;
             _nearby = null;
             _pendingTransition = null;
@@ -565,6 +587,15 @@ public sealed partial class CampaignGuide
             ObjectiveText = _area == "G2_2" ? "Заберите барью Балбалы" : "Заберите ультиматум Химеры";
             SaveProgress();
             return null;
+        }
+        if (_area == "G3_10_Airlock" || _area == "G3_5" && (!ChaosOpened || !Known("UltimatumKeyQuest")))
+        {
+            _current = ChaosGoal(player, marks, combat);
+            _pendingTransition = null;
+            _nearby = null;
+            ObjectiveText = _current?.Rule.Hint ?? ChaosHint;
+            SaveProgress();
+            return _current?.Id;
         }
         // A missing rescue anchor must not bring back the finished arena route.
         if (WaypointDetour || AfterExecutioner || AfterRath)
@@ -643,32 +674,6 @@ public sealed partial class CampaignGuide
         {
             _current = lever;
             return lever.Id;
-        }
-        if (_area == "G3_5" && !Known("G3_10_Airlock") && !Known("G3_10"))
-        {
-            // Visit on the way if the entrance is nearby. After the drop, use
-            // the measured transition or its unique entrance tile at any range.
-            bool key = Known("UltimatumKeyQuest");
-            const string hint = "Откройте локацию Храм Хаоса";
-            if (_anchors.Values.FirstOrDefault(a => a.Name == "ChaosTempleTransition" &&
-                (key || Vec.Distance(player, a.Grid) <= 4 * 23)) is { Id: > 0 } chaos)
-            {
-                _current = new(new(_area, "G3_10_Airlock", TravelStage, [], "chaosDetour", "entity",
-                    chaos.Name, hint), "e:" + chaos.Id, chaos.Grid, chaos.Id);
-                return _current.Id;
-            }
-            if (key && UniqueTile(marks, "ChimeralJungle_to_ChaosTemple") is { } temple)
-            {
-                _current = new(new(_area, "G3_10_Airlock", TravelStage, [], "chaosDetour", "tile",
-                    temple.Name, hint), "t:" + temple.Key, temple.Center);
-                return _current.Id;
-            }
-            if (key)
-            {
-                _current = _nearby = null;
-                _pendingTransition = null;
-                return null;
-            }
         }
         if (_area == "G6_1")
         {
@@ -749,7 +754,7 @@ public sealed partial class CampaignGuide
                 }
                 if ((visible || StaticTarget(current.Id) != null) && !Done(current.Rule))
                 {
-                    if (current.Rule.Hint == null || current.Rule.Key is "darkMists" or "letter" || !Arrived(current, player)) return current.Id;
+                    if (current.Rule.Hint == null || current.Rule.Key is "darkMists" or "letter" or "silver" || !Arrived(current, player)) return current.Id;
                     _reached.Add(current.Rule.Key);
                     _nearby = current;
                 }
@@ -894,6 +899,15 @@ public sealed partial class CampaignGuide
     private bool Done(Rule rule) => RewardObserved(rule.Key) || rule.Key switch
     {
         _ when rule.Key.StartsWith("totems/", StringComparison.Ordinal) && CoveredByPassive("totems") => true,
+        "venom" or "venomDoor" when VenomCollected => true,
+        // With a complete bag the priority selector owns these NPCs, even
+        // after an old visit marked them reached. History cannot recreate an item.
+        _ when rule.HandIn != null => _townBagRead || Known(rule.Key) || rule.Key switch
+        {
+            "renly" or "una" or "kaimana" => !RequirementKnown(rule.HandIn[0]),
+            "veronica" => !Known("G5_6"),
+            _ => true
+        },
         "vial" when Known("supplyClosed") => true,
         "ruby" when Known("titanDown") => true,
         "draven" or "asinia" or "gate" when _area == "G1_7" && RequirementKnown("lachlann") => true,

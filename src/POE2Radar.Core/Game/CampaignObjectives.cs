@@ -1,3 +1,5 @@
+using Vec = System.Numerics.Vector2;
+
 namespace POE2Radar.Core.Game;
 
 public sealed partial class CampaignGuide
@@ -5,6 +7,31 @@ public sealed partial class CampaignGuide
     // Display in the existing objective field. A hint without a measured target has no route ID.
     public string? ObjectiveText { get; private set; }
     private readonly HashSet<string> _held = new();
+    private bool _townBagRead;
+
+    // A town visit temporarily takes precedence over the tracker. Neither
+    // reaching the NPC nor an inventory change by itself grants a reward.
+    private Goal? TownHandIn(Vec player, IReadOnlyList<Poe2Live.EntityDot> entities)
+    {
+        if (!_townBagRead || _held.Count == 0) return null;
+        Goal? best = null;
+        float distance = float.PositiveInfinity;
+        foreach (var rule in _rules)
+        {
+            if (rule.HandIn == null || !rule.HandIn.Any(_held.Contains) || RewardObserved(rule.Key) ||
+                !rule.Needs.All(Eligible)) continue;
+            foreach (var npc in entities)
+            {
+                if (npc.Id == 0 || npc.Grid == default || !Matches(rule, npc)) continue;
+                float d = Vec.DistanceSquared(player, npc.Grid);
+                if (d >= distance) continue;
+                best = new(rule, "e:" + npc.Id, npc.Grid, npc.Id);
+                distance = d;
+            }
+            if (_current?.Rule == rule && best == null) best = _current;
+        }
+        return best;
+    }
 
     // Inventory history survives consumption, hand-in and login. A unique item
     // retires the fight, never a reward grant or a subsequent interaction.
@@ -13,6 +40,7 @@ public sealed partial class CampaignGuide
         if (_items.Contains("GraveyardKey2")) _passed.Add("draven");
         if (_items.Contains("GraveyardKey1")) _passed.Add("asinia");
         if (_items.Contains("CrowbellSkillBook")) _passed.Add("crowbell");
+        if (_items.Contains("QuadrillaSkillBook")) _passed.Add("silver");
         if (_items.Contains("SpiritDraught1")) _passed.Add("mists");
         if (_items.Contains("RunedArtifact1") && _items.Contains("RunedArtifact2") && _items.Contains("RunedArtifact3"))
             _passed.Add("rust");
@@ -32,6 +60,7 @@ public sealed partial class CampaignGuide
         bool hadSpikes = _area == "G1_4" && _held.Contains("Spikes");
         _held.Clear();
         _held.UnionWith(items);
+        _townBagRead = _area.EndsWith("_town", StringComparison.Ordinal);
         if (previous != null && !_held.Contains(previous)) ObserveItemChange(previous);
         _items.UnionWith(_held);
         RestoreBossProgress();
@@ -127,7 +156,7 @@ public sealed partial class CampaignGuide
             "Вернуться через портал в гробницу Азинии",
         "G1_town" when _origin == "G1_5" && ResumeFromTown => "Вернуться в The Red Vale · соберите 3 руны",
         "G1_town" when Known("count") => "Незнакомец → акт II",
-        "G1_town" when RequirementKnown("Lute") && !Known("una") && !RewardObserved("una") => "Уна · отдать лютню → книга +2",
+        "G1_town" when (_townBagRead ? _held.Contains("Lute") : RequirementKnown("Lute")) && !Known("una") && !RewardObserved("una") => "Уна · отдать лютню → книга +2",
         "G1_town" when Known("rust") && !Known("tree") => "Ренли → Уна → дерево в Грелвуде",
         "G1_town" when Known("G1_15") => "После Графа → Незнакомец → акт II",
         "G1_town" when Known("G1_13_1") => "Огам → деревня → поместье",
@@ -184,19 +213,19 @@ public sealed partial class CampaignGuide
         "G2_12" when _passed.Contains("jamanra") => "Вернитесь в караван к Скрытному",
         "G2_9_2" when _passed.Contains("torgul") => "Вернитесь к Асале",
         "G2_9_2" when !Known("sisters") => "Сёстры Гарухан +10% молнии → Торгул",
-        "G3_5" when Known("UltimatumKeyQuest") && !Known("G3_10_Airlock") && !Known("G3_10") => "Найдите вход в Храм Хаоса",
         "G3_town" when Known("doryani") => "Дориани → врата в акт IV",
         "G3_town" when Known("kopec") => "Временной портал → Утзаал",
         "G3_town" when Known("ZigguratDoorKey") || Known("queen") => "Идол → Альва → храм Копек",
         "G3_town" when Known("drain") => "Затопленный город → Вершина скверны",
         "G3_town" when Known("sanctum") => "Большое ядро → каналы Матлана",
         "G3_town" when _origin == "G3_6_1" => "Вернуться в Машинариум Джиквани",
-        "G3_town" when _origin == "G3_4" && !Known("SnakeLadyPotion") => "Вернуться в склепы за ядом для Серви",
+        "G3_town" when _origin == "G3_4" && !VenomCollected => "Вернуться в склепы за ядом для Серви",
         "G3_town" when Known("G3_6_2") => "Вернуться за большим ядром в святилище",
         "G3_town" => "Руины в джунглях → Заражённые пустоши",
         "G3_2_1" when Known("sanctum") => "Вернуться в руины к каналам Матлана",
         "G3_3" when key == "barrens" && !Known("silver") && !Known("QuadrillaSkillBook") => "Silverfist · книга +2 → пустоши",
-        "G3_4" when !Known("SnakeLadyPotion") => "Забрать яд из сундука для Серви",
+        "G3_4" when VenomCollected => "Быстрый выход за телом → Руины в джунглях",
+        "G3_4" => "Забрать яд из сундука для Серви",
         "G3_6_1" when !Known("blackjaw") => "Ядра для дверей · лишнее → Blackjaw",
         "G3_6_2" when !Known("sanctum") => "Два генератора → Зикоатль → большое ядро",
         "G3_16" when !Known("sacrifice") => "Сердце и кинжал → жертвенный алтарь +2",
@@ -262,7 +291,7 @@ public sealed partial class CampaignGuide
 
     private string Kingsmarch()
     {
-        if (Known("tribe")) return RequirementKnown("GreatWhiteOneDrop") && !Known("kaimana") && !Known("KaomTotem")
+        if (Known("tribe")) return (_townBagRead ? _held.Contains("GreatWhiteOneDrop") : RequirementKnown("GreatWhiteOneDrop")) && !Known("kaimana") && !Known("KaomTotem")
             ? "Каймана · обменять плавник → Ориат" : "Отплыть в Ориат";
         if (Known("benedictus")) return "Нгакану → Сердце племени";
         if (!Known("G4_2_2")) return "Kedge Bay → Journey’s End · Dark Mists";
@@ -285,7 +314,7 @@ public sealed partial class CampaignGuide
         if (late && needVial && needBook && !Known("G5_3_1") && !Known("G5_6"))
             return "Проверить колесо в цистернах · флакон +5% HP и книгу +2 за Веронику";
         bool life = Known("G5_3_1") && needVial;
-        bool book = Known("G5_6") && needBook;
+        bool book = (_townBagRead ? _held.Contains("CyclopsBossDrop") : Known("G5_6")) && needBook;
         if (life && book) return "Elwynian · флакон +5% HP → Cedrus · книга +2";
         if (life) return "Elwynian → выпить Mysterious Vial · +5% HP";
         if (book) return "Вероника → Cedrus → использовать книгу +2";

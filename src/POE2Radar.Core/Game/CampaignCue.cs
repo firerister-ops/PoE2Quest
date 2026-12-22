@@ -56,7 +56,7 @@ public sealed partial class CampaignGuide
 
     public CampaignCue? TravelCue()
     {
-        if (!IsCampaign || _suppressed) return null;
+        if (!IsCampaign || _suppressed || _current?.Rule.HandIn != null) return null;
         static CampaignCue Map(string code, string name) => new(code, "Сюда · " + name);
         static CampaignCue Home(string reason) => new(null, "В город · " + reason);
 
@@ -103,7 +103,6 @@ public sealed partial class CampaignGuide
                 && Known("MastodonTusks") => Home(Known("water") ? "Долина титанов" : "Кет"),
             "G2_5_2" when _held.Contains("MastodonTusks") && !Known("G2_4_1") => Home("карта каравана"),
             "G2_4_3" when _held.Contains("EssenceOfTheWaterGod") => Home("Зарка"),
-            "G3_4" when _held.Contains("SnakeLadyPotion") && !Known("servi") => Home("Серви"),
             "G3_6_2" when _held.Contains("VaalSoulGem") && !Known("G3_2_2") => Home("путь к каналам"),
             "G3_11" when _held.Contains("ZigguratDoorKey") => Home("Альва"),
             "G4_3_2" when _passed.Contains("siren") => Home("Кингсмарш"),

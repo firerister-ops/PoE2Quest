@@ -12,6 +12,8 @@ public sealed partial class CampaignGuide
     // from the act in which the item actually drops (both later spirit rewards).
     public static bool IsCampaignItem(string path) =>
         path.StartsWith(QuestPrefix + "Gallows/", StringComparison.Ordinal) ||
+        path is QuestPrefix + "SoulCores/RuneBlankQuest" or QuestPrefix + "SoulCores/RuneBlankQuestConquerors"
+            or QuestPrefix + "SoulCores/GreaterRuneBlankQuest" ||
         path == QuestPrefix + "Sanctum/SanctumKeyQuest" ||
         path == QuestPrefix + "UltimatumKeyQuest";
 
@@ -65,6 +67,7 @@ public sealed partial class CampaignGuide
                 if (e.Grid == Vec.Zero || !IsCampaignItem(e.Metadata)) continue;
                 var item = Path.GetFileName(e.Metadata);
                 if (!_drops.TryGetValue(item, out var label) || _held.Contains(item) || CoveredByPassive(item)) continue;
+                if (item == "QuadrillaSkillBook" && Known(item)) continue;
                 if (item is "CraftingBenchTools" or "SanctumKeyQuest" or "UltimatumKeyQuest" or "SuicideNote" && RequirementKnown(item)) continue;
                 if (BookSource is { } source && source.Item == item && RewardObserved(source.Key)) continue;
                 float distance = Vec.DistanceSquared(e.Grid, player);
@@ -73,6 +76,7 @@ public sealed partial class CampaignGuide
                 drop = Signal(e, "pickup/" + item, "Подобрать " + label);
             }
             // A unique drop retires the arena even before the next bag snapshot.
+            if (drop?.Rule.Key == "pickup/QuadrillaSkillBook") _passed.Add("silver");
             if (drop?.Rule.Key == "pickup/SerpentClanCasterBossDrop") _reached.Add("kabala");
             if (drop?.Rule.Key == "pickup/SanctumKeyQuest") _passed.Add("balbala");
             if (drop?.Rule.Key == "pickup/CrowbellSkillBook") _passed.Add("crowbell");
@@ -86,7 +90,7 @@ public sealed partial class CampaignGuide
                 "crowbell" => "Crowbell → книга +2",
                 "balbala" => "Балбала → забрать барью",
                 "kabala" => "Кабала → награда +2",
-                "silver" => "Silverfist → книга +2",
+                "silver" => "Победите Сильверфиста · книга +2",
                 "shark" => "Белая акула → плавник",
                 "fractured" => "Ориана → проверить награду +2",
                 _ => null
@@ -96,7 +100,8 @@ public sealed partial class CampaignGuide
                     // Full-life bosses may be streamed a thousand cells away,
                     // well before the player takes their branch.
                     if (e.HasLife && e.IsAlive && e.Grid != Vec.Zero && NameMatches(e.Metadata, boss.Name) &&
-                        (e.HpCur < e.HpMax || Vec.DistanceSquared(e.Grid, player) <= 184 * 184))
+                        (e.HpCur < e.HpMax || Vec.DistanceSquared(e.Grid, player) <= 184 * 184 ||
+                         boss.Key == "silver" && !Known("sanctum") && !RewardObserved("silver")))
                     {
                         var live = Signal(e, boss.Key, hint);
                         if (boss.Key == "crowbell")
@@ -154,6 +159,50 @@ public sealed partial class CampaignGuide
             "miller:position", point);
     }
 
+    // The ruins also use Tri_06 at the trader. The boss stands on a 6x6
+    // End_02 cluster, beside a doubled End_03_feature and a Tri_06 junction.
+    private static Mark? SilverfistArena(IReadOnlyList<Mark> marks)
+    {
+        Mark? arena = null;
+        foreach (var m in marks)
+        {
+            if (m.Name != "RuinedThinwall_End_02" || m.TileCount != 36) continue;
+            if (!marks.Any(x => x.Name == "RuinedThinwall_End_03_feature" && x.TileCount == 18 &&
+                    Vec.DistanceSquared(m.Center, x.Center) <= 5 * 23 * (5 * 23)) ||
+                !marks.Any(x => x.Name == "RuinedThinwall_Tri_06" &&
+                    Vec.DistanceSquared(m.Center, x.Center) <= 5 * 23 * (5 * 23))) continue;
+            if (arena != null) return null;
+            arena = m;
+        }
+        return arena;
+    }
+
+    private bool VenomCollected => Known("SnakeLadyPotion") || Known("SnakeLadyPotionConsumable");
+
+    private Poe2Live.TerrainData? _venomTerrain;
+    private System.Collections.BitArray? _venomFloor;
+
+    // The clearance mask can cut the short passage behind the body in two.
+    // Aim at its near lip until the player reaches the exit's component.
+    private Goal VenomApproach(Goal exit, Vec player, Poe2Live.TerrainData terrain)
+    {
+        int start = Cell(player, terrain.Width, terrain.Height);
+        int end = Cell(exit.Grid, terrain.Width, terrain.Height);
+        if (start < 0 || end < 0 || terrain.Walkable[start] == 0) return exit;
+        if (!ReferenceEquals(_venomTerrain, terrain) || _venomFloor == null || !_venomFloor[start])
+        {
+            _venomTerrain = terrain;
+            _venomFloor = ConnectedFloor(terrain, start);
+        }
+        if (_venomFloor[end]) return exit;
+        const int radius = 4 * 23;
+        var bounds = new Poe2Live.TileFootprint((int)exit.Grid.X - radius, (int)exit.Grid.Y - radius,
+            radius * 2 + 1, radius * 2 + 1);
+        if (FloorApproach(terrain, _venomFloor, bounds, exit.Grid) is not { } edge ||
+            Vec.DistanceSquared(edge, exit.Grid) > radius * radius) return exit;
+        return new(exit.Rule with { Selector = "entity" }, "venomApproach:" + exit.Id, edge);
+    }
+
     private Goal? LocalGoal(Vec player, IReadOnlyList<Mark> marks)
     {
         Goal Fixed(Anchor a, string key, string hint) =>
@@ -195,7 +244,26 @@ public sealed partial class CampaignGuide
                 foreach (var m in marks)
                     if (m.CuratedName == "Medallion") return Sector(m, "relics", insert);
                 break;
-            case "G3_4" when !Known("SnakeLadyPotion") && !Known("venom"):
+            case "G3_3" when !Known("silver") && !RewardObserved("silver") && !Known("sanctum"):
+                if (SilverfistArena(marks) is { } arena)
+                    return Sector(arena, "silver", "Победите Сильверфиста · книга +2");
+                break;
+            case "G3_4" when VenomCollected:
+                // The ordinary entrance also uses AreaTransition_Animate. Only the
+                // short exit belongs to the Machinarium tile behind the quest body.
+                const string back = "Быстрый выход за телом → Руины в джунглях";
+                if (UniqueTile(marks, "Machinarium_Entrance_01") is { } shortcut)
+                {
+                    var exit = _anchors.Values.FirstOrDefault(a => a.Name == "AreaTransition_Animate" &&
+                        Vec.Distance(a.Grid, shortcut.Center) <= 46);
+                    return exit.Id != 0 ? Fixed(exit, "venomExit", back) : Sector(shortcut, "venomExit", back);
+                }
+                if (_anchors.Values.FirstOrDefault(a => a.Name == "SnakeLadyPotionChest") is { Id: > 0 } body &&
+                    _anchors.Values.FirstOrDefault(a => a.Name == "AreaTransition_Animate" &&
+                        Vec.Distance(a.Grid, body.Grid) <= 115) is { Id: > 0 } adjacent)
+                    return Fixed(adjacent, "venomExit", back);
+                break;
+            case "G3_4" when !Known("venom"):
                 if (_anchors.Values.FirstOrDefault(a => a.Name == "SnakeLadyPotionChest") is { Id: > 0 } chest)
                     return Fixed(chest, "venom", "Забрать яд из сундука для Серви");
                 if (UniqueTile(marks, "Machinarium_Entrance_01") is { } sector && Vec.Distance(player, sector.Center) > Near)

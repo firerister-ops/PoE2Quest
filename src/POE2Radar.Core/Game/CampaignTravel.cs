@@ -37,7 +37,7 @@ public sealed partial class CampaignGuide
                 "MarakethMystic", "HoodedMentorReveal", "MapTable", "ClearSandstorm", "ExitTransition", "Waypoint", "MultiplexPortal"],
             "G2_3" => ["MultiplexPortal", "AreaTransition_Animate", "Checkpoint"],
             "G2_6" => ["MedallionUI"],
-            "G3_4" => ["SnakeLadyPotionChest"],
+            "G3_4" => ["SnakeLadyPotionChest", "AreaTransition_Animate"],
             "G4_5_1" => ["JusticeDoorLocked", "GoddessOfJusticeUI"],
             "G2_3a" => ["AreaTransition_Animate"],
             "G2_7" => ["TitanBoss"],
@@ -45,6 +45,7 @@ public sealed partial class CampaignGuide
                 "WaypointTimePresent", "WaypointTimePast", "MultiplexPortal", "LowerDoorTransition", "SunkenCityEntrance",
                 "AlvaZigguratEncampmentZigguratKeyHeld", "DoryaniZigguratEndgameSequence", "DoryaniZigguratEncampment"],
             "G3_5" => ["ChaosTempleTransition"],
+            "G3_10_Airlock" => ["Waypoint", "AreaTransition_Animate"],
             "G4_town" => ["BoatCaptainFemale", "BoatCaptainFemaleTavakaiDefeated", "LilyRothsCrewBrawnTownCaptain", "MultiplexPortal", "Dannig", "Waypoint"],
             "G4_2_2" => ["CaptainRothBoss", "TujenJourneysEndSummon", "ArenaQuestPortal", "JourneyEndAfflictionDemonBoss"],
             "G4_1_1" => ["ArenaBeastBoss", "AreaTransition_Animate"],
@@ -62,9 +63,10 @@ public sealed partial class CampaignGuide
             case "G1_6": _tileNames.Add("IntroArea"); break;
             case "G1_15": _tileNames.Add("ArenaBottom_01"); break;
             case "G2_3": _tileNames.UnionWith(["CliffBorderOuter_Transition", "GatesSubcanyonTracks_Long_1"]); break;
+            case "G3_3": _tileNames.UnionWith(["RuinedThinwall_End_02", "RuinedThinwall_Tri_06", "RuinedThinwall_End_03_feature"]); break;
             case "G3_4": _tileNames.Add("Machinarium_Entrance_01"); break;
             case "G3_2_2": _tileNames.Add("EntranceBog_02"); break;
-            case "G3_5": _tileNames.Add("ChimeralJungle_to_ChaosTemple"); break;
+            case "G3_5": _tileNames.UnionWith(["ChimeralJungle_to_ChaosTemple", "JungleWall_Cv_01"]); break;
             case "G5_11": _tileNames.UnionWith(["GrandStaircase_Lower_01", "GrandStaircase_Upper_01"]); break;
             case "G5_4": _tileNames.Add("Den_PleasureDaddy_02"); break;
             case "G5_8_2": _tileNames.Add("BlightCore01"); break;
@@ -415,14 +417,14 @@ public sealed partial class CampaignGuide
                         ?? Point(Find("SunkenCityEntrance"), "cityEntrance");
                 if (_origin == "G3_2_1" && _legs.Contains("viaPortal") && !Known("sanctum"))
                     return Portal("Заражённые пустоши");
-                if (_origin == "G3_4" && !Known("SnakeLadyPotion")) return Portal("склепы");
+                if (_origin == "G3_4" && !VenomCollected) return Portal("склепы");
                 if (_origin == "G3_6_1" && !Known("sanctum")) return Portal("Машинариум Джиквани");
                 if (Known("G3_2_2")) return Point(Find("WaypointTimePresent"), "canalWaypoint", "Путевая точка → каналы Матлана");
                 return SouthExit("jungle_town");
 
             case "G4_town":
                 if (Known("G_Endgame_Town")) return null;
-                if (Known("tribe") && RequirementKnown("GreatWhiteOneDrop") && !Known("kaimana") && !Known("KaomTotem"))
+                if (Known("tribe") && (_townBagRead ? _held.Contains("GreatWhiteOneDrop") : RequirementKnown("GreatWhiteOneDrop")) && !Known("kaimana") && !Known("KaomTotem"))
                     return null;
                 if (_origin == "G4_7" && _legs.Contains("viaPortal") && !Known("shrike"))
                     return Portal("остров Шрайк");

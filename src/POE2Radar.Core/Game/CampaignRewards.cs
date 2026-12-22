@@ -126,7 +126,7 @@ public sealed partial class CampaignGuide
     {
         var key = (_area, message) switch
         {
-            ("G5_town", "Cedrus: Oh, how I've missed you, Veronica...") when Known("G5_6") => "veronica",
+            ("G5_town", "Cedrus: Oh, how I've missed you, Veronica...") when Known("G5_6") || Known("CyclopsBossDrop") => "veronica",
             ("G_Endgame_Town", "Doryani: Let us speak. There is no time to waste.") when Known("G6_6_2") => "finalBook",
             _ => null
         };

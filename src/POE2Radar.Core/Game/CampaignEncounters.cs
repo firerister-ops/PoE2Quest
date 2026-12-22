@@ -64,6 +64,7 @@ public sealed partial class CampaignGuide
     {
         goal = null;
         if (_encounter is not { } fight || AfterExecutioner || AfterRath ||
+            _area == "G3_5" && Known("UltimatumKeyQuest") ||
             fight.Drop != null && CoveredByPassive(fight.Drop)) return false;
         Dot? alive = null, rector = null;
         bool dead = false, started = _legs.Contains(Fighting);
@@ -92,6 +93,8 @@ public sealed partial class CampaignGuide
         {
             // The cemetery boss can be streamed before the two tombs are cleared.
             if (_area == "G1_7" && !started && boss.HpCur == boss.HpMax && (!Known("draven") || !Known("asinia")))
+                return false;
+            if (_area == "G3_5" && !ChaosOpened && !started && boss.HpCur == boss.HpMax)
                 return false;
             // A streamed full-life Executioner must not displace Renly's tools.
             if (_area == "G1_13_2" && !started && boss.HpCur == boss.HpMax &&

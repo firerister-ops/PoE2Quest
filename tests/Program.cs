@@ -481,7 +481,7 @@ static void TravelChecks()
     Check(g.Next(start,[front],[Npc("MarakethMystic",3,300)])=="e:3" &&
         g.Next(new(300,100),[front],[])=="e:2" && !g.ObjectiveText!.Contains("Зарка"),
         "II: no repeated Zarka direction after approach");
-    foreach (var trial in new[]{"G2_13","Sanctum_1_Foyer_1","Sanctum_2","Sanctum_4_Foyer_3","G3_10_Airlock","G3_10"})
+    foreach (var trial in new[]{"G2_13","Sanctum_1_Foyer_1","Sanctum_2","Sanctum_4_Foyer_3","G3_10"})
     {
         g.Enter(trial,3);
         Check(g.InTrial && !g.IsCampaign && !g.UsesEntities && !g.Active &&
@@ -564,9 +564,10 @@ static void RecordedRouteChecks()
     g.Enter("G3_5",5);
     var machine = Tile("Observatory_Entrance_01",800);
     var chaos = Npc("ChaosTempleTransition",5,450);
-    Check(g.Next(start,[machine],[chaos])=="t:"+machine.Key && g.Next(chaos.Grid,[machine],[])=="e:5",
-        "III: open the Temple on the way to Chimera");
+    Check(g.Next(start,[machine],[chaos])=="e:5" && g.Next(chaos.Grid,[machine],[])=="e:5",
+        "III: open the Temple before Chimera even from a distance");
     g.Enter("G3_10_Airlock",6);
+    g.Next(start, [], [Npc("Waypoint", 8, (int)start.X) with {Grid=start}]);
     g.Enter("G3_5",5);
     Check(g.Next(chaos.Grid,[machine],[chaos])=="t:"+machine.Key, "III: no loop back to Chaos");
     g.Enter("G3_10",7);
@@ -798,7 +799,8 @@ static void SignalChecks()
         g.Next(here, [sector], [Npc("SnakeLadyPotionChest", 17, 515)]) == "e:17",
         "III: only a unique provisional sector until the actual chest");
     g.ObserveItems(["SnakeLadyPotion"]);
-    Check(g.Next(here, [sector], []) == null, "III: poison retires both chest and sector");
+    Check(g.Next(here, [sector], []) == "t:" + sector.Key && g.ObjectiveKey == "venomExit" && g.TravelCue() == null,
+        "III: poison switches to the short exit without opening a town portal");
     g.Enter("G3_2_2", 13);
     var bog = Tile("EntranceBog_02", 193);
     var lever = Npc("WaterLevelLeverA1", 18, 660);
