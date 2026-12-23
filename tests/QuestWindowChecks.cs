@@ -103,6 +103,20 @@ internal static class QuestWindowChecks
     private static async Task Run(string directory, string? output)
     {
         var diagnostic = new QuestDiagnostics(directory);
+        var arena = new Poe2Live.Landmark("PrisonerArena01","arena",new(2645,2001),169)
+            { Footprint = new(2507,1863,299,299) };
+        var prisonerGoal = new Objective("t:arena",arena.Name,arena.Center,arena);
+        var prisonDoor = new Poe2Live.EntityDot { Id=12, Grid=new(2656.5f,1853.5f), Metadata="Objects/PrisonBossDoor" };
+        Check(QuestSession.PrisonApproach(prisonerGoal,new(284,537),[prisonDoor]).Grid == prisonDoor.Grid &&
+            QuestSession.PrisonApproach(prisonerGoal,new(2656,1910),[prisonDoor]) == prisonerGoal &&
+            QuestSession.PrisonApproach(prisonerGoal,new(284,537),[]) == prisonerGoal, "route to prison door until inside");
+        Check(QuestIcons.Resolve(null,"Armoury") == QuestIcon.Chest &&
+            QuestIcons.Resolve(null,"Dungeon entrance down") == QuestIcon.Down &&
+            QuestIcons.Resolve("prison",null) == QuestIcon.Down &&
+            QuestIcons.Resolve("justice",null) == QuestIcon.Altar &&
+            QuestIcons.Resolve("heart",null) == QuestIcon.Exit &&
+            QuestIcons.Resolve("pickup/SacrificialHeart",null) == QuestIcon.Heart &&
+            QuestIcons.Resolve(null,"unclassified") == QuestIcon.Quest, "prison, heart and fallback icons");
         Check(QuestUpdater.IsUpgrade("0.1.0-beta.9","0.1.0-beta.10") &&
             !QuestUpdater.IsUpgrade("0.1.0-beta.10","0.1.0-beta.9") &&
             QuestUpdater.IsUpgrade("0.1.0-beta.3.dev.1","0.1.0-beta.3") &&

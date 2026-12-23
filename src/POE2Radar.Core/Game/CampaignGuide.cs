@@ -132,6 +132,7 @@ public sealed partial class CampaignGuide
     {
         if (InTrial) return false;
         if (IslandComplete && NameMatches(metadata, "BoatCaptainFemale")) return true;
+        if (_area == "G4_5_2" && NameMatches(metadata, "PrisonBossDoor")) return true;
         if (CanUseCheckpoints && CheckpointKind(metadata, out _)) return true;
         if (_area == "G1_1") return NameMatches(metadata, Miller);
         if (_area == "G1_4" && IsTreeStake(metadata)) return true;

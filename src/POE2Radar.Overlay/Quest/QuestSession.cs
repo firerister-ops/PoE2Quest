@@ -189,6 +189,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                     route.BeginVisit();
                 }
                 var goal = Resolve(id, marks, entities);
+                if (code == "G4_5_2" && goal != null)
+                    goal = PrisonApproach(goal, grid, entities);
                 if (automatic && settings.Route && code == "G1_1" && guide.ObjectiveKey == "river" &&
                     goal?.Tile is { } camp && terrain != null)
                 {
@@ -272,6 +274,17 @@ internal sealed class QuestSession(string config) : IQuestSession
     {
         if (cue is not { Area: null } home) return (null, null);
         return highlight == null ? (home.Label, "caption") : (null, "button");
+    }
+
+    internal static Objective PrisonApproach(Objective goal, Vec player, IReadOnlyList<Poe2Live.EntityDot> entities)
+    {
+        // The arena floor is a separate component. Its doorway is visible from zone entry.
+        if (goal.Tile is not { Name: "PrisonerArena01", Footprint: { } arena } || arena.Contains(player))
+            return goal;
+        foreach (var door in entities)
+            if (door.Grid != Vec.Zero && door.Metadata.EndsWith("/PrisonBossDoor", StringComparison.Ordinal))
+                return goal with { Id = "door:" + door.Id, Grid = door.Grid };
+        return goal;
     }
 
     internal static Objective? Resolve(string? id, IReadOnlyList<Poe2Live.Landmark> marks,
