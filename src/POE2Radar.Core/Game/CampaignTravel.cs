@@ -21,7 +21,7 @@ public sealed partial class CampaignGuide
             "G1_5" => ["CheckpointBoss_Rustking", "QuestChestBase", "TheRustKingBoss"],
             "G1_13_2" => [PrisonerLever, LeitisNpc, "AreaTransition_Animate"],
             "G1_15" => [ManorStairs, ManorElevator, ManorHuman],
-            "G1_7" or "G1_11" or "G1_12" or "G5_10" or "G5_15" or "G6_1" => ["AreaTransition_Animate"],
+            "G1_7" or "G1_11" or "G1_12" or "G3_12" or "G5_10" or "G5_15" or "G6_1" => ["AreaTransition_Animate"],
             "G3_2_2" => ["AreaTransition_Animate", "WaterLevelLeverA1", "WaterLevelLeverA2", "WaterLevelLeverA3", "WaterLevelLeverA4",
                 "WaterLevelLeverL4", "WaterLevelLeverL6", "WaterLevelLeverL3", "WaterLevelLeverL1", "WaterLevelLeverF3",
                 "WaterLevelLever_FinalLever"],
@@ -205,6 +205,18 @@ public sealed partial class CampaignGuide
             return new(new(_area, _area, TravelStage, [], key, "tile", name, hint), "t:" + m.Key, m.Center);
         }
 
+        Goal? Descend(string hint)
+        {
+            if (Tile("jungle_town_lower_entrance_01") is { } lower &&
+                Vec.Distance(player, lower.Center) <= 46)
+                _legs.Add("local/lowerStairs");
+            if (Tile("jungle_town_staircase_mid_01") is { } middle && Vec.Distance(player, middle.Center) <= 46)
+                _legs.Add("local/lowerStairs");
+            if (!_legs.Contains("local/lowerStairs") && Mark("jungle_town_staircase_mid_01", "lowerStairs", hint) is { } down)
+                return down;
+            return Mark("jungle_town_lower_entrance_01", "lowerDoor", hint);
+        }
+
         Goal? Portal(string destination)
         {
             if (!_legs.Contains("viaPortal") || _anchors.Values.Count(a => a.Name == "MultiplexPortal") != 1)
@@ -248,6 +260,10 @@ public sealed partial class CampaignGuide
             return Point(Find("MapTable"), "sandstorm") ?? Mark("caravan_front_01", "sandstorm");
         if (InCaravan && _step?.Key == "useHorn")
             return Point(Find("ClearSandstorm"), "useHorn");
+
+        if (_step is { Key: "openKopec" or "enterKopec" } temple)
+            return Point(Find("LowerDoorTransition"), temple.Key, temple.Hint)
+                ?? Descend(temple.Hint!);
 
         // A return portal here goes back to the Sanctum. The Jungle Ruins
         // waypoint is beside the stone altar, beyond the walking entrance.
@@ -433,22 +449,21 @@ public sealed partial class CampaignGuide
                 }
                 if (Known("ZigguratDoorKey") || Known("queen"))
                 {
-                    if (!_legs.Contains("idolAlva") && Known("ZigguratDoorKey") && Find("AlvaZigguratEncampmentZigguratKeyHeld") == null)
-                        return null;
-                    return Point(Find("AlvaZigguratEncampmentZigguratKeyHeld"), "idolAlva", "Альва → храм Копек", 23)
-                        ?? Point(Find("LowerDoorTransition"), "kopecDoor", "Вход в храм Копек");
+                    if (!_legs.Contains("idolAlva"))
+                    {
+                        const string hint = "Альва → храм Копек";
+                        var alva = Find("AlvaZigguratEncampmentZigguratKeyHeld");
+                        if (alva == null && Known("ZigguratDoorKey")) return Descend(hint);
+                        if (Point(alva, "idolAlva", hint, 23) is { } idolTarget) return idolTarget;
+                    }
+                    return Point(Find("LowerDoorTransition"), "kopecDoor", "Вход в храм Копек")
+                        ?? Descend("Вход в храм Копек");
                 }
                 if (Known("drain"))
                 {
                     const string stairs = "Спуск к Затопленному городу";
                     if (!_legs.Contains("lowerDoor") && Find("LowerDoorTransition") == null && Find("SunkenCityEntrance") == null)
-                    {
-                        if (Tile("jungle_town_staircase_mid_01") is { } middle && Vec.Distance(player, middle.Center) <= 46)
-                            _legs.Add("local/lowerStairs");
-                        if (!_legs.Contains("local/lowerStairs") && Mark("jungle_town_staircase_mid_01", "lowerStairs", stairs) is { } down)
-                            return down;
-                        return Mark("jungle_town_lower_entrance_01", "lowerDoor", stairs);
-                    }
+                        return Descend(stairs);
                     return Point(Find("LowerDoorTransition"), "lowerDoor", stairs, 23)
                         ?? Point(Find("SunkenCityEntrance"), "cityEntrance", "Войти в Затопленный город")
                         ?? Mark("SunkenCity_Transition_Present_01", "cityEntrance", "Войти в Затопленный город");

@@ -694,6 +694,23 @@ internal static class TrackerChecks
                 city = Load("EnterCity","G3_town");
                 city.ObserveQuestStep(vaal,"Enter The Drowned City");
                 check(city.Next(here,[stairs],[]) == "t:" + stairs.Key, "III tracker recovers town descent");
+                var idolCamp = Load("TempleIdol", "G3_town");
+                idolCamp.ObserveItems(["ZigguratDoorKey"]);
+                var lower = Tile("jungle_town_lower_entrance_01", 640);
+                Poe2Live.Landmark[] descent = [Tile("jungle_town_past_staircase_mid_01", 140), stairs, lower];
+                var alva = Dot("AlvaZigguratEncampmentZigguratKeyHeld", 741, 610);
+                var templeDoor = Dot("LowerDoorTransition", 742, 660);
+                check(idolCamp.Next(here, descent, [Dot("AlvaZigguratEncampmentPast")]) == "t:" + stairs.Key,
+                    "III descend towards present Alva with idol");
+                check(idolCamp.Next(stairs.Center, descent, []) == "t:" + lower.Key, "III approach lower landing");
+                check(idolCamp.Next(stairs.Center, descent, [templeDoor, alva]) == "e:741", "III idol goes to Alva first");
+                idolCamp.ObserveQuestStep(vaal, "Open the door to the Temple of Kopec");
+                check(idolCamp.Next(stairs.Center, descent, [alva]) == "e:742", "III open Kopec skips stale Alva");
+                idolCamp.ObserveQuestStep(vaal, "Enter the Temple of Kopec");
+                idolCamp.Next(here, descent, []);
+                idolCamp = Load("TempleIdol", "G3_town", 2);
+                check(idolCamp.Next(here, descent, [alva]) == "t:" + stairs.Key, "III Kopec restart before door streams in");
+                check(idolCamp.Next(here, descent, [templeDoor]) == "e:742", "III streamed Kopec entrance replaces stairs");
             }
             var seals = Load("Q067", "G2_6");
             var marks = new[] {Tile("TitanQuest01", 100), Tile("TitanQuest02", 300), Tile("TitanQuest03", 500), Tile("CentreTile_Larger", 800)};

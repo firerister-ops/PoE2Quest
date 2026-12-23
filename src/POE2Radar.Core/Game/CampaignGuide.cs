@@ -424,10 +424,10 @@ public sealed partial class CampaignGuide
         _dreadFloor = null;
         _venomFloor = null;
         _venomTerrain = null;
-        _manorTerrain = null;
-        _manorMarks = null;
-        _manorFloor = null;
-        _manorExit = null;
+        _floorTerrain = null;
+        _floorMarks = null;
+        _connectedFloor = null;
+        _floorExit = null;
         _transitionFootprints = [];
         _transitionEvidence = null;
         if (area == Freythorn && _freythornInstance != instance)
@@ -659,11 +659,21 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return _current?.Id;
         }
+        if (_area == "G3_12" && !_passed.Contains("kopec") &&
+            (terrain != null || marks.Any(m => m.CuratedName == "Stairs Up")))
+        {
+            _current = FloorGoal(player, marks, entities, terrain);
+            _pendingTransition = null;
+            _nearby = null;
+            ObjectiveText = Describe(_current?.Rule);
+            SaveProgress();
+            return _current?.Id;
+        }
         var result = NextGoal(player, marks, entities);
         string? unresolvedGate = null;
         if (_area == "G1_15" && !_passed.Contains("count") && (_current == null || _current.Rule.Key == "count"))
         {
-            _current = ManorGoal(player, marks, entities, terrain);
+            _current = FloorGoal(player, marks, entities, terrain);
             result = _current?.Id;
             if (_current == null && _nearby == null)
                 unresolvedGate = "Найдите лестницу или лифт к Геонору";

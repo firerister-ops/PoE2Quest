@@ -156,6 +156,8 @@ public sealed partial class CampaignGuide
         return use == null ? hint : hint == null ? use : use + " · " + hint;
     }
 
+    private const string KopecAscent = "Поднимитесь на следующий этаж";
+
     private string? AreaHint(string? key) => _area switch
     {
         "G1_1" => "Войти в Клирфелл",
@@ -221,6 +223,7 @@ public sealed partial class CampaignGuide
         "G2_9_2" when _passed.Contains("torgul") => "Вернитесь к Асале",
         "G2_9_2" when !Known("sisters") => "Сёстры Гарухан +10% молнии → Торгул",
         "G3_town" when Known("doryani") => "Дориани → врата в акт IV",
+        "G3_12" when !Known("kopec") => KopecAscent,
         "G3_town" when Known("kopec") => "Временной портал → Утзаал",
         "G3_town" when Known("ZigguratDoorKey") || Known("queen") => "Идол → Альва → храм Копек",
         "G3_2_2" when Known("drain") => "В город → спуск в Затопленный город",

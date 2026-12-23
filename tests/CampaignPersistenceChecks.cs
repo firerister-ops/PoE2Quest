@@ -198,6 +198,23 @@ static class CampaignPersistenceChecks
             check(manor.Next(here + new V(600, 0), manorMarks, [wolf], manorGrid) == null &&
                 manor.TravelCue()?.Label == "В город · Незнакомец", "Manor: Geonor's final death still exposes the town cue");
 
+            var temple = Forest("G3_12", 110, "Kopec");
+            var upper = Tile("ZigguratArena_Flip", 545) with { Footprint = new(537, 90, 23, 23) };
+            Poe2Live.Landmark[] floors = [upper, stairsTwo with { CuratedName = "Stairs Up" },
+                stairsOne with { CuratedName = "Stairs Up" }];
+            check(temple.Next(here, floors, []) == null && temple.ObjectiveText == "Поднимитесь на следующий этаж",
+                "Kopec: no arena across floors before terrain loads");
+            check(temple.Next(here, floors, [], manorGrid) is { } ascent && temple.StaticTarget(ascent) == stairsOne.Center &&
+                temple.ObjectiveText == "Поднимитесь на следующий этаж", "Kopec: reachable first ascent");
+            check(temple.Next(here + new V(200, 0), floors, [firstStair, secondStair], manorGrid) == "e:46",
+                "Kopec: second ascent after floor switch");
+            check(temple.Next(here + new V(400, 0), floors, [], manorGrid) != null &&
+                temple.ObjectiveText == "Победите Кецули", "Kopec: boss objective only on final floor");
+            check(temple.Next(here, floors, [firstStair], manorGrid) == "e:45", "Kopec: return to first floor");
+            temple.ObserveQuestStep("Legacy of the Vaal", "Summon Alva");
+            check(temple.Next(here, floors, [firstStair], manorGrid) == null && temple.ObjectiveText == "Позовите Альву",
+                "Kopec: Alva replaces ascent after boss");
+
             var queenMark = Tile("filth", 280) with { CuratedName = "Queen of Filth" };
             var apex = Forest("G3_11", 110, "Idol");
             apex.Next(here, [queenMark], []);

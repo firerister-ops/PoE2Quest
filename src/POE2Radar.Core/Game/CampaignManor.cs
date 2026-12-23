@@ -10,27 +10,32 @@ public sealed partial class CampaignGuide
     private const string ManorHuman = "BaronBossHumanForm";
     private const string ManorWolf = "BaronBossCorruptedWolfForm";
 
-    private Poe2Live.TerrainData? _manorTerrain;
-    private IReadOnlyList<Poe2Live.Landmark>? _manorMarks;
-    private BitArray? _manorFloor;
-    private (Poe2Live.Landmark Tile, Vec Approach, string Key, string Hint)? _manorExit;
+    private Poe2Live.TerrainData? _floorTerrain;
+    private IReadOnlyList<Poe2Live.Landmark>? _floorMarks;
+    private BitArray? _connectedFloor;
+    private (Poe2Live.Landmark Tile, Vec Approach, string Key, string Hint)? _floorExit;
 
-    private Goal? ManorGoal(Vec player, IReadOnlyList<Poe2Live.Landmark> marks,
+    private Goal? FloorGoal(Vec player, IReadOnlyList<Poe2Live.Landmark> marks,
         IReadOnlyList<Poe2Live.EntityDot> entities, Poe2Live.TerrainData? terrain)
     {
         if (terrain == null) return null;
         int start = Cell(player, terrain.Width, terrain.Height);
         if (start < 0 || terrain.Walkable[start] == 0) return null;
-        if (!ReferenceEquals(_manorTerrain, terrain) || !ReferenceEquals(_manorMarks, marks) ||
-            _manorFloor == null || !_manorFloor[start])
+        if (!ReferenceEquals(_floorTerrain, terrain) || !ReferenceEquals(_floorMarks, marks) ||
+            _connectedFloor == null || !_connectedFloor[start])
         {
-            _manorTerrain = terrain;
-            _manorMarks = marks;
-            _manorFloor = ConnectedFloor(terrain, start);
-            _manorExit = null;
+            _floorTerrain = terrain;
+            _floorMarks = marks;
+            _connectedFloor = ConnectedFloor(terrain, start);
+            _floorExit = null;
             foreach (var mark in marks)
             {
-                var (key, hint) = mark switch
+                var (key, hint) = _area == "G3_12" ? mark switch
+                {
+                    { CuratedName: "Stairs Up" } => ("kopecStairs", KopecAscent),
+                    { Name: "ZigguratArena_Flip" } => ("kopec", "Победите Кецули"),
+                    _ => ("", "")
+                } : mark switch
                 {
                     { CuratedName: "Stairs Down" } => ("manorStairs", "Спуститесь по лестнице к Геонору"),
                     { CuratedName: "Throne of the Wolf" } => ("manorElevator", "Спуститесь на лифте к Геонору"),
@@ -38,31 +43,31 @@ public sealed partial class CampaignGuide
                     _ => ("", "")
                 };
                 if (key.Length == 0 || mark.Footprint is not { } bounds ||
-                    FloorApproach(terrain, _manorFloor, bounds, mark.Center) is not { } approach) continue;
-                _manorExit = (mark, approach, key, hint);
+                    FloorApproach(terrain, _connectedFloor, bounds, mark.Center) is not { } approach) continue;
+                _floorExit = (mark, approach, key, hint);
                 break;
             }
         }
 
-        if (_manorExit is not { } exit) return null;
+        if (_floorExit is not { } exit) return null;
         if (exit.Key == "count")
         {
             foreach (var e in entities)
                 if (e.HasLife && e.IsAlive && (NameMatches(e.Metadata, ManorHuman) || NameMatches(e.Metadata, ManorWolf)) &&
-                    Cell(e.Grid, terrain.Width, terrain.Height) is int cell && cell >= 0 && _manorFloor[cell])
+                    Cell(e.Grid, terrain.Width, terrain.Height) is int cell && cell >= 0 && _connectedFloor[cell])
                     return new(new(_area, _area, TravelStage, [], exit.Key, "entity", e.Metadata, exit.Hint),
                         "e:" + e.Id, e.Grid, e.Id);
         }
-        else
+        else if (exit.Key != "kopec")
         {
-            string marker = exit.Key == "manorStairs" ? ManorStairs : ManorElevator;
+            string marker = exit.Key == "manorElevator" ? ManorElevator : ManorStairs;
             foreach (var a in _anchors.Values)
                 if (a.Name == marker && exit.Tile.Footprint!.Value.Contains(a.Grid))
                     return new(new(_area, _area, TravelStage, [], exit.Key, "entity", marker, exit.Hint),
                         "e:" + a.Id, a.Grid, a.Id);
         }
         return new(new(_area, _area, TravelStage, [], exit.Key, "entity", "", exit.Hint),
-            $"manor:{exit.Tile.Key}", exit.Approach);
+            _area == "G3_12" ? $"kopec:{exit.Tile.Key}" : $"manor:{exit.Tile.Key}", exit.Approach);
     }
 
     private static int Cell(Vec position, int width, int height)
