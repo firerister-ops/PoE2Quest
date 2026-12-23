@@ -159,7 +159,12 @@ internal sealed class QuestSession(string config) : IQuestSession
                 if (!ReferenceEquals(previousMarks, marks))
                 {
                     previousMarks = marks;
-                    displayMarks = code == "G3_6_1" ? marks.Where(m => !CampaignGuide.SearchTile(m)).ToArray() : marks;
+                    displayMarks = code switch
+                    {
+                        "G3_6_1" => marks.Where(m => !CampaignGuide.SearchTile(m)).ToArray(),
+                        "G4_4_2" => marks.Where(m => m.Name != "Sinkhole_Quarter_BridgeDown_01").ToArray(),
+                        _ => marks
+                    };
                     choices = [Choice.Automatic, .. displayMarks.Select(m => new Choice("t:" + m.Key, m.CuratedName ?? m.Name))
                         .OrderBy(c => c.Label)];
                 }

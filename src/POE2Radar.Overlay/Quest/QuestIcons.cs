@@ -105,7 +105,7 @@ internal static class QuestIcons
             "lowerStairs" or "lowerDoor" or "pastStairs" or "pastLanding" or "manorStairs" => QuestIcon.Down,
             "elevator" or "manorElevator" => QuestIcon.Lift,
             "toPast" or "timePortal" or "kopecPortal" or "gateway" or "presentPortal" => QuestIcon.Gateway,
-            "returnPortal" => QuestIcon.Portal,
+            "returnPortal" or "ancestorPortal" => QuestIcon.Portal,
             "summonAlva" or "idolAlva" or "kopecAlva" or "campDoryani" or "renly" or "una" => QuestIcon.Talk,
             "rescueAlva" or "leitisRescued" => QuestIcon.Rescue,
             "freeRisu" or "freeMatiki" => QuestIcon.Cage,

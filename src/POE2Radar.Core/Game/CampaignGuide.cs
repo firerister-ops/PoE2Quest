@@ -704,7 +704,8 @@ public sealed partial class CampaignGuide
         }
         // The surface and the spiral share an area ID but have no walkable link.
         // Once inside, the surface tile is unreachable even if its transition is cached.
-        if (_area == "G4_4_1" && !Known("G4_4_2") &&
+        if ((_area == "G4_4_1" && !Known("G4_4_2") ||
+             _area == "G4_4_2" && Known("BlankTattoo4") && !Known("G4_4_3")) &&
             FloorGoal(player, marks, entities, terrain) is { } passage)
         {
             _current = passage;

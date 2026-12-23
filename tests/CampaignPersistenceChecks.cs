@@ -243,6 +243,9 @@ static class CampaignPersistenceChecks
             coinHall.ObserveItems(["BlankTattoo3"]);
             check(coinHall.Next(here, [yamaMark], []) == "t:" + yamaMark.Key &&
                 coinHall.Next(here, [yamaMark], [silverCoin]) == "e:61", "Yama: third tattoo is not the silver coin");
+            var ancestor = Dot("AncestorPortal",94,240);
+            var beforeCoin = Forest("G4_4_2",116,"BeforeCoin");
+            check(beforeCoin.Next(here,[yamaMark],[silverCoin,ancestor]) == "e:61", "Yama: pickup before portal");
             coinHall.ObserveItems(["BlankTattoo4"]);
             var trialMarks = new[] { 200, 300, 400 }.Select(x => Tile("trial", x) with { CuratedName = "3 Test Areas" }).ToArray();
             Forest("G4_4_2",23,"LegacyTrials").ObserveItems(["BlankTattoo1","BlankTattoo2"]);
@@ -282,6 +285,12 @@ static class CampaignPersistenceChecks
             check(coinHall.Next(here, [yamaMark], []) == null && coinHall.ObjectiveText!.Contains("Навали") &&
                 Forest("G4_4_2", 115, "SilverCoin").Next(here, [.. trialMarks, yamaMark], []) == null,
                 "Yama: coin retires fight and trials across instances");
+            var bridge = Tile("Sinkhole_Quarter_BridgeDown_01",200) with { Footprint = new(180,90,40,20) };
+            var hallFloor = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,300*200).ToArray(),300,200);
+            check(coinHall.Next(here,[bridge],[],hallFloor)?.StartsWith("passage:") == true &&
+                coinHall.Next(here,[bridge],[ancestor],hallFloor) == "e:94" &&
+                coinHall.ObjectiveKey == "ancestorPortal" && coinHall.Next(here,[],[]) == "e:94",
+                "AncestorPortal: bridge approach then cached portal after silver coin");
 
             var countGuide = Forest("G1_7", 70, "Signet");
             check(countGuide.WantsTile(huntingExit.Path) && countGuide.WantsEntity(lach.Metadata) &&

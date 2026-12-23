@@ -18,6 +18,12 @@ public sealed partial class CampaignGuide
     private Goal? FloorGoal(Vec player, IReadOnlyList<Poe2Live.Landmark> marks,
         IReadOnlyList<Poe2Live.EntityDot> entities, Poe2Live.TerrainData? terrain)
     {
+        const string trialHint = "Испытание предков → Навали";
+        if (_area == "G4_4_2")
+            foreach (var portal in _anchors.Values)
+                if (portal.Name == "AncestorPortal")
+                    return new(new(_area, _area, TravelStage, [], "ancestorPortal", "entity", portal.Name, trialHint),
+                        "e:" + portal.Id, portal.Grid, portal.Id);
         if (terrain == null) return null;
         int start = Cell(player, terrain.Width, terrain.Height);
         if (start < 0 || terrain.Walkable[start] == 0) return null;
@@ -30,7 +36,11 @@ public sealed partial class CampaignGuide
             _floorExit = null;
             foreach (var mark in marks)
             {
-                var (key, hint) = _area == "G4_4_1" ? mark switch
+                var (key, hint) = _area == "G4_4_2" ? mark switch
+                {
+                    { Name: "Sinkhole_Quarter_BridgeDown_01" } => ("ancestorPortal", trialHint),
+                    _ => ("", "")
+                } : _area == "G4_4_1" ? mark switch
                 {
                     { Name: "Sinkhole_Surface_QuarterWalkable_01" } => ("eyePassage", "Войдите в проход"),
                     _ => ("", "")
@@ -62,7 +72,7 @@ public sealed partial class CampaignGuide
                     return new(new(_area, _area, TravelStage, [], exit.Key, "entity", e.Metadata, exit.Hint),
                         "e:" + e.Id, e.Grid, e.Id);
         }
-        else if (exit.Key != "kopec")
+        else if (exit.Key is not ("kopec" or "ancestorPortal"))
         {
             string marker = exit.Key == "manorElevator" ? ManorElevator : ManorStairs;
             foreach (var a in _anchors.Values)
@@ -71,7 +81,7 @@ public sealed partial class CampaignGuide
                         "e:" + a.Id, a.Grid, a.Id);
         }
         return new(new(_area, _area, TravelStage, [], exit.Key, "entity", "", exit.Hint),
-            _area == "G4_4_1" ? $"passage:{exit.Tile.Key}" :
+            _area is "G4_4_1" or "G4_4_2" ? $"passage:{exit.Tile.Key}" :
             _area == "G3_12" ? $"kopec:{exit.Tile.Key}" : $"manor:{exit.Tile.Key}", exit.Approach);
     }
 
