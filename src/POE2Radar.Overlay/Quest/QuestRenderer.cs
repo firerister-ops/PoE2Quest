@@ -63,13 +63,14 @@ public sealed partial class OverlayRenderer : IDisposable
         string? hint = null, string? objective = null, float? experienceBarTop = null,
         CheckpointShortcut? checkpoint = null, string? itemHint = null, IReadOnlyList<CampaignSearchArea>? searches = null,
         NavigationMode navigation = NavigationMode.Compass, int navigationSize = 100,
-        string? objectiveKey = null)
+        string? objectiveKey = null, Vec? compassTarget = null)
     {
         DrawnSegments = 0;
         float size = Math.Clamp(navigationSize, 50, 150) / 100f;
-        var icon = checkpoint != null ? QuestIcon.Checkpoint : QuestIcons.Resolve(objectiveKey, objective);
+        var icon = checkpoint != null && (map.IsVisible || navigation != NavigationMode.Compass)
+            ? QuestIcon.Checkpoint : QuestIcons.Resolve(objectiveKey, objective);
         var ctx = new RenderContext(world, camera, points, navigation, size, icon);
-        if (map.IsVisible || navigation != NavigationMode.Compass || points.Count == 0) _heading = null;
+        CompassDirection = null;
         var rt = _window.RenderTarget;
         rt.BeginDraw();
         rt.Clear(OverlayWindow.ChromaKey);
@@ -125,7 +126,7 @@ public sealed partial class OverlayRenderer : IDisposable
                     Vec.DistanceSquared(player, new(warp.From.X, warp.From.Y)) <= 23 * 23)
                     highlight = CheckpointHighlight(warp.To, player, center, scale, _window.Width, _window.Height);
             }
-            else DrawPathsWorld(rt, ctx);
+            else DrawPathsWorld(rt, ctx, player, compassTarget);
 
             float hintTop = 32;
             if (hint != null) hintTop = DrawHint(hint, hintTop);

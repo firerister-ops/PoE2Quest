@@ -425,13 +425,27 @@ internal static class QuestWindowChecks
                     Check(renderer.DrawnSegments > 0, "map segments counted");
                     renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [],
                         [(8,9), (52,42)], new POE2Radar.Core.Game.Vector3(),
-                        [.001f,0,0,0, 0,.001f,0,0, 0,0,1,0, 0,0,0,1]);
+                        [.001f,0,0,0, 0,.001f,0,0, 0,0,1,0, 0,0,0,1], compassTarget: new Vec(52,42));
                     Check(renderer.DrawnSegments > 0, "world segments counted");
+                    void Bearing((int, int)[] path, Vec? target) =>
+                        renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], path,
+                            new POE2Radar.Core.Game.Vector3(), [.001f,0,0,0, 0,.001f,0,0, 0,0,1,0, 0,0,0,1],
+                            compassTarget: target);
+                    foreach (var path in new (int, int)[][] { [(8,50)], [(8,-50)], [] })
+                    {
+                        Bearing(path, new Vec(100,9));
+                        Check(renderer.CompassDirection == Vec.UnitX, "compass follows final goal across replans");
+                    }
+                    Bearing([(8,50)], null);
+                    Check(renderer.DrawnSegments == 0, "no compass from stale route without goal");
+                    Bearing([(8,50)], player);
+                    Check(renderer.DrawnSegments == 0, "no direction at goal");
                     foreach (var navMode in Enum.GetValues<NavigationMode>())
                     {
                         renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [(8,9), (52,42)],
                             new POE2Radar.Core.Game.Vector3(), [.001f,0,0,0, 0,.001f,0,0, 0,0,1,0, 0,0,0,1],
-                            objective: "Поднимитесь на следующий этаж", navigation: navMode, objectiveKey: "kopecStairs");
+                            objective: "Поднимитесь на следующий этаж", navigation: navMode, objectiveKey: "kopecStairs",
+                            compassTarget: new Vec(52,42));
                         Check(navMode == NavigationMode.Compass ? renderer.DrawnSegments == 1 : renderer.DrawnSegments >= 2,
                             "world navigation " + navMode);
                         renderer.Draw(player, new Poe2Live.MapUi(true,0,0,1), 1, null, [], [(8,9), (52,42)],

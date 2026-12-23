@@ -8,8 +8,7 @@ namespace POE2Radar.Overlay;
 public sealed partial class OverlayRenderer
 {
     internal int DrawnSegments { get; private set; }
-    private float? _heading;
-    private long _lastHeading;
+    internal Vec? CompassDirection { get; private set; }
 
     private void Line(ID2D1RenderTarget rt, Vec from, Vec to, float size)
     {
@@ -21,16 +20,8 @@ public sealed partial class OverlayRenderer
 
     private void Compass(Vec origin, Vec delta, float size)
     {
-        long now = Environment.TickCount64;
-        float angle = MathF.Atan2(delta.Y, delta.X);
-        if (_heading is float previous && now - _lastHeading < 250)
-        {
-            float turn = MathF.IEEERemainder(angle - previous, MathF.Tau);
-            angle = previous + turn * (1 - MathF.Exp(-Math.Max(1, now - _lastHeading) / 55f));
-        }
-        _heading = angle;
-        _lastHeading = now;
-        var direction = new Vec(MathF.Cos(angle), MathF.Sin(angle));
+        var direction = Vec.Normalize(delta);
+        CompassDirection = direction;
         _art.Pointer(origin + direction * (87 * size), direction, size, true);
         DrawnSegments++;
     }
@@ -40,7 +31,7 @@ public sealed partial class OverlayRenderer
         float length = Vec.Distance(from, to);
         if (length < .01f) return;
         var direction = (to - from) / length;
-        float step = 38 * size;
+        float step = 64 * size;
         // Bound work even for segments projected near the camera plane.
         float radius = MathF.Sqrt(_window.Width * _window.Width + _window.Height * _window.Height) * .5f + 32;
         var screen = new Vec(_window.Width / 2f, _window.Height / 2f);
@@ -58,9 +49,9 @@ public sealed partial class OverlayRenderer
         offset = ((offset - length) % step + step) % step;
     }
 
-    private void DrawPathsWorld(ID2D1RenderTarget rt, RenderContext ctx)
+    private void DrawPathsWorld(ID2D1RenderTarget rt, RenderContext ctx, Vec grid, Vec? compassTarget)
     {
-        if (ctx.CameraMatrix is not { } m || ctx.PlayerWorld is not { } player || ctx.Points.Count == 0) return;
+        if (ctx.CameraMatrix is not { } m || ctx.PlayerWorld is not { } player) return;
         Vec? ProjectGround(float x, float y)
         {
             float w = x*m[3] + y*m[7] + player.Z*m[11] + m[15];
@@ -72,6 +63,18 @@ public sealed partial class OverlayRenderer
         }
 
         if (ProjectGround(player.X, player.Y) is not { } origin) return;
+        if (ctx.Mode == NavigationMode.Compass)
+        {
+            if (compassTarget is not { } target || target == grid) return;
+            // Project a short ray so a distant goal behind the camera plane still has a bearing.
+            var ray = Vec.Normalize(target - grid) * GridConstants.GridToWorld;
+            if (ProjectGround(player.X + ray.X, player.Y + ray.Y) is { } tip && tip != origin)
+                Compass(origin, tip - origin, ctx.Size);
+            if (ProjectGround(target.X * GridConstants.GridToWorld, target.Y * GridConstants.GridToWorld) is { } dest)
+                Destination(dest, ctx);
+            return;
+        }
+        if (ctx.Points.Count == 0) return;
         Vec? previous = origin;
         float offset = 21 * ctx.Size;
         for (int i = 0; i < ctx.Points.Count; i++)
@@ -80,12 +83,7 @@ public sealed partial class OverlayRenderer
             var projected = ProjectGround(gx * GridConstants.GridToWorld, gy * GridConstants.GridToWorld);
             if (projected is { } p && previous is { } from)
             {
-                if (ctx.Mode == NavigationMode.Compass)
-                {
-                    if (DrawnSegments == 0 && Vec.DistanceSquared(origin, p) > 4)
-                        Compass(origin, p-origin, ctx.Size);
-                }
-                else if (ctx.Mode == NavigationMode.Trail)
+                if (ctx.Mode == NavigationMode.Trail)
                     Trail(from, p, ctx.Size, ref offset);
                 else
                 {

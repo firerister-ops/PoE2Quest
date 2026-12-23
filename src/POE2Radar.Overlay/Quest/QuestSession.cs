@@ -217,7 +217,9 @@ internal sealed class QuestSession(string config) : IQuestSession
                 else
                 {
                     var map = live.ReadMap(state, area);
-                    var world = !map.IsVisible && points.Count != 0;
+                    var compassTarget = settings.Route && settings.Navigation == NavigationMode.Compass && grid != Vec.Zero
+                        ? goal?.Grid : null;
+                    var world = !map.IsVisible && (points.Count != 0 || compassTarget != null);
                     var cue = automatic && settings.Route ? guide.TravelCue() : null;
                     var highlight = automatic && settings.Route && guide.IsCampaign
                         ? live.ReadTravelHighlight(state, cue.GetValueOrDefault(), window.Width, window.Height, guide) : null;
@@ -232,7 +234,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                         camera, highlight, caption ?? (automatic && settings.Route ? guide.SearchHint : null),
                         objective, objective == null ? null : live.ReadExperienceBarTop(state, window.Height), shortcut,
                         automatic ? guide.ItemHint : null, automatic ? guide.SearchAreas : null,
-                        settings.Navigation, settings.NavigationSize, automatic ? guide.ObjectiveKey : null);
+                        settings.Navigation, settings.NavigationSize, automatic ? guide.ObjectiveKey : null, compassTarget);
                     var view = map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
                     log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal,
