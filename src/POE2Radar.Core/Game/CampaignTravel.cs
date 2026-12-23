@@ -547,7 +547,8 @@ public sealed partial class CampaignGuide
             case "G4_4_3":
                 return Point(Find("NavaliHallsOfTheDead"), "navaliTrial", "Навали → применить татуировку +2");
             case "G4_4_1":
-                return Known("G4_4_3") ? Point(Find("BoatCaptainFemale"), "islandCaptain", "Капитан · " + Kingsmarch()) : null;
+                return Known("G4_4_3") ? Point(Find("BoatCaptainFemale"), "islandCaptain",
+                    "Поговорите с Макору → " + IslandDestination().Name) : null;
             case "G4_8a":
                 return Point(Find("ClericArastas"), "arastasCleric", "Служитель Арастаса · проверить три компонента", 23)
                     ?? Point(Find("ChurchFrontDoor"), "churchDoor", "Передняя дверь Арастаса");

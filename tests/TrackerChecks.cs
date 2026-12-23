@@ -1369,13 +1369,23 @@ internal static class TrackerChecks
             foreach (var (done, next, name) in new[]{
                 ("G4_2_2","G4_1_1","Остров Рода"), ("GoblinGiantBoss","G4_3_1","Вакапану"),
                 ("siren","G4_5_1","Тюрьма"), ("prisoner","G4_7","Остров Шрайк"),
-                ("shrike","G4_4_1","Око Хинекоры"), ("G4_4_3","G4_8a","Арастас")})
+                ("shrike","G4_4_1","Око Хинекоры"), ("G4_4_3","G4_8a","Арастас"),
+                ("G4_8a","G4_8b","Арастас"), ("benedictus","G4_11_1b","Нгакану")})
             {
                 islands.SetProgress(done,true);
                 islands.Next(here,[port],[Dot("BoatCaptainFemale",41,1010)]);
                 check(islands.TravelCue() is { Expedition:true } sailing && sailing.Area==next &&
                     islands.ObjectiveText?.Contains(name)==true, "IV recorded sailing and caption " + next);
             }
+            var eyeShip = Load("eye-voyage","G4_4_3");
+            eyeShip.ObserveItems(["Tattoo4"]);
+            eyeShip.ObserveItems([]);
+            eyeShip.SetProgress("arastasOpen",true);
+            eyeShip.Enter("G4_4_1",2);
+            eyeShip.Next(here,[],[Dot("BoatCaptainFemale",41,104)]);
+            eyeShip.Next(here,[],[]);
+            check(eyeShip.ObjectiveText=="Поговорите с Макору → Арастас" &&
+                eyeShip.TravelCue() is {Area:"G4_8a",Expedition:true},"IV Eye ship retains Arastas cue during map");
             ship.ObserveQuestStep("The Search","Speak to Makoru");
             ship.Next(here,[port],[Dot("BoatCaptainFemale",41,1010)]);
             check(ship.TravelCue()==null && ship.ObjectiveText!.Contains("Макору"), "IV ambiguous Makoru is not a ticket to Oriath");

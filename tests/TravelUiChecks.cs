@@ -128,6 +128,33 @@ internal static class TravelUiChecks
             Marshal.WriteIntPtr(row,0,StringData("G4_1_1"));
             check(live.NavigationCovered(state) && Read(new("G4_1_1","Сюда · Остров Рода",Expedition:true))?.TopLeft==new V(300,200),
                 "sailing retains destination highlight with world navigation hidden");
+            foreach (var code in new[]{"G4_2_1","G4_1_1","G4_3_1","G4_5_1","G4_7","G4_4_1","G4_8a","G4_8b","G4_11_1b","G5_1"})
+            {
+                Marshal.WriteIntPtr(row,0,StringData(code));
+                check(Read(new(code,"Сюда",true))?.TopLeft==new V(300,200),"sailing highlight " + code);
+            }
+            var arastas = new CampaignCue("G4_8a","Сюда · Арастас",true);
+            Marshal.WriteIntPtr(row,0,StringData("G4_11_1a"));
+            check(Read(new("G4_11_1b","Нгакану",true))!=null && Read(arastas)==null,"sailing alternative Ngakanu only");
+            Marshal.WriteIntPtr(row,0,StringData("G4_8b"));
+            check(Read(arastas)?.Label==arastas.Label,"sailing alternative Arastas");
+            Marshal.WriteInt32(marker,0x168,0x586EF1);
+            check(Read(arastas)==null,"sailing inactive alternative ignored");
+            Marshal.WriteInt32(marker,0x168,0x5C6EF1);
+            var primary=Widget("marker",200,200);
+            var primaryRow=Block();
+            Marshal.WriteIntPtr(primary,744,primaryRow);
+            Marshal.WriteIntPtr(primaryRow,0,StringData("G4_8a"));
+            Link(layer,marker,primary);
+            check(Read(arastas)?.TopLeft==new V(100,100),"sailing exact phase wins");
+            Link(layer,primary,marker);
+            check(Read(arastas)?.TopLeft==new V(100,100),"sailing exact phase wins in reverse order");
+            Link(layer,marker);
+            Link(world,map);
+            Marshal.WriteByte(marker,814,1);
+            check(Read(arastas)==null,"waypoints never substitute island phases");
+            Marshal.WriteByte(marker,814,0);
+            Link(world,map,header);
             Marshal.WriteIntPtr(row,0,StringData("G2_6"));
             Link(header,title,Widget("act_buttons_layout",0,0));
             check(Read(journey)==null, "act tabs indicate a regular map");

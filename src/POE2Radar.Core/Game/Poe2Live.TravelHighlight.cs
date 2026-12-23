@@ -145,7 +145,16 @@ public sealed partial class Poe2Live
         bool travelMap = title != 0 && VisibleUiChild(header, "act_buttons_layout", -1) == 0 &&
             ReadStdWString(title + Ui.Text).Trim() is "Travel" or "Путешествие";
         bool expedition = cue.Expedition && travelMap;
+        // Only sailing may use the other phase of the same island. A waypoint
+        // must always match the exact area, even when both names are identical.
+        string? alternate = expedition ? cue.Area switch
+        {
+            "G4_8a" => "G4_8b", "G4_8b" => "G4_8a",
+            "G4_11_1b" => "G4_11_1a", "G4_11_1a" => "G4_11_1b",
+            _ => null
+        } : null;
         TravelHighlight? selected = null;
+        bool exact = false, ambiguous = false;
         foreach (var canvas in VisibleUiChildren(control))
         {
             // Canvas and marker classes can move together. Follow the visible owned
@@ -159,13 +168,20 @@ public sealed partial class Poe2Live
                 if (row == 0) continue;
                 var area = _reader.ReadStringUtf16(Ptr(row + Poe2.AreaInfo.Code), 64);
                 if (!travelMap && unlocked == 1 && !string.IsNullOrEmpty(area)) guide?.ObserveAvailableWaypoint(area);
-                if (cue.Area == null || area != cue.Area) continue;
+                if (cue.Area == null || string.IsNullOrEmpty(area)) continue;
+                bool match = area == cue.Area;
+                if (!match && (exact || area != alternate)) continue;
                 // Waypoint marker positions are already absolute, unlike the nested HUD button.
                 if (Bounds(marker, true) is not { } box) continue;
-                if (selected != null && selected != box) return null;
+                if (match && !exact)
+                {
+                    exact = true;
+                    ambiguous = false;
+                }
+                else if (selected != null && selected != box) ambiguous = true;
                 selected = box;
             }
         }
-        return selected;
+        return ambiguous ? null : selected;
     }
 }
