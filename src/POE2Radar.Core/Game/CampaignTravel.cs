@@ -503,7 +503,7 @@ public sealed partial class CampaignGuide
                     : Find("LilyRothsCrewBrawnTownCaptain", ship.Center, 138) ?? Find("BoatCaptainFemale", ship.Center, 138);
                 var voyage = _step?.Key is "introMakoru" or "mapMakoru" ? "Поговорите с Макору"
                     : _step?.Key == "talkRhodri" ? "Поговорите с Родри"
-                    : "Поговорите с капитаном → отплыть в " + IslandDestination().Name;
+                    : "Поговорите с Макору → " + IslandDestination().Name;
                 return Point(captain, "captain", voyage)
                     ?? Mark("KalguurShip_Town_01_ghost", "ship", "К причалу · " + voyage);
             case "G4_2_2":

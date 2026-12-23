@@ -22,6 +22,12 @@ TrackerChecks.Run(Check);
         mine.ObjectiveKey=="freeMatiki" && mine.TravelCue()==null, "Matiki: active cage before departure");
     Check(mine.Next(at,[],[slain,cage with { CanTarget=false }])!="e:77" && mine.ObjectiveKey!="freeMatiki",
         "Matiki: release retires cage even with trapped NPC still loaded");
+    Check(mine.CanReturnToShip, "Matiki: allow visible Return to Ship after freeing captive");
+    mine.SetProgress("G4_2_2",true);
+    mine.Enter("G4_1_1",5);
+    var makoru=Npc("BoatCaptainFemale",78);
+    Check(mine.WantsEntity(makoru.Metadata) && mine.Next(makoru.Grid,[],[makoru])=="e:78" &&
+        !mine.CanReturnToShip && mine.TravelCue()?.Area=="G4_3_1","Makoru: sail from ship to Whakapanu");
 }
 var guide = new CampaignGuide();
 var here = new V(99,100);

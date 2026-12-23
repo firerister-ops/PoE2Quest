@@ -131,6 +131,7 @@ public sealed partial class CampaignGuide
     public bool WantsEntity(string metadata)
     {
         if (InTrial) return false;
+        if (IslandComplete && NameMatches(metadata, "BoatCaptainFemale")) return true;
         if (CanUseCheckpoints && CheckpointKind(metadata, out _)) return true;
         if (_area == "G1_1") return NameMatches(metadata, Miller);
         if (_area == "G1_4" && IsTreeStake(metadata)) return true;
@@ -567,6 +568,17 @@ public sealed partial class CampaignGuide
             _origin == "G3_2_2" && _anchors.Values.Any(a => a.Name == "LowerDoorTransition") &&
             UniqueTile(marks, "jungle_town") == null))
             _passed.Add("drain");
+        if (IslandComplete)
+            foreach (var npc in entities)
+                if (NameMatches(npc.Metadata, "BoatCaptainFemale") && npc.Grid != Vec.Zero && Vec.Distance(player, npc.Grid) < 184)
+                {
+                    _current = Signal(npc, "islandCaptain", "Поговорите с Макору → " + IslandDestination().Name);
+                    _nearby = null;
+                    _pendingTransition = null;
+                    ObjectiveText = _current.Rule.Hint;
+                    SaveProgress();
+                    return _current.Id;
+                }
         if (TownHandIn(player, entities) is { } exchange)
         {
             _current = exchange;

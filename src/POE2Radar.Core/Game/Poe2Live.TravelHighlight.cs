@@ -69,6 +69,23 @@ public sealed partial class Poe2Live
         return VisibleUiChildren(parent).FirstOrDefault(n => ReadStdWString(n + ElementName) == name);
     }
 
+    public TravelHighlight? ShipReturn(nint state, int width, int height)
+    {
+        nint Child(nint parent, int index)
+        {
+            if (parent == 0 || !ChildSpan(parent, out var first, out var count) || index >= count) return 0;
+            var child = Ptr(first + 8 * index);
+            return child != 0 && Ptr(child + Ui.Parent) == parent && IsVisible(child) ? child : 0;
+        }
+        var button = Child(Ptr(state + Poe2.InGameState.UiRoot), 16);
+        if (button == 0) return null;
+        var label = Child(Child(Child(Child(button, 0), 0), 0), 0);
+        if (label == 0 || ReadStdWString(label + Ui.Text).Trim() is not
+            ("Return to Ship" or "Вернуться на корабль" or "Возвращение на корабль")) return null;
+        if (!TryUiElementRect(button, width, height, out var x, out var y, out var w, out var h)) return null;
+        return new(new(x,y), new(w,h), "Вернитесь на корабль");
+    }
+
     public float? ReadExperienceBarTop(nint state, int height)
     {
         var root = Ptr(state + Poe2.InGameState.UiRoot);

@@ -178,6 +178,9 @@ internal sealed class QuestSession(string config) : IQuestSession
                     if (terrain != null) guide.ObserveCheckpointApproaches(grid, entities, terrain);
                 }
                 var id = manual ?? (automatic ? guide.Next(grid, marks, entities, terrain) : null);
+                var shipReturn = automatic && settings.Route && guide.CanReturnToShip
+                    ? live.ShipReturn(state, window.Width, window.Height) : null;
+                if (shipReturn != null) id = null;
                 if (automatic && (guide.CoreActivated || guide.WaterwayPlateReached))
                 {
                     terrain = live.Terrain(area);
@@ -200,7 +203,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     ? new Objective("checkpoint:" + warp.From.Id, "Чекпоинт", new(warp.From.ApproachX, warp.From.ApproachY))
                     : goal;
                 Publish(new QuestView(character.Length == 0 ? "—" : character, live.AreaName(area),
-                    (automatic ? guide.ObjectiveText : null) ?? goal?.Label ?? "—", choices));
+                    shipReturn?.Label ?? (automatic ? guide.ObjectiveText : null) ?? goal?.Label ?? "—", choices));
                 var stateCode = !settings.Route ? "line-disabled" :
                     manual == null && !settings.Quests ? "quests-disabled" :
                     manual == null && !identified ? "identity-unavailable" :
@@ -226,9 +229,14 @@ internal sealed class QuestSession(string config) : IQuestSession
                     var cue = automatic && settings.Route ? guide.TravelCue() : null;
                     var highlight = automatic && settings.Route && guide.IsCampaign
                         ? live.ReadTravelHighlight(state, cue.GetValueOrDefault(), window.Width, window.Height, guide) : null;
+                    if (shipReturn != null)
+                    {
+                        cue = null;
+                        highlight = covered ? null : shipReturn;
+                    }
                     var (caption, portal) = PortalCaption(cue, highlight);
                     var camera = world ? live.CameraMatrix(state) : null;
-                    var objective = automatic ? guide.ObjectiveText ?? cue?.Label ?? goal?.Label ?? "—" : goal?.Label;
+                    var objective = shipReturn?.Label ?? (automatic ? guide.ObjectiveText ?? cue?.Label ?? goal?.Label ?? "—" : goal?.Label);
                     if (shortcut is { } warpStep && objective != null)
                         objective = (Vec.DistanceSquared(grid, new(warpStep.From.X, warpStep.From.Y)) <= 23 * 23
                             ? "Откройте чекпоинт · " : "Через чекпоинт · ") + objective;
@@ -240,7 +248,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                         settings.Tiles ? displayMarks : [], points, world ? live.PlayerWorld(player) : null,
                         camera, highlight, hint, objective, barTop, shortcut,
                         itemHint, automatic ? guide.SearchAreas : null,
-                        settings.Navigation, settings.NavigationSize, automatic ? guide.ObjectiveKey : null, compassTarget);
+                        settings.Navigation, settings.NavigationSize, shipReturn != null ? "ship" : automatic ? guide.ObjectiveKey : null, compassTarget);
                     var view = covered ? "screen" : map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
                     log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal,

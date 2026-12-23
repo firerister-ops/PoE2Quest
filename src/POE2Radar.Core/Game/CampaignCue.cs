@@ -56,6 +56,19 @@ public sealed partial class CampaignGuide
         return (Known("G4_8a") ? "G4_8b" : "G4_8a", "Арастас");
     }
 
+    private bool IslandComplete => _area switch
+    {
+        "G4_1_1" or "G4_1_2" => Known("GoblinGiantBoss"),
+        "G4_3_1" or "G4_3_2" => Known("siren"),
+        "G4_5_1" or "G4_5_2" => Known("prisoner"),
+        "G4_7" => Known("shrike"),
+        _ => false
+    };
+
+    public bool CanReturnToShip => IsCampaign && !_suppressed && IslandComplete &&
+        ObjectiveKey is not ("freeMatiki" or "islandCaptain" or "islandTalk" or "islandWitness") &&
+        ObjectiveKey?.StartsWith("pickup/", StringComparison.Ordinal) != true;
+
     public CampaignCue? TravelCue()
     {
         if (!IsCampaign || _suppressed || _current?.Rule.HandIn != null) return null;
@@ -64,6 +77,11 @@ public sealed partial class CampaignGuide
 
         // The two Halani nodes share a label. Only G2_3s moves the caravan to the storm.
         if (_current?.Rule.Key == "freeMatiki") return null;
+        if (_current?.Rule.Key == "islandCaptain")
+        {
+            var next = IslandDestination();
+            return Map(next.Code, "Сюда · " + next.Name) with { Expedition = true };
+        }
         if (ActiveStage is { Key: "sandstorm" })
             return new("G2_3s", "Сюда · Песчаная буря", Expedition: true);
         if (ActiveStage is { } stage) return stage.Home is { } reason ? Home(reason) : null;
@@ -84,7 +102,7 @@ public sealed partial class CampaignGuide
             return Map(destination.Code, destination.Name) with { Expedition = true };
         }
         if (_step?.Key is "introMakoru" or "mapMakoru" or "talkRhodri") return null;
-        if (key is "captain" or "ship" or "islandCaptain")
+        if (key is "captain" or "ship")
         {
             var island = IslandDestination();
             return Map(island.Code, island.Name) with { Expedition = true };
