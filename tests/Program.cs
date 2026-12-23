@@ -250,6 +250,31 @@ roads.Enter("G1_town",6);
 static Poe2Live.EntityDot Npc(string name,uint id=10,int x=99) =>
     new(id,0,new V(x,100),default,default,"Metadata/NPC/"+name,0,0,true,0,default,false);
 {
+    var shipwreck = new CampaignGuide();
+    shipwreck.Enter("G4_2_2", 99);
+    var room = Tile("BossArena_02", 400);
+    var portal = Npc("ArenaQuestPortal@47", 52, 420) with { CanTarget=false };
+    var captain = Npc("CaptainRothBoss@47", 53, 410) with { HpMax=50, HpCur=50 };
+    var ore = Npc("Verisium",54,409) with { Metadata="Metadata/Items/QuestItems/Gallows/Verisium" };
+    var near = new V(405,100);
+    Check(shipwreck.Next(here,[room],[portal]) == "t:"+room.Key && shipwreck.ObjectiveKey=="captainRoom",
+        "Hartlin: hidden portal cannot displace arena approach");
+    Check(shipwreck.Next(near,[room],[portal,captain])=="e:53" &&
+        shipwreck.ObjectiveText=="Победите капитана Хартлина", "Hartlin: boss before portal");
+    portal = portal with { CanTarget=true };
+    Check(shipwreck.Next(near,[room],[portal,captain with {HpCur=0}])==null &&
+        shipwreck.ObjectiveText=="Подберите веризий для Даннига", "Hartlin: wait for drop before portal");
+    Check(shipwreck.Next(near,[room],[portal,ore])=="e:54" && shipwreck.ObjectiveKey=="pickup/Verisium" &&
+        shipwreck.ItemHint==null, "Hartlin: route to ore before available portal");
+    shipwreck.ObserveItems(["Verisium"]);
+    Check(shipwreck.Next(near,[room],[portal with { CanTarget=false }])==null,
+        "Hartlin: a disabled portal is not a valid destination after pickup");
+    Check(shipwreck.Next(near,[room],[portal])=="e:52" && shipwreck.ObjectiveKey=="captainPortal" &&
+        shipwreck.TravelCue()==null, "Hartlin: arena portal before town");
+    Check(shipwreck.Next(here,[room],[])==null && shipwreck.TravelCue()?.Label=="В город · Данниг",
+        "Hartlin: town portal after leaving arena");
+}
+{
     var bay = new CampaignGuide();
     bay.Enter("G4_2_1", 42);
     var cliff = Tile("UnwalkableCliff_Transition_Up_01",2817,"Journey's end") with
@@ -517,7 +542,7 @@ static void TravelChecks()
     g.Next(start, [], [Npc("CaptainRothBoss") with { HpMax=1, HpCur=0 }]);
     g.Enter("G4_town",8);
     Check(g.Next(start,[],[Npc("Tujen")])==null && g.ObjectiveText!.Contains("Dark Mists"),
-        "IV: Captain Roth alone does not unlock Tujen's book");
+        "IV: Captain Hartlin alone does not unlock Tujen's book");
     g.ObserveItems(["Verisium"]);
     Check(g.Next(start,[],[Npc("Tujen"),Npc("Dannig",24)])=="e:24" && g.ObjectiveKey=="verisium",
         "IV: Dannig exchanges Verisium before Tujen's book leg");

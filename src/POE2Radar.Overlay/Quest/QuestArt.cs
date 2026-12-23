@@ -86,10 +86,12 @@ internal sealed class QuestArt : IDisposable
     public void Diamond(Vec center, float radius) =>
         Blit(_hud, new Rect(center.X-radius, center.Y-radius, radius*2, radius*2), 1060, 188, 156, 162);
 
+    internal static float BannerInset(float height) => Math.Min(54, height * .84f);
+
     public void Banner(float x, float y, float width, float height)
     {
         // Only sample the blank strip between the left cap and the example icon.
-        float cap = height * .84f;
+        float cap = BannerInset(height);
         Blit(_hud, new Rect(x, y, cap, height), 44, 682, 174, 207);
         Blit(_hud, new Rect(x+cap, y, width-2*cap, height), 220, 682, 10, 207);
         Blit(_hud, new Rect(x+width-cap, y, cap, height), 1318, 682, 174, 207);

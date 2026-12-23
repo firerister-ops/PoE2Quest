@@ -466,6 +466,7 @@ public sealed partial class Poe2Live
                 CanTarget = includeMetadata != null && (CampaignGuide.IsTreeStake(meta) || CampaignGuide.IsDruid(meta)
                     || CampaignGuide.IsLeitis(meta) || CampaignGuide.StageInteraction(meta)
                     || meta.EndsWith("/ExitTransition", StringComparison.Ordinal)
+                    || CampaignGuide.IsArenaPortal(meta)
                     || meta == "Metadata/MiscellaneousObjects/AreaTransition_Animate"
                     || checkpointPlayer is { } pos && System.Numerics.Vector2.DistanceSquared(pos, g) <= 23 * 23
                         && CampaignGuide.CheckpointKind(meta, out _))

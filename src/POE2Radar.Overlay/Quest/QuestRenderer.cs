@@ -17,7 +17,7 @@ public sealed partial class OverlayRenderer : IDisposable
     private readonly ID2D1SolidColorBrush _text, _gold, _caption;
     private readonly QuestArt _art;
     private IDWriteTextLayout? _objectiveLayout;
-    private string? _objectiveText;
+    private (string? Title, string? Hint, string? Item) _banner;
     private float _objectiveWidth;
     private readonly IDWriteTextFormat _font;
     private readonly TerrainBitmap _terrain;
@@ -68,8 +68,10 @@ public sealed partial class OverlayRenderer : IDisposable
         DrawnSegments = 0;
         CornerSegments = 0;
         float size = Math.Clamp(navigationSize, 50, 150) / 100f;
+        var banner = BannerLines(objective, hint, itemHint);
+        var bannerIcon = QuestIcons.Resolve(objectiveKey, banner.Title);
         var icon = checkpoint != null && (map.IsVisible || navigation != NavigationMode.Compass)
-            ? QuestIcon.Checkpoint : QuestIcons.Resolve(objectiveKey, objective);
+            ? QuestIcon.Checkpoint : bannerIcon;
         var ctx = new RenderContext(world, camera, points, navigation, size, icon);
         CompassDirection = null;
         var rt = _window.RenderTarget;
@@ -133,9 +135,6 @@ public sealed partial class OverlayRenderer : IDisposable
                 if (map.Corner is { } corner && points.Count > 0) DrawCorner(rt, ctx, player, corner);
             }
 
-            float hintTop = 32;
-            if (hint != null) hintTop = DrawHint(hint, hintTop);
-            if (itemHint != null && itemHint != hint) DrawHint(itemHint, hintTop);
             if (highlight is { } h)
             {
                 var p = h.TopLeft;
@@ -151,24 +150,29 @@ public sealed partial class OverlayRenderer : IDisposable
                 rt.FillRectangle(new Rect(left, top, width, 23), _caption);
                 rt.DrawTextLayout(new Vec(left+8, top+3), layout, _gold);
             }
-            if (objective != null)
+            if (banner.Title is { } title)
             {
-                float available = Math.Max(1, _window.Width - 200);
-                if (_objectiveLayout == null || objective != _objectiveText || available != _objectiveWidth)
+                float available = Math.Max(1, _window.Width - 160);
+                if (_objectiveLayout == null || banner != _banner || available != _objectiveWidth)
                 {
+                    var text = title;
+                    if (banner.Hint != null) text += "\n" + banner.Hint;
+                    if (banner.Item != null) text += "\n" + banner.Item;
                     _objectiveLayout?.Dispose();
-                    _objectiveLayout = _window.DWriteFactory.CreateTextLayout(objective, _font, available, 60);
-                    _objectiveText = objective;
+                    _objectiveLayout = _window.DWriteFactory.CreateTextLayout(text, _font, available, _window.Height);
+                    if (text.Length > title.Length)
+                        _objectiveLayout.SetFontSize(12f, new TextRange((uint)title.Length, (uint)(text.Length - title.Length)));
+                    _banner = banner;
                     _objectiveWidth = available;
                 }
                 var label = _objectiveLayout;
                 float height = Math.Max(35, MathF.Ceiling(label.Metrics.Height) + 18);
-                float inset = height * .84f;
+                float inset = QuestArt.BannerInset(height);
                 float width = MathF.Ceiling(label.Metrics.Width) + 2*inset + 35;
                 float left = (_window.Width - width) / 2;
                 float top = ObjectiveCaptionTop(_window.Height, experienceBarTop, height);
                 _art.Banner(left, top, width, height);
-                _art.Icon(icon, new Vec(left + inset + 11, top + height/2), 22);
+                _art.Icon(bannerIcon, new Vec(left + inset + 11, top + height/2), 22);
                 rt.DrawTextLayout(new Vec(left + inset + 30, top + (height-label.Metrics.Height)/2), label, _gold, DrawTextOptions.Clip);
             }
         }
@@ -189,16 +193,16 @@ public sealed partial class OverlayRenderer : IDisposable
         return new(p - inset, inset * 2, point.IsWaypoint ? "Сюда · путевая точка" : "Сюда · чекпоинт");
     }
 
-    private float DrawHint(string hint, float top)
+    internal static (string? Title, string? Hint, string? Item) BannerLines(string? objective, string? hint, string? item)
     {
-        using var text = _window.DWriteFactory.CreateTextLayout(hint, _font, Math.Max(1, _window.Width - 16), _window.Height);
-        float width = Math.Min(_window.Width, MathF.Ceiling(text.Metrics.Width) + 16);
-        float height = Math.Max(23, MathF.Ceiling(text.Metrics.Height) + 6);
-        float left = (_window.Width - width) / 2;
-        var rt = _window.RenderTarget;
-        rt.FillRectangle(new Rect(left, top, width, height), _caption);
-        rt.DrawTextLayout(new Vec(left + 8, top + 3), text, _gold);
-        return top + height + 4;
+        static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) || s.Trim() == "—" ? null : s.Trim();
+        objective = Clean(objective);
+        hint = Clean(hint);
+        item = Clean(item);
+        var title = objective ?? hint ?? item;
+        if (hint == title) hint = null;
+        if (item == title || item == hint) item = null;
+        return (title, hint, item);
     }
 
     internal static float ObjectiveCaptionTop(int height, float? experienceBarTop, float captionHeight)

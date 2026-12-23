@@ -27,6 +27,11 @@ internal static class QuestIcons
         return key switch
         {
             "kopecStairs" => QuestIcon.Up,
+            "captainRoom" or "captainFight" => QuestIcon.Boss,
+            "darkMists" or "shark" or "yama" or "blight" or "blightCore" or "armando" or "armandoRoom" => QuestIcon.Boss,
+            "tujenSummon" or "tujen" => QuestIcon.Talk,
+            "captainPortal" => QuestIcon.Portal,
+            "verisium" or "mapDannig" or "runeDannig" => QuestIcon.Talk,
             "lowerStairs" or "lowerDoor" or "pastStairs" or "pastLanding" or "manorStairs" => QuestIcon.Down,
             "elevator" or "manorElevator" => QuestIcon.Lift,
             "toPast" or "timePortal" or "kopecPortal" or "gateway" or "presentPortal" => QuestIcon.Gateway,
@@ -103,6 +108,10 @@ internal static class QuestIcons
         if (label == null) return QuestIcon.Quest;
         if (label is "Boat") return QuestIcon.Ship;
         if (label is "Idol 1") return QuestIcon.Idol;
+        if (label == "Подберите веризий для Даннига") return QuestIcon.Ore;
+        if (label == "Dark Mists → Омнифобия → Туджен") return QuestIcon.Boss;
+        if (label.StartsWith("Данниг ", StringComparison.Ordinal) ||
+            label.StartsWith("Туджен ", StringComparison.Ordinal)) return QuestIcon.Talk;
         if (label is "Seal" or "Ancient Seal") return QuestIcon.Seal;
         if (label is "Generator") return QuestIcon.Generator;
         if (label is "Arena" or "Asinia" or "Queen of Filth" or "The Faridun Throne") return QuestIcon.Boss;
@@ -127,7 +136,7 @@ internal static class QuestIcons
         if (Has("малое ядро")) return QuestIcon.SmallCore;
         if (Has("большое ядро")) return QuestIcon.LargeCore;
         if (Has("ядро")) return QuestIcon.MediumCore;
-        if (Has("победите") || Has("boss")) return QuestIcon.Boss;
+        if (Has("победит") || Has("boss")) return QuestIcon.Boss;
         if (Has("убейте")) return QuestIcon.Fight;
         if (Has("сундук") || Has("chest")) return QuestIcon.Chest;
         if (Has("алтар") || Has("altar")) return QuestIcon.Altar;

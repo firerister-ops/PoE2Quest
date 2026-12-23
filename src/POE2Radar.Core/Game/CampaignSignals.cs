@@ -78,10 +78,11 @@ public sealed partial class CampaignGuide
                 float distance = Vec.DistanceSquared(e.Grid, player);
                 if (distance >= best) continue;
                 best = distance;
-                drop = Signal(e, "pickup/" + item, "Подобрать " + label);
+                drop = Signal(e, "pickup/" + item, item == "Verisium" ? VerisiumPickup : "Подобрать " + label);
             }
             // A unique drop retires the arena even before the next bag snapshot.
             if (drop?.Rule.Key == "pickup/QuadrillaSkillBook") _passed.Add("silver");
+            if (drop?.Rule.Key == "pickup/Verisium") _passed.Add("CaptainRothBoss");
             if (drop?.Rule.Key == "pickup/SerpentClanCasterBossDrop") _reached.Add("kabala");
             if (drop?.Rule.Key == "pickup/SanctumKeyQuest") _passed.Add("balbala");
             if (drop?.Rule.Key == "pickup/CrowbellSkillBook") _passed.Add("crowbell");

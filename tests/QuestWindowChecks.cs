@@ -419,6 +419,21 @@ internal static class QuestWindowChecks
                 {
                     using var overlay = OverlayWindow.Create();
                     using var renderer = new OverlayRenderer(overlay);
+                    Check(OverlayRenderer.BannerLines("Цель", "Поиск", "Предмет") == ("Цель", "Поиск", "Предмет") &&
+                        OverlayRenderer.BannerLines("Цель", " Цель ", "Цель") == ("Цель", null, null) &&
+                        OverlayRenderer.BannerLines("—", "Руны", "Руны") == ("Руны", null, null) &&
+                        OverlayRenderer.BannerLines(null, null, "Предмет") == ("Предмет", null, null) &&
+                        OverlayRenderer.BannerLines(null, " ", "—") == default,
+                        "one bottom banner removes duplicate, empty and placeholder lines");
+                    foreach (var key in new[]{"captainRoom","captainFight","darkMists","shark","yama","blight","blightCore","armando","armandoRoom"})
+                        Check(QuestIcons.Resolve(key, null) == QuestIcon.Boss, "boss icon " + key);
+                    foreach (var key in new[]{"verisium","mapDannig","runeDannig","tujen","tujenSummon"})
+                        Check(QuestIcons.Resolve(key, null) == QuestIcon.Talk, "dialogue icon " + key);
+                    Check(QuestIcons.Resolve("captainPortal", null) == QuestIcon.Portal &&
+                        QuestIcons.Resolve(null, "Dark Mists → Омнифобия → Туджен") == QuestIcon.Boss &&
+                        QuestIcons.Resolve(null, "Данниг → шипы из веризия") == QuestIcon.Talk &&
+                        QuestIcons.Resolve("pickup/Verisium", null) == QuestIcon.Ore &&
+                        QuestIcons.Resolve("kopecDoor", null) == QuestIcon.Exit, "portal, ore and exit keep separate icons");
                     Check(overlay.TrackGameWindow(hwnd) && overlay.PumpMessages(), "native overlay start " + pass);
                     renderer.Draw(player, new Poe2Live.MapUi(true,0,0,1), 1, grid, [tile],
                         [(8,9), (52,42)], null, null);

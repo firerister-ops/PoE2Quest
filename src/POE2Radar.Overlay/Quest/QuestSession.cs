@@ -231,11 +231,14 @@ internal sealed class QuestSession(string config) : IQuestSession
                     if (shortcut is { } warpStep && objective != null)
                         objective = (Vec.DistanceSquared(grid, new(warpStep.From.X, warpStep.From.Y)) <= 23 * 23
                             ? "Откройте чекпоинт · " : "Через чекпоинт · ") + objective;
+                    var hint = caption ?? (automatic && settings.Route ? guide.SearchHint : null);
+                    var itemHint = automatic ? guide.ItemHint : null;
+                    var barTop = (objective ?? hint ?? itemHint) == null ? (float?)null :
+                        live.ReadExperienceBarTop(state, window.Height);
                     renderer.Draw(grid, map, hash, settings.Reveal ? terrain : null,
                         settings.Tiles ? displayMarks : [], points, world ? live.PlayerWorld(player) : null,
-                        camera, highlight, caption ?? (automatic && settings.Route ? guide.SearchHint : null),
-                        objective, objective == null ? null : live.ReadExperienceBarTop(state, window.Height), shortcut,
-                        automatic ? guide.ItemHint : null, automatic ? guide.SearchAreas : null,
+                        camera, highlight, hint, objective, barTop, shortcut,
+                        itemHint, automatic ? guide.SearchAreas : null,
                         settings.Navigation, settings.NavigationSize, automatic ? guide.ObjectiveKey : null, compassTarget);
                     var view = map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";

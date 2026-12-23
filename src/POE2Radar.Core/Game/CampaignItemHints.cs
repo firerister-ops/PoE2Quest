@@ -42,7 +42,8 @@ public sealed partial class CampaignGuide
             Missing("SacrificialHeart", "Ищите жертвенное сердце · для алтаря в Аггорате"),
         "G3_16" when Known("SacrificialHeart") =>
             Missing("AggoratDagger", "Жертвенный кинжал · у алтаря"),
-        "G4_2_2" when !Known("VerisiumSpikes") => Missing("Verisium", "Веризий · капитан Рот"),
+        "G4_2_2" when !Known("VerisiumSpikes") && !Known("CaptainRothBoss") =>
+            Missing("Verisium", "Подберите веризий после боя"),
         "G4_3_1" when !Known("KaomTotem") => Missing("GreatWhiteOneDrop", "Плавник · Белая акула"),
         "G4_4_2" => Missing("BlankTattoo4", "Серебряная монета · Яма"),
         "G4_5_1" when !Known("chapel") => Missing("PrisonKey", "Ключ от часовни · убивайте монстров по пути"),

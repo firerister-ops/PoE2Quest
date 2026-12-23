@@ -97,6 +97,10 @@ public sealed partial class CampaignGuide
     private bool WaypointDetour => _area is "G1_4" or "G1_6" && EarlyGrelwood &&
         (_area == "G1_6" || !Known("grelwoodWaypoint") || !Known("tangleWaypoint"));
 
+    internal static bool IsArenaPortal(string metadata) => NameMatches(metadata, "ArenaQuestPortal");
+    private const string HartlinFight = "Победите капитана Хартлина";
+    private const string VerisiumPickup = "Подберите веризий для Даннига";
+
     private void ObserveTravel(Vec player, IReadOnlyList<Poe2Live.EntityDot> entities)
     {
         if (_travelNames.Length == 0) return;
@@ -108,6 +112,7 @@ public sealed partial class CampaignGuide
             foreach (var name in _travelNames)
             {
                 if (!NameMatches(e.Metadata, name)) continue;
+                if (name == "ArenaQuestPortal") break; // Only the current frame can confirm this portal.
                 if (name is "CaptainRothBoss" or "ArenaBeastBoss" or "GoblinGiantBoss" or "JourneyEndAfflictionDemonBoss")
                 {
                     if (e.HasLife && !e.IsAlive) _passed.Add(name);
@@ -502,13 +507,25 @@ public sealed partial class CampaignGuide
                 return Point(captain, "captain", voyage)
                     ?? Mark("KalguurShip_Town_01_ghost", "ship", "К причалу · " + voyage);
             case "G4_2_2":
-                if (_held.Contains("Verisium") && !Known("VerisiumSpikes")) return null;
+                if (_held.Contains("Verisium") && !Known("VerisiumSpikes"))
+                {
+                    foreach (var arenaPortal in entities)
+                        if (IsArenaPortal(arenaPortal.Metadata) && arenaPortal.CanTarget != false && arenaPortal.Grid != Vec.Zero &&
+                            Vec.DistanceSquared(player, arenaPortal.Grid) <= 184 * 184)
+                            return Point(new Anchor(arenaPortal.Id, "ArenaQuestPortal", arenaPortal.Grid),
+                                "captainPortal", "Войдите в портал на арене");
+                    return null;
+                }
                 if (Known("JourneyEndAfflictionDemonBoss") || Known("darkMists") || Known("BlindBeastSkillBook")) return null;
+                if (!Known("CaptainRothBoss"))
+                    foreach (var enemy in entities)
+                        if (NameMatches(enemy.Metadata, "CaptainRothBoss") && enemy.HasLife && enemy.IsAlive && enemy.Grid != Vec.Zero)
+                            return Point(new Anchor(enemy.Id, "CaptainRothBoss", enemy.Grid), "captainFight", HartlinFight);
+                if (Known("CaptainRothBoss") && !Known("Verisium") && !Known("VerisiumSpikes")) return null;
                 if (Find("TujenJourneysEndSummon") is { } tujen && Vec.Distance(player, tujen.Grid) < 184 &&
                     Point(tujen, "tujenSummon", "Туджен · Dark Mists", 17) is { } summon) return summon;
                 if (Known("CaptainRothBoss")) return null;
-                return Point(Find("ArenaQuestPortal"), "captainArena", "Арена капитана")
-                    ?? Mark("BossArena_02", "captainRoom", "Арена капитана");
+                return Mark("BossArena_02", "captainRoom", HartlinFight);
             case "G4_1_1":
                 // These detours are local to an island the player has already chosen.
                 if (!Known("ArenaBeastBoss")) return Mark("GoblinTownArena_01", "kinArena", "Остров · необязательная арена");

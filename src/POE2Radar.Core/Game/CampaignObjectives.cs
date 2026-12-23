@@ -258,6 +258,7 @@ public sealed partial class CampaignGuide
         "G4_2_2" when Known("BlindBeastSkillBook") || Known("tujen") => Kingsmarch(),
         "G4_2_2" when Known("JourneyEndAfflictionDemonBoss") => "Туджен · забрать и применить книгу +2",
         "G4_2_2" when _held.Contains("Verisium") && !Known("VerisiumSpikes") => "Данниг → шипы из веризия",
+        "G4_2_2" when Known("CaptainRothBoss") && !Known("Verisium") && !Known("VerisiumSpikes") => VerisiumPickup,
         "G4_2_2" => "Dark Mists → Омнифобия → Туджен",
         "G4_4_1" when !Known("navali") => "Дар Навали +5% маны → Залы мёртвых",
         "G4_4_2" when Known("BlankTattoo4") => "Испытание предков → Навали",
