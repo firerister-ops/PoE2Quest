@@ -448,8 +448,14 @@ internal static class QuestWindowChecks
                             compassTarget: new Vec(52,42));
                         Check(navMode == NavigationMode.Compass ? renderer.DrawnSegments == 1 : renderer.DrawnSegments >= 2,
                             "world navigation " + navMode);
-                        renderer.Draw(player, new Poe2Live.MapUi(true,0,0,1), 1, null, [], [(8,9), (52,42)],
+                        Check(renderer.CornerSegments == 0, "hidden corner map " + navMode);
+                        var mini = new Poe2Live.CornerMap(overlay.Width-160, 5, 150, 150, .5f);
+                        renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1,mini), 1, null, [], [(12,10),(8000,10),(8100,10)],
                             null, null, navigation: navMode);
+                        Check(renderer.CornerSegments == 2, "corner route includes edge and skips outside segment " + navMode);
+                        renderer.Draw(player, new Poe2Live.MapUi(true,0,0,1,mini), 1, null, [], [(8,9), (52,42)],
+                            null, null, navigation: navMode);
+                        Check(renderer.CornerSegments == 0, "full map suppresses corner line " + navMode);
                         Check(renderer.DrawnSegments == 2, "map always draws a continuous route " + navMode);
                     }
                     renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [(52,42)], null, null);

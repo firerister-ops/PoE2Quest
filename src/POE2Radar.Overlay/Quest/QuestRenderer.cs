@@ -66,6 +66,7 @@ public sealed partial class OverlayRenderer : IDisposable
         string? objectiveKey = null, Vec? compassTarget = null)
     {
         DrawnSegments = 0;
+        CornerSegments = 0;
         float size = Math.Clamp(navigationSize, 50, 150) / 100f;
         var icon = checkpoint != null && (map.IsVisible || navigation != NavigationMode.Compass)
             ? QuestIcon.Checkpoint : QuestIcons.Resolve(objectiveKey, objective);
@@ -126,7 +127,11 @@ public sealed partial class OverlayRenderer : IDisposable
                     Vec.DistanceSquared(player, new(warp.From.X, warp.From.Y)) <= 23 * 23)
                     highlight = CheckpointHighlight(warp.To, player, center, scale, _window.Width, _window.Height);
             }
-            else DrawPathsWorld(rt, ctx, player, compassTarget);
+            else
+            {
+                DrawPathsWorld(rt, ctx, player, compassTarget);
+                if (map.Corner is { } corner && points.Count > 0) DrawCorner(rt, ctx, player, corner);
+            }
 
             float hintTop = 32;
             if (hint != null) hintTop = DrawHint(hint, hintTop);

@@ -217,6 +217,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                 else
                 {
                     var map = live.ReadMap(state, area);
+                    if (!map.IsVisible && points.Count != 0)
+                        map = map with { Corner = live.ReadCornerMap(window.Width, window.Height) };
                     var compassTarget = settings.Route && settings.Navigation == NavigationMode.Compass && grid != Vec.Zero
                         ? goal?.Grid : null;
                     var world = !map.IsVisible && (points.Count != 0 || compassTarget != null);
@@ -238,7 +240,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     var view = map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
                     log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal,
-                        automatic && map.IsVisible && guide.SearchAreas.Count > 0 ? guide.SearchAreas : null);
+                        automatic && map.IsVisible && guide.SearchAreas.Count > 0 ? guide.SearchAreas : null, renderer.CornerSegments);
                 }
                 if (route.ConsumeTerrainRefresh(code == "G3_17", Environment.TickCount64) &&
                     live.Terrain(area) is { } refreshed)

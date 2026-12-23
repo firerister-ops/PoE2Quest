@@ -86,7 +86,8 @@ public sealed partial class Poe2Live
         public float HpFraction => HpMax > 0 ? Math.Clamp((float)HpCur / HpMax, 0f, 1f) : 1f;
     }
 
-    public readonly record struct MapUi(bool IsVisible, float ShiftX, float ShiftY, float Zoom);
+    public readonly record struct CornerMap(float X, float Y, float Width, float Height, float Zoom);
+    public readonly record struct MapUi(bool IsVisible, float ShiftX, float ShiftY, float Zoom, CornerMap? Corner = null);
 
     /// <summary>A static tile-based landmark: a notable terrain feature and its grid centroid.
     /// <paramref name="CuratedName"/> is an optional curated friendly label (null when none matches);
@@ -1065,9 +1066,32 @@ public sealed partial class Poe2Live
         }
     }
 
+    private nint _cornerMap;
+    private nint _mapType;
+
+    public CornerMap? ReadCornerMap(float width, float height)
+    {
+        var el = _cornerMap;
+        if (el == 0 || Ptr(el) != _mapType || Ptr(el + Poe2.UiElement.Self) != el ||
+            !TryUiElementRect(el, width, height, out var x, out var y, out var w, out var h) ||
+            !(x >= width * .5f && y >= 0 && y < height * .35f && x+w <= width+1 && y+h <= height &&
+              MathF.Abs(w-h) < 2 && w < width * .5f) ||
+            !_reader.TryReadStruct<float>(el + Poe2.MapUiElement.Zoom, out var zoom) ||
+            !(zoom > .05f && zoom < 8f)) return null;
+        var parent = Ptr(el + Poe2.UiElement.Parent);
+        for (int i = 0; parent != 0 && i < 16; i++)
+        {
+            if (!IsVisible(parent)) return null;
+            parent = Ptr(parent + Poe2.UiElement.Parent);
+        }
+        return parent == 0 ? new CornerMap(x,y,w,h,zoom) : null;
+    }
+
     private void ScanMapTree(nint uiRoot, int limit)
     {
+        _cornerMap = _mapType = 0;
         if (uiRoot == 0) return;
+        var squares = new List<(nint element, nint type)>();
         var queue = new Queue<nint>(); queue.Enqueue(uiRoot);
         var visited = new HashSet<nint>();
         var body = new byte[Poe2.MapUiElement.Zoom + 8];
@@ -1086,11 +1110,24 @@ public sealed partial class Poe2Live
 
             if (_reader.TryReadBytes(el, body) < body.Length) continue;
             if (BitConverter.ToSingle(body, Poe2.MapUiElement.DefaultShift) != 0f) continue;
-            if (BitConverter.ToSingle(body, Poe2.MapUiElement.DefaultShift + 4) != -20f) continue;
             var zoom = BitConverter.ToSingle(body, Poe2.MapUiElement.Zoom);
             if (!float.IsFinite(zoom) || zoom is <= 0.05f or >= 8f) continue;
+            var shift = BitConverter.ToSingle(body, Poe2.MapUiElement.DefaultShift + 4);
+            var type = (nint)BitConverter.ToInt64(body, 0);
+            if (shift == 0)
+            {
+                // Corner map shares the large map's UI class but has no vertical offset.
+                var w = BitConverter.ToSingle(body, Poe2.UiElement.SizeW);
+                if (w > 1 && w == BitConverter.ToSingle(body, Poe2.UiElement.SizeW + 4))
+                    squares.Add((el, type));
+                continue;
+            }
+            if (shift != -20f) continue;
+            if (_mapType == 0) _mapType = type;
             _mapEls.Add(el);
         }
+        foreach (var square in squares)
+            if (square.type == _mapType) { _cornerMap = square.element; break; }
     }
 
     private bool TryReadMapElement(nint el, out bool visible, out float shiftX, out float shiftY, out float zoom)

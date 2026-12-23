@@ -8,6 +8,32 @@ namespace POE2Radar.Overlay;
 public sealed partial class OverlayRenderer
 {
     internal int DrawnSegments { get; private set; }
+    internal int CornerSegments { get; private set; }
+
+    private void DrawCorner(ID2D1RenderTarget rt, RenderContext ctx, Vec player, POE2Radar.Core.Game.Poe2Live.CornerMap map)
+    {
+        var center = new Vec(map.X + map.Width / 2, map.Y + map.Height / 2);
+        var scale = map.Zoom * (_window.Height / 677f);
+        var previous = center;
+        rt.PushAxisAlignedClip(new Vortice.RawRectF(map.X, map.Y, map.X + map.Width, map.Y + map.Height),
+            AntialiasMode.Aliased);
+        try
+        {
+            foreach (var (x,y) in ctx.Points)
+            {
+                var p = Project(new Vec(x,y), player, center, scale);
+                if (MathF.Max(previous.X,p.X) >= map.X && MathF.Min(previous.X,p.X) <= map.X + map.Width &&
+                    MathF.Max(previous.Y,p.Y) >= map.Y && MathF.Min(previous.Y,p.Y) <= map.Y + map.Height)
+                {
+                    rt.DrawLine(previous, p, _caption, 3f);
+                    rt.DrawLine(previous, p, _gold, 1.5f);
+                    CornerSegments++;
+                }
+                previous = p;
+            }
+        }
+        finally { rt.PopAxisAlignedClip(); }
+    }
     internal Vec? CompassDirection { get; private set; }
 
     private void Line(ID2D1RenderTarget rt, Vec from, Vec to, float size)

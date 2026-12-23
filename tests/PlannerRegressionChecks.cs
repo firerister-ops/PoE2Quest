@@ -66,6 +66,14 @@ internal static class PlannerRegressionChecks
         grid[12*80+35] = 1;
         track.Maintain(new V(35,12),reader);
         check(track.CurrentPoints.Count == 0, "tracker drops a path whose head crosses a wall");
+        track.ApplyResult([(12,20),(12,45)],new V(12,45));
+        track.Maintain(new V(35,10),reader);
+        check(track.CurrentPoints.SequenceEqual(new (int,int)[]{(12,10),(12,20),(12,45)}),
+            "repair turns around the corner and keeps the original suffix");
+        track.ApplyResult([(12,20),(12,10),(10,10)],new V(10,10));
+        track.Maintain(new V(35,10),reader);
+        check(track.CurrentPoints.SequenceEqual(new (int,int)[]{(12,10),(10,10)}),
+            "rejoin the first visible waypoint without a wall crossing");
         Array.Fill(grid, (byte)1);
         grid[11*80+10] = 0;
         check(PathSmoother.HasLineOfSight(reader,10,10,14,11), "shallow rays ignore cells outside the supercover");

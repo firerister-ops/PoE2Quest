@@ -75,9 +75,8 @@ public sealed class RouteTracker
             _cursor++;
         }
 
-        // The renderer connects the live player directly to the cursor. Discard a stale
-        // route that would cross a wall and let the normal replan cadence replace it.
-        if (!Visible(_waypoints[_cursor]))
+        // A corner can hide the first node while the remaining route is still usable.
+        if (!Visible(_waypoints[_cursor]) && !RepairHead(playerGrid, terrain!))
         {
             _waypoints.Clear();
             _cursor = 0;
@@ -85,6 +84,52 @@ public sealed class RouteTracker
 
         bool Visible((int x, int y) p) => terrain == null ||
             PathSmoother.HasLineOfSight(terrain, (int)playerGrid.X, (int)playerGrid.Y, p.x, p.y);
+    }
+
+    private const int Radius = 112; // one smoothed segment plus movement since the last plan
+    private sealed class LocalGrid(ICellReader terrain, int x0, int y0) : ICellReader
+    {
+        public int Width => Radius * 2 + 1;
+        public int Height => Width;
+        public int Read(int x, int y) => (uint)x < Width && (uint)y < Height
+            ? terrain.Read(x + x0, y + y0) : 0;
+    }
+
+    private AStar? _localSearch;
+
+    private bool RepairHead(NumVec2 player, ICellReader terrain)
+    {
+        int x = (int)player.X, y = (int)player.Y;
+        if (terrain.Read(x,y) == 0) return false;
+        int end = Math.Min(_cursor + 4, _waypoints.Count);
+        for (int i = _cursor + 1; i < end; i++)
+        {
+            var p = _waypoints[i];
+            if (NumVec2.DistanceSquared(player, ToVec(p)) <= Radius * Radius &&
+                PathSmoother.HasLineOfSight(terrain, x, y, p.x, p.y))
+            {
+                _cursor = i;
+                return true;
+            }
+        }
+
+        var local = new LocalGrid(terrain, x - Radius, y - Radius);
+        for (int i = _cursor; i < end; i++)
+        {
+            var p = _waypoints[i];
+            var join = new PathCell(p.x - x + Radius, p.y - y + Radius);
+            if (local.Read(join.X, join.Y) == 0) continue;
+            _localSearch ??= new AStar(local.Width, local.Height);
+            var path = _localSearch.FindPath(local, new(Radius, Radius), join, maxNodes: 1024, flatCost: true);
+            if (!path.Found || path.Cells[^1] != join) return false;
+            var head = PathSmoother.Smooth(local, path.Cells);
+            _waypoints.RemoveRange(0, i);
+            for (int j = head.Count - 2; j > 0; j--)
+                _waypoints.Insert(0, (head[j].X + x - Radius, head[j].Y + y - Radius));
+            _cursor = 0;
+            return true;
+        }
+        return false;
     }
 
     /// <summary>
