@@ -63,6 +63,7 @@ public sealed partial class CampaignGuide
         static CampaignCue Home(string reason) => new(null, "В город · " + reason);
 
         // The two Halani nodes share a label. Only G2_3s moves the caravan to the storm.
+        if (_current?.Rule.Key == "freeMatiki") return null;
         if (ActiveStage is { Key: "sandstorm" })
             return new("G2_3s", "Сюда · Песчаная буря", Expedition: true);
         if (ActiveStage is { } stage) return stage.Home is { } reason ? Home(reason) : null;

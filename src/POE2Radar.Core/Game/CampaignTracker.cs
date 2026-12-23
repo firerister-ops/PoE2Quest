@@ -402,12 +402,14 @@ public sealed partial class CampaignGuide
     }
 
     internal static bool StageInteraction(string name) =>
+        NameMatches(name, "KaruiElderCage") ||
         NameMatches(name, "WaterLevelLever_FinalLever") ||
         SealSwitch(name) || NameMatches(name, "Risu") || NameMatches(name, "RisuCage") || NameMatches(name, "KeySocket1") ||
         NameMatches(name, "KeySocket2") || NameMatches(name, "KeySocket3") || NameMatches(name, "KeySocket4");
 
     private bool WantsStage(string metadata)
     {
+        if (MatikiIsland && NameMatches(metadata, "KaruiElderCage")) return true;
         if (_area == "G2_10_2" && (NameMatches(metadata, "RisuCage") || NameMatches(metadata, "Risu"))) return true;
         if (_step == null) return false;
         foreach (var name in _step.Names)

@@ -11,6 +11,18 @@ static void Check(bool ok, string detail)
 }
 
 TrackerChecks.Run(Check);
+{
+    var mine = new CampaignGuide();
+    mine.Enter("G4_1_2", 4);
+    var cage = Npc("KaruiElderCage",77) with { Metadata="Metadata/Terrain/Gallows/Act4/4_1_2/Objects/KaruiElderCage",
+        Grid=new(1165.5f,2488.5f), CanTarget=true };
+    var slain = Npc("GoblinGiantBoss@48") with { HpMax=227766, HpCur=0 };
+    var at = new V(1156,2467);
+    Check(mine.WantsEntity(cage.Metadata) && mine.Next(at,[],[slain,cage])=="e:77" &&
+        mine.ObjectiveKey=="freeMatiki" && mine.TravelCue()==null, "Matiki: active cage before departure");
+    Check(mine.Next(at,[],[slain,cage with { CanTarget=false }])!="e:77" && mine.ObjectiveKey!="freeMatiki",
+        "Matiki: release retires cage even with trapped NPC still loaded");
+}
 var guide = new CampaignGuide();
 var here = new V(99,100);
 var dreams = new[] {Tile("Transition_FromTrailOfWorship_01",100),

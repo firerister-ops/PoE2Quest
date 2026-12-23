@@ -126,7 +126,8 @@ public sealed partial class CampaignGuide
 
     private const string Miller = "SwollenMillerBoss";
     private bool _fighting;
-    public bool UsesEntities => Active && (_step != null || CanUseCheckpoints || _area == "G1_1" || _encounter != null || _drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
+    private bool MatikiIsland => _area is "G4_1_2" or "G4_3_2" or "G4_5_2" or "G4_7";
+    public bool UsesEntities => Active && (MatikiIsland || _step != null || CanUseCheckpoints || _area == "G1_1" || _encounter != null || _drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
     public bool WantsEntity(string metadata)
     {
         if (InTrial) return false;
@@ -551,6 +552,17 @@ public sealed partial class CampaignGuide
         ObserveLocalWaypoint(player, entities);
         ObserveTravel(player, entities);
         ObserveCores(player, entities, marks);
+        if (MatikiIsland)
+            foreach (var cage in entities)
+                if (cage.CanTarget == true && !cage.Opened && cage.Grid != Vec.Zero && NameMatches(cage.Metadata, "KaruiElderCage"))
+                {
+                    _current = Signal(cage, "freeMatiki", "Освободите Матики");
+                    _nearby = null;
+                    _pendingTransition = null;
+                    ObjectiveText = _current.Rule.Hint;
+                    SaveProgress();
+                    return _current.Id;
+                }
         if (_area == "G3_town" && !Known("drain") && (UniqueTile(marks, "jungle_town_waterlowered") != null ||
             _origin == "G3_2_2" && _anchors.Values.Any(a => a.Name == "LowerDoorTransition") &&
             UniqueTile(marks, "jungle_town") == null))

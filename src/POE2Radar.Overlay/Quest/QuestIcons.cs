@@ -40,7 +40,7 @@ internal static class QuestIcons
             "returnPortal" => QuestIcon.Portal,
             "summonAlva" or "idolAlva" or "kopecAlva" or "campDoryani" or "renly" or "una" => QuestIcon.Talk,
             "rescueAlva" or "leitisRescued" => QuestIcon.Rescue,
-            "freeRisu" or "prisoner" => QuestIcon.Cage,
+            "freeRisu" or "freeMatiki" => QuestIcon.Cage,
             "openCocoon" or "cocoon1" or "cocoon2" or "cocoon3" => QuestIcon.Cocoon,
             "lever" or "waterControl" => QuestIcon.Lever,
             "kopecRitual" or "sacrifice" or "mists" => QuestIcon.Altar,
