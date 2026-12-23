@@ -68,7 +68,7 @@ public sealed class AStar
     /// </summary>
     public Path FindPath(
         ICellReader pf, PathCell start, PathCell goal,
-        int maxNodes = 200_000, bool flatCost = false)
+        int maxNodes = 200_000, bool flatCost = false, bool allowPartial = false)
     {
         LastFailure = null;
         if (pf.Width != _width || pf.Height != _height)
@@ -87,7 +87,7 @@ public sealed class AStar
                 for (int x = Math.Max(0, gx-32); x <= Math.Min(_width-1, gx+32); x++)
                     if (pf.Read(x,y) != 0)
                         minimumDistance = Math.Min(minimumDistance, (x-gx)*(x-gx)+(y-gy)*(y-gy));
-        if (minimumDistance == int.MaxValue && blockedGoal) return Failed("blocked-goal-window");
+        if (minimumDistance == int.MaxValue && blockedGoal && !allowPartial) return Failed("blocked-goal-window");
 
         // A positive stamp is open, its negative is closed for this search.
         if (_currentGen == int.MaxValue) { Array.Clear(_generation); _currentGen = 0; }
@@ -120,7 +120,9 @@ public sealed class AStar
             var cx = currentIdx % _width;
             var cy = currentIdx / _width;
             var currentG = _gScore[currentIdx];
-            if (blockedGoal && Math.Abs(cx-gx) <= 32 && Math.Abs(cy-gy) <= 32)
+            // A closed door can separate a walkable target from the current room.
+            // Only callers requesting an approach may use the nearest reachable cell.
+            if (allowPartial || (blockedGoal && Math.Abs(cx-gx) <= 32 && Math.Abs(cy-gy) <= 32))
             {
                 int dist = (cx-gx)*(cx-gx)+(cy-gy)*(cy-gy);
                 if (dist < bestDistance) { bestDistance = dist; bestIdx = currentIdx; }

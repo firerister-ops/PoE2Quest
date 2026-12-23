@@ -112,6 +112,19 @@ internal static class QuestWindowChecks
             { Footprint = new(2507,1863,299,299) };
         var prisonerGoal = new Objective("t:arena",arena.Name,arena.Center,arena);
         var prisonDoor = new Poe2Live.EntityDot { Id=12, Grid=new(2656.5f,1853.5f), Metadata="Objects/PrisonBossDoor" };
+        var middleDoor = prisonDoor with { Id=11, Grid=new(2656.5f,1724.5f) };
+        var outerDoor = prisonDoor with { Id=10, Grid=new(2656.5f,1596) };
+        Poe2Live.EntityDot[] doors = [prisonDoor, outerDoor, middleDoor];
+        Check(QuestSession.PrisonApproach(prisonerGoal,new(2656,1500),doors).Grid == outerDoor.Grid &&
+            QuestSession.PrisonApproach(prisonerGoal,new(2667,1709),doors).Grid == middleDoor.Grid &&
+            QuestSession.PrisonApproach(prisonerGoal,new(2656,1789),doors).Grid == prisonDoor.Grid &&
+            QuestSession.PrisonApproach(prisonerGoal,new(2658,1859),doors) == prisonerGoal, "three prison doors delivered out of order");
+        var hall = new Poe2Live.TerrainData([1,1,0,1,1,0,1,1,0,1],10,1);
+        var paths = new POE2Radar.Core.Pathfinding.PathPlanner();
+        Check(paths.Plan(hall,(0,0),(9,0)).Count == 0 &&
+            paths.Plan(hall,(0,0),(9,0),allowPartial:true)[^1] == (1,0) &&
+            paths.Plan(hall,(3,0),(9,0),allowPartial:true)[^1] == (4,0) &&
+            paths.Plan(hall,(6,0),(9,0),allowPartial:true)[^1] == (7,0), "unloaded prison gates stop path on near side");
         Check(QuestSession.PrisonApproach(prisonerGoal,new(284,537),[prisonDoor]).Grid == prisonDoor.Grid &&
             QuestSession.PrisonApproach(prisonerGoal,new(2656,1910),[prisonDoor]) == prisonerGoal &&
             QuestSession.PrisonApproach(prisonerGoal,new(284,537),[]) == prisonerGoal, "route to prison door until inside");

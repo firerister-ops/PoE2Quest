@@ -77,6 +77,8 @@ internal sealed class QuestSession(string config) : IQuestSession
         using var renderer = new OverlayRenderer(window);
         using var route = new QuestRoute(log);
         RiverbankApproach? river = null;
+        string? prisonLeg = null;
+        long prisonRefreshAt = 0;
         var hotkey = new RouteHotkey();
         var flaskHotkey = new RouteHotkey();
         nint hwnd = 0, lastPlayer = 0;
@@ -136,6 +138,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     zone = identity;
                     terrain = null;
                     river = null;
+                    prisonLeg = null;
                     _manual = null;
                     previousMarks = null;
                     live.InvalidateLandmarks();
@@ -189,8 +192,18 @@ internal sealed class QuestSession(string config) : IQuestSession
                     route.BeginVisit();
                 }
                 var goal = Resolve(id, marks, entities);
-                if (code == "G4_5_2" && goal != null)
+                if (code == "G4_5_2" && goal?.Tile?.Name == "PrisonerArena01")
+                {
                     goal = PrisonApproach(goal, grid, entities);
+                    bool atBarrier = route.EndGap > 4 && route.NearPathEnd(grid) && Environment.TickCount64 >= prisonRefreshAt;
+                    if (prisonLeg != null && (prisonLeg != goal.Id || atBarrier))
+                    {
+                        prisonRefreshAt = Environment.TickCount64 + 1500;
+                        terrain = live.Terrain(area) ?? terrain;
+                        route.BeginVisit();
+                    }
+                    prisonLeg = goal.Id;
+                }
                 if (automatic && settings.Route && code == "G1_1" && guide.ObjectiveKey == "river" &&
                     goal?.Tile is { } camp && terrain != null)
                 {
@@ -259,7 +272,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal,
                         automatic && map.IsVisible && guide.SearchAreas.Count > 0 ? guide.SearchAreas : null, renderer.CornerSegments);
                 }
-                if (route.ConsumeTerrainRefresh(code == "G3_17", Environment.TickCount64) &&
+                if (route.ConsumeTerrainRefresh(code is "G3_17" or "G4_5_2", Environment.TickCount64) &&
                     live.Terrain(area) is { } refreshed)
                 {
                     terrain = refreshed;
@@ -278,13 +291,21 @@ internal sealed class QuestSession(string config) : IQuestSession
 
     internal static Objective PrisonApproach(Objective goal, Vec player, IReadOnlyList<Poe2Live.EntityDot> entities)
     {
-        // The arena floor is a separate component. Its doorway is visible from zone entry.
+        // Doors stream in out of order. Pick the outermost door still ahead
+        // along the approach to the arena, independent of the layout rotation.
         if (goal.Tile is not { Name: "PrisonerArena01", Footprint: { } arena } || arena.Contains(player))
             return goal;
+        var next = goal;
+        float outermost = 0;
         foreach (var door in entities)
-            if (door.Grid != Vec.Zero && door.Metadata.EndsWith("/PrisonBossDoor", StringComparison.Ordinal))
-                return goal with { Id = "door:" + door.Id, Grid = door.Grid };
-        return goal;
+        {
+            if (door.Grid == Vec.Zero || !door.Metadata.EndsWith("/PrisonBossDoor", StringComparison.Ordinal)) continue;
+            var outward = door.Grid - goal.Grid;
+            if (Vec.Dot(player - door.Grid, outward) < 0 || outward.LengthSquared() <= outermost) continue;
+            outermost = outward.LengthSquared();
+            next = goal with { Id = "door:" + door.Id, Grid = door.Grid };
+        }
+        return next;
     }
 
     internal static Objective? Resolve(string? id, IReadOnlyList<Poe2Live.Landmark> marks,
@@ -365,6 +386,8 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
     public string? NoPathReason => State == "no-path" ? _noPathReason : null;
     public string State { get; private set; } = "no-target";
     public double? EndGap { get; private set; }
+    public bool NearPathEnd(Vec player) => _tracker.CurrentPoints is { Count: > 0 } path &&
+        Vec.DistanceSquared(player, new(path[^1].x, path[^1].y)) <= 12 * 12;
 
     public void Reset()
     {
@@ -417,7 +440,7 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
         {
             _tracker.MarkReplanRequested(player);
             _planner.Enqueue(new(request, terrain, ((int)player.X, (int)player.Y), ((int)goal.Grid.X, (int)goal.Grid.Y),
-                checkpoints));
+                checkpoints, goal.Tile?.Name == "PrisonerArena01"));
         }
         var points = _tracker.CurrentPoints;
         // Maintain discards a nonempty route if the next segment crosses a wall.

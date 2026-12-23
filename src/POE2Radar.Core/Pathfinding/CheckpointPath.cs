@@ -12,9 +12,9 @@ public static class CheckpointPath
 
     public static (IReadOnlyList<(int x, int y)> Path, CheckpointShortcut? Shortcut, string? Failure) Plan(
         PathPlanner planner, Poe2Live.TerrainData terrain, (int x, int y) start, (int x, int y) goal,
-        IReadOnlyList<CampaignCheckpoint>? points)
+        IReadOnlyList<CampaignCheckpoint>? points, bool prisonApproach = false)
     {
-        var direct = planner.Plan(terrain, start, goal);
+        var direct = planner.Plan(terrain, start, goal, allowPartial: prisonApproach);
         string? failure = planner.LastFailure;
         float best = Length(direct);
         if (points is null || points.Count < 2 || best <= WarpCost) return (direct, null, failure);
