@@ -582,6 +582,14 @@ public sealed partial class CampaignGuide
                     SaveProgress();
                     return _current.Id;
                 }
+        if (_area == "G4_4_3" && (IslandComplete || _held.Contains("Tattoo4")))
+        {
+            _current = _nearby = null;
+            _pendingTransition = null;
+            ObjectiveText = IslandComplete ? "Вернитесь на корабль" : "Примените татуировку +2";
+            SaveProgress();
+            return null;
+        }
         if (TownHandIn(player, entities) is { } exchange)
         {
             _current = exchange;

@@ -291,6 +291,23 @@ static class CampaignPersistenceChecks
                 coinHall.Next(here,[bridge],[ancestor],hallFloor) == "e:94" &&
                 coinHall.ObjectiveKey == "ancestorPortal" && coinHall.Next(here,[],[]) == "e:94",
                 "AncestorPortal: bridge approach then cached portal after silver coin");
+            var navaliReward = Forest("G4_4_3",117,"TrialReward");
+            var navaliNpc = Dot("NavaliHallsOfTheDead",95,200);
+            navaliReward.ObserveItems(["BlankTattoo4","Tattoo1","Tattoo2","Tattoo3"]);
+            navaliReward.ObserveItems([]);
+            check(navaliReward.Next(here,[],[navaliNpc])=="e:95" && !navaliReward.CanReturnToShip,
+                "Navali: coin and first three tattoos cannot finish the island");
+            navaliReward.ObserveItems(["Tattoo4"]);
+            check(navaliReward.Next(here,[],[navaliNpc])==null && !navaliReward.CanReturnToShip &&
+                navaliReward.ObjectiveText=="Примените татуировку +2","Navali: use the held reward before returning");
+            navaliReward = Forest("G4_4_3",117,"TrialReward");
+            check(!navaliReward.CanReturnToShip,"Navali: wait for full bag after restart");
+            navaliReward.ObserveItems([]);
+            check(navaliReward.Next(here,[],[navaliNpc])==null && navaliReward.CanReturnToShip &&
+                navaliReward.ObjectiveText=="Вернитесь на корабль","Navali: recover consumption across update");
+            navaliReward = Forest("G4_4_3",117,"TrialReward");
+            check(navaliReward.Next(here,[],[navaliNpc,Dot("BoatCaptainFemale",96,140)])=="e:96" &&
+                navaliReward.ObjectiveKey=="islandCaptain" && !navaliReward.CanReturnToShip,"Navali: Makoru takes over on ship");
 
             var countGuide = Forest("G1_7", 70, "Signet");
             check(countGuide.WantsTile(huntingExit.Path) && countGuide.WantsEntity(lach.Metadata) &&

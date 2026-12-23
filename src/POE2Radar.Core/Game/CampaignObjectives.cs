@@ -63,6 +63,10 @@ public sealed partial class CampaignGuide
         int before = HeldCores();
         _held.Clear();
         _held.UnionWith(items);
+        // History survives an update between receiving the reward and using it.
+        // Only a complete inventory read can confirm that it has left the bag.
+        if (_items.Contains("Tattoo4") && !_held.Contains("Tattoo4"))
+            _passed.Add("usedTattoo4");
         if (_area is "G3_6_1" or "G3_6_2")
         {
             foreach (var item in _held) _coreDrops.Remove(item);
@@ -267,7 +271,7 @@ public sealed partial class CampaignGuide
         "G4_4_2" when Known("BlankTattoo4") => "Испытание предков → Навали",
         "G4_4_2" when CoveredByPassive("totems") => "Яма → испытание предков",
         "G4_4_2" => "Три татуировки → Яма → испытание предков",
-        "G4_4_3" => "Завершить испытание → применить книгу +2",
+        "G4_4_3" => "Завершить испытание → применить татуировку +2",
         "G4_5_1" when !RewardObserved("chapel") && _legs.Contains("local/unlocked") && !_legs.Contains("local/statue") =>
             "Проверить статую Богини правосудия · +30%",
         "G4_5_1" or "G4_5_2" when !Known("PrisonKey") && !Known("chapel") => "Ключ от часовни → Богиня правосудия +30%",

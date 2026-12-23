@@ -60,6 +60,7 @@ public sealed partial class CampaignGuide
     {
         "G4_1_1" or "G4_1_2" => Known("GoblinGiantBoss"),
         "G4_3_1" or "G4_3_2" => Known("siren"),
+        "G4_4_3" => _passed.Contains("usedTattoo4") && !_held.Contains("Tattoo4"),
         "G4_5_1" or "G4_5_2" => Known("prisoner"),
         "G4_7" => Known("shrike"),
         _ => false

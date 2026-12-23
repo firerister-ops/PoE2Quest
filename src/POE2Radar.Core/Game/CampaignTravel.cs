@@ -545,7 +545,7 @@ public sealed partial class CampaignGuide
             case "G4_1_2":
                 return Known("GoblinGiantBoss") ? null : Mark("GoblinCaveArena_01", "goblinArena", "Победите Крутога");
             case "G4_4_3":
-                return Point(Find("NavaliHallsOfTheDead"), "navaliTrial", "Навали → применить книгу +2");
+                return Point(Find("NavaliHallsOfTheDead"), "navaliTrial", "Навали → применить татуировку +2");
             case "G4_4_1":
                 return Known("G4_4_3") ? Point(Find("BoatCaptainFemale"), "islandCaptain", "Капитан · " + Kingsmarch()) : null;
             case "G4_8a":
