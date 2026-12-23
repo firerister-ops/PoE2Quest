@@ -169,7 +169,8 @@ public sealed partial class CampaignGuide
             new(Vaal, 46, "Ride the Elevator", "Воспользуйтесь подъёмником", "elevator", "Воспользуйтесь подъёмником", Advance: "kopec"),
             new(Vaal, 47, "Enter the Time Portal", "Войдите во временной портал", "kopecPortal", "Войдите во временной портал", Advance: "kopec")],
         ["G3_14"] = [
-            new(Vaal, 51, "Rescue Alva", "Спасите Альву", "rescueAlva", "Освободите Альву"),
+            new(Vaal, 51, "Rescue Alva", "Спасите Альву", "rescueAlva", "Освободите Альву",
+                "AlvaSunkenCityPast", Tile: "aggorat"),
             new(Vaal, 52, "Enter Aggorat", "Войдите в Аггорат", "toAggorat")],
         ["G3_17"] = [
             new(Vaal, 56, "Speak to Doryani in Ziggurat Encampment", "Поговорите с Дориани в Лагере на зиккурате",

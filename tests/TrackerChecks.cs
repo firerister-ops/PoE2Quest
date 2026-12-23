@@ -1197,6 +1197,16 @@ internal static class TrackerChecks
                 g.Enter("G2_town", 4);
                 check(g.ItemHint == null, zone + " no hint leak into town");
             }
+            var afterViper = Load("AfterViper", "G3_14");
+            var pyramid = Tile("jungle_pyramid_entrance_atziri_01_metatile") with { CuratedName = "Aggorat" };
+            afterViper.ObserveQuestStep(vaal, "Rescue Alva from Doryani");
+            check(afterViper.Next(here, [pyramid], []) == "t:" + pyramid.Key && afterViper.ObjectiveKey == "rescueAlva",
+                "III route beyond Viper while Alva is out of range");
+            afterViper = Load("AfterViper", "G3_14");
+            var captive = Dot("AlvaSunkenCityPast", 745);
+            check(afterViper.Next(here, [pyramid], [captive]) == "e:745", "III rescue Alva after restart");
+            afterViper.ObserveQuestStep(vaal, "Enter Aggorat");
+            check(afterViper.Next(here, [pyramid], [captive]) == "t:" + pyramid.Key, "III continue to Aggorat after rescue");
             var heartHint = Load("heartHint", "G3_14");
             check(heartHint.ItemHint == "Ищите жертвенное сердце · для алтаря в Аггорате" &&
                 Load("noHeartHint", "G3_16").ItemHint == null, "III heart before dagger");
