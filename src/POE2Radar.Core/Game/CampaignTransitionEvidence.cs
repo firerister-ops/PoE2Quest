@@ -16,7 +16,8 @@ public sealed partial class CampaignGuide
     {
         goal = null;
         search = null;
-        if (terrain == null || !TransitionEvidence.TryGet(_area, rule.Key, out var sample)) return false;
+        if (!TransitionEvidence.TryGet(_area, rule.Key, out var sample) ||
+            (terrain == null && rule.Key != "journey")) return false;
         if (!ReferenceEquals(_transitionTerrain, terrain) || !ReferenceEquals(_transitionMarks, marks) ||
             _transitionRule != rule.Key)
         {
@@ -25,7 +26,7 @@ public sealed partial class CampaignGuide
             _transitionRule = rule.Key;
             _transitionFootprints = marks.Where(m => TileMatches(rule, m) && m.Footprint.HasValue)
                 .Select(m => m.Footprint!.Value).ToArray();
-            _transitionEvidence = sample.Resolve(terrain, _transitionFootprints);
+            _transitionEvidence = terrain == null ? null : sample.Resolve(terrain, _transitionFootprints);
         }
         if (_transitionFootprints.Length == 0) return false;
 
@@ -39,6 +40,8 @@ public sealed partial class CampaignGuide
             goal = new(leg, "e:" + exits[0].Id, exits[0].Grid, exits[0].Id);
         else if (_transitionEvidence is { } position)
             goal = new(leg, $"gate:{rule.Key}:{(int)position.X},{(int)position.Y}", position);
+        // Unknown cliff layout: retain the tile approach until the real gate streams in.
+        if (goal == null && rule.Key == "journey") return false;
         if (goal == null) search = sample.Search;
         return true;
     }
@@ -54,7 +57,11 @@ internal readonly record struct TransitionEvidence(int Width, int Height, int Ga
     {
         [("G1_11", "farm")] = new(207, 138, 162, 88,
             "F344EAB7D8E9696B39CC6D26D24EEA5BED22E82A2B6936EF94F5C2DFA2785CED",
-            "Переход на фермы Огама", "Найдите переход на фермы Огама")
+            "Переход на фермы Огама", "Найдите переход на фермы Огама"),
+        // Kedge Bay: exit (2976,1447) on the 18x6 cliff starting at (2622,1380).
+        [("G4_2_1", "journey")] = new(414, 138, 354, 67,
+            "DCD3485FE29A911E7208A6530082F1E438EBF59EC1C0A47F255DD7765C58FE61",
+            "Journey’s End · Dark Mists", "")
     };
 
     internal static bool TryGet(string area, string rule, out TransitionEvidence sample) =>

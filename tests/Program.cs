@@ -249,6 +249,21 @@ Check(roads.Next(here,[lute],[])=="t:"+lute.Key,"I: lute location");
 roads.Enter("G1_town",6);
 static Poe2Live.EntityDot Npc(string name,uint id=10,int x=99) =>
     new(id,0,new V(x,100),default,default,"Metadata/NPC/"+name,0,0,true,0,default,false);
+{
+    var bay = new CampaignGuide();
+    bay.Enter("G4_2_1", 42);
+    var cliff = Tile("UnwalkableCliff_Transition_Up_01",2817,"Journey's end") with
+        { Center = new(2817.5f,1437.5f), Footprint = new(2622,1380,414,138) };
+    var gate = Npc("AreaTransition_Animate",18) with
+        { Metadata = "Metadata/MiscellaneousObjects/AreaTransition_Animate", Grid = new(2976.5f,1447.5f), CanTarget = true };
+    var approach = new V(2922,1427);
+    Check(bay.WantsEntity(gate.Metadata) && bay.Next(approach,[cliff],[gate with { Id=17, Grid=new(2610,1400) }])=="t:"+cliff.Key,
+        "Kedge Bay: ignore the gate outside the cliff and keep a distant approach");
+    Check(bay.Next(approach,[cliff],[gate])=="e:18" && bay.ObjectiveKey=="journey",
+        "Kedge Bay: use actual Journey's End gate 159 cells from tile center");
+    Check(bay.Next(approach,[cliff],[])=="e:18" && bay.StaticTarget("e:18")==gate.Grid,
+        "Kedge Bay: retain the observed exit when it leaves entity range");
+}
 Check(roads.Next(here,[],[Npc("Una")])==null,"I: seeing the lute tile alone cannot trigger a hand-in");
 roads.ObserveItems(["Lute"]);
 Check(roads.Next(here,[],[Npc("Una")])=="e:10","I: actual lute on a natural town visit");

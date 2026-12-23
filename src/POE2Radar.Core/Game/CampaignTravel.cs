@@ -49,6 +49,7 @@ public sealed partial class CampaignGuide
             "G3_6_2" => [Generator],
             "G3_10_Airlock" => ["Waypoint", "AreaTransition_Animate"],
             "G4_town" => ["BoatCaptainFemale", "BoatCaptainFemaleTavakaiDefeated", "LilyRothsCrewBrawnTownCaptain", "MultiplexPortal", "Dannig", "Waypoint"],
+            "G4_2_1" => ["AreaTransition_Animate"],
             "G4_2_2" => ["CaptainRothBoss", "TujenJourneysEndSummon", "ArenaQuestPortal", "JourneyEndAfflictionDemonBoss"],
             "G4_1_1" => ["ArenaBeastBoss", "AreaTransition_Animate"],
             "G4_1_2" => ["GoblinGiantBoss"],
