@@ -906,6 +906,22 @@ internal static class TrackerChecks
             silent.Next(here,[bunker],[rudja with {HpCur=0},cage,risu]);
             silent.Enter("G2_town",2);
             var portal = Dot("MultiplexPortal",46,103);
+            var eyeSale = Load("EyeSale","G4_4_1");
+            eyeSale.Enter("G4_town",2);
+            eyeSale.ObserveQuestStep("The Search","Travel to Arastas");
+            var dock = new Poe2Live.Landmark("KalguurShip_Town_01_ghost","dock",new V(400,100),1);
+            var makoru = Dot("BoatCaptainFemale",68,400);
+            check(eyeSale.Next(here,[dock],[portal,makoru])=="e:46" && eyeSale.ObjectiveKey=="returnPortal" &&
+                eyeSale.TravelCue()==null,"IV Eye portal beats Arastas sailing on arrival");
+            eyeSale = Load("EyeSale","G4_town",2);
+            check(eyeSale.Next(new V(160,100),[dock],[portal,makoru])=="e:46" &&
+                eyeSale.ObjectiveText!.Contains("Око Хинекоры"),"IV Eye portal after sale and restart");
+            check(eyeSale.Next(new V(160,100),[dock],[])=="e:46","IV portal survives a blank loading frame");
+            check(eyeSale.Next(new V(160,100),[dock],[makoru,Dot("Waypoint",69)])=="e:68","IV missing Eye portal restores Makoru");
+            eyeSale.Enter("G4_4_3",3);
+            eyeSale.Enter("G4_town",4);
+            eyeSale.ObserveQuestStep("The Search","Travel to Arastas");
+            check(eyeSale.Next(here,[dock],[portal,makoru])=="e:68","IV completed Eye keeps Arastas voyage");
             silent.Next(here,[],[portal,table]); // arrive, then move away from our portal
             check(silent.Next(new V(150,100),[],[portal,table])=="e:46" && silent.ObjectiveKey=="returnPortal",
                 "II kill alone cannot skip the cage when leaving early");

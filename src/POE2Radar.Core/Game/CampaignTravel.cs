@@ -281,6 +281,14 @@ public sealed partial class CampaignGuide
         if (CoreWaypoint)
             return Point(Find("WaypointTimePresent") ?? Find("Waypoint"), "ruinsWaypoint", CoreWaypointHint);
 
+        // Arastas is already tracked during the optional Eye detour. Keep the
+        // observed arrival portal while the player sells loot in Kingsmarch.
+        if (_area == "G4_town" && _step?.Key == "toArastas" && _origin is "G4_4_1" or "G4_4_2" &&
+            !Known("G4_4_3") && _legs.Contains("viaPortal") &&
+            _anchors.Values.Count(a => a.Name == "MultiplexPortal") == 1)
+            return Point(Find("MultiplexPortal"), "returnPortal",
+                _origin == "G4_4_1" ? "Вернитесь через портал → Око Хинекоры" : "Вернитесь через портал → Залы мёртвых");
+
         if (ResumeFromTown && _step?.Key is not ("toMawdun" or "toHalani" or "townRisu" or "townAsala" or "toTraitor" or "exitTraitor" or "toDeshar" or "toDreadnought" or "toArastas" or "toNgakanu" or "toOriath"))
         {
             var destination = ReturnWaypoint(_origin);
