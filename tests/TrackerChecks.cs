@@ -712,6 +712,24 @@ internal static class TrackerChecks
                 check(idolCamp.Next(here, descent, [alva]) == "t:" + stairs.Key, "III Kopec restart before door streams in");
                 check(idolCamp.Next(here, descent, [templeDoor]) == "e:742", "III streamed Kopec entrance replaces stairs");
             }
+            {
+                var pastCamp = Load("PastCamp", "G3_town");
+                var ascent = Tile("jungle_town_past_staircase_mid_01", 420);
+                var landing = Tile("jungle_town_past_lower_entrance_01", 590);
+                var utzaal = Tile("UtzaalCity_Transition_Past_01", 760);
+                Poe2Live.Landmark[] campTiles = [Tile("jungle_town_staircase_mid_01", 110), ascent, landing, utzaal];
+                pastCamp.ObserveQuestStep(vaal, "Enter Utzaal in the past");
+                check(pastCamp.WantsTile(ascent.Path) && pastCamp.WantsTile(landing.Path) &&
+                    pastCamp.Next(here, campTiles, [Dot("TimePortalPast")]) == "t:" + ascent.Key,
+                    "III past camp descends before the blocked Utzaal tile");
+                check(pastCamp.Next(ascent.Center, campTiles, []) == "t:" + landing.Key,
+                    "III past stairs lead to the lower landing");
+                pastCamp = Load("PastCamp", "G3_town");
+                check(pastCamp.Next(landing.Center, campTiles, [Dot("AreaTransition_Animate", 743, 125)]) == "t:" + landing.Key,
+                    "III past landing restart ignores distant transitions");
+                check(pastCamp.Next(landing.Center, campTiles, [Dot("AreaTransition_Animate", 744, 708)]) == "e:744",
+                    "III actual Utzaal transition supersedes the landing");
+            }
             var seals = Load("Q067", "G2_6");
             var marks = new[] {Tile("TitanQuest01", 100), Tile("TitanQuest02", 300), Tile("TitanQuest03", 500), Tile("CentreTile_Larger", 800)};
             foreach (var m in marks.Take(3)) seals.Next(m.Center, marks, []);

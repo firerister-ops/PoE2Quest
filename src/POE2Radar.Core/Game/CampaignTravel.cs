@@ -79,7 +79,8 @@ public sealed partial class CampaignGuide
             case "G2_town": _tileNames.UnionWith(["caravan_front_01", "GarukhanShrine"]); break;
             case "G3_town":
                 _tileNames.UnionWith(["jungle_town", "UtzaalCity_Transition_Past_01", "jungle_town_waterlowered",
-                    "jungle_town_staircase_mid_01", "jungle_town_lower_entrance_01", "SunkenCity_Transition_Present_01"]);
+                    "jungle_town_staircase_mid_01", "jungle_town_lower_entrance_01", "SunkenCity_Transition_Present_01",
+                    "jungle_town_past_staircase_mid_01", "jungle_town_past_lower_entrance_01"]);
                 break;
             case "G4_town": _tileNames.Add("KalguurShip_Town_01_ghost"); break;
             case "G4_2_2": _tileNames.Add("BossArena_02"); break;
@@ -205,16 +206,19 @@ public sealed partial class CampaignGuide
             return new(new(_area, _area, TravelStage, [], key, "tile", name, hint), "t:" + m.Key, m.Center);
         }
 
-        Goal? Descend(string hint)
+        Goal? Descend(string hint, bool past = false)
         {
-            if (Tile("jungle_town_lower_entrance_01") is { } lower &&
+            string landing = past ? "jungle_town_past_lower_entrance_01" : "jungle_town_lower_entrance_01";
+            string middleTile = past ? "jungle_town_past_staircase_mid_01" : "jungle_town_staircase_mid_01";
+            string leg = past ? "local/pastStairs" : "local/lowerStairs";
+            if (Tile(landing) is { } lower &&
                 Vec.Distance(player, lower.Center) <= 46)
-                _legs.Add("local/lowerStairs");
-            if (Tile("jungle_town_staircase_mid_01") is { } middle && Vec.Distance(player, middle.Center) <= 46)
-                _legs.Add("local/lowerStairs");
-            if (!_legs.Contains("local/lowerStairs") && Mark("jungle_town_staircase_mid_01", "lowerStairs", hint) is { } down)
+                _legs.Add(leg);
+            if (Tile(middleTile) is { } middle && Vec.Distance(player, middle.Center) <= 46)
+                _legs.Add(leg);
+            if (!_legs.Contains(leg) && Mark(middleTile, past ? "pastStairs" : "lowerStairs", hint) is { } down)
                 return down;
-            return Mark("jungle_town_lower_entrance_01", "lowerDoor", hint);
+            return Mark(landing, past ? "pastLanding" : "lowerDoor", hint);
         }
 
         Goal? Portal(string destination)
@@ -444,7 +448,7 @@ public sealed partial class CampaignGuide
                 {
                     if (Tile("UtzaalCity_Transition_Past_01") is { } city && Vec.Distance(player, city.Center) < 1100)
                         return Point(Find("AreaTransition_Animate", city.Center, 138), "utzaal", "Выход в Утзаал")
-                            ?? Mark("UtzaalCity_Transition_Past_01", "utzaalDoor", "Выход в Утзаал");
+                            ?? Descend("Выход в Утзаал", past: true);
                     return Point(Find("TimePortal"), "timePortal");
                 }
                 if (Known("ZigguratDoorKey") || Known("queen"))
