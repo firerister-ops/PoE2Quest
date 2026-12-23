@@ -18,7 +18,8 @@ public sealed record QuestSettings(
     [property: JsonPropertyName("autoFlask")] bool Flasks = false,
     string Mode = "Health", int LifePct = 65, int ShieldPct = 50, int ManaPct = 30,
     ushort LifeKey = '1', ushort ManaKey = '2', int LifeMs = 2500, int ManaMs = 2000,
-    NavigationMode Navigation = NavigationMode.Compass, int NavigationSize = 100);
+    NavigationMode Navigation = NavigationMode.Compass, int NavigationSize = 100,
+    string? UpdateTrack = null, bool AutomaticUpdates = true);
 
 public sealed record Choice(string? Id, string Label)
 {
@@ -61,19 +62,32 @@ public partial class QuestWindow : Window
     [STAThread]
     public static void Main()
     {
+        if (Environment.GetCommandLineArgs() is [_, "--apply", var parent, var track] && int.TryParse(parent, out int owner))
+        {
+            QuestUpdater.Apply(owner, track);
+            return;
+        }
         var path = Environment.GetEnvironmentVariable("POE2RADAR_CONFIG_DIR");
         var config = !string.IsNullOrEmpty(path) && Path.IsPathFullyQualified(path)
             ? path : Path.Combine(AppContext.BaseDirectory, "config");
         var app = new Application();
         var window = new QuestWindow(config, new QuestSession(config));
+        var ready = Environment.GetEnvironmentVariable("POE2QUEST_READY");
+        if (ready == null && window.ApplyPendingStable()) return;
         if (int.TryParse(Environment.GetEnvironmentVariable("POE2QUEST_RESTART_PID"), out var pid) && pid > 0)
-            window.RestoreMinimized(pid);
+            window.RestoreMinimized(pid, long.TryParse(Environment.GetEnvironmentVariable("POE2QUEST_RESTART_TICKS"),out var ticks) ? ticks : null);
+        else if (Environment.GetEnvironmentVariable("POE2QUEST_MINIMIZED") == "1")
+        {
+            window.ShowActivated = false;
+            window.WindowState = WindowState.Minimized;
+        }
+        window.Loaded += (_,_) => window.StartUpdates(ready);
         app.Run(window);
     }
 
     // A maintenance restart preserves the selected client without taking focus.
     // Resume only the running client passed by the updater. Normal launches wait for Start.
-    internal void RestoreMinimized(int pid)
+    internal void RestoreMinimized(int pid, long? ticks = null)
     {
         ShowActivated = false;
         WindowState = WindowState.Minimized;
@@ -93,7 +107,7 @@ public partial class QuestWindow : Window
             OverlayNative.SetWindowLongPtrW(handle, OverlayNative.GWL_EXSTYLE, (nint)(style & ~added));
         }
         RefreshClients(this, EventArgs.Empty);
-        Client.SelectedItem = Client.Items.OfType<QuestClient>().FirstOrDefault(c => c.Pid == pid);
+        Client.SelectedItem = Client.Items.OfType<QuestClient>().FirstOrDefault(c => c.Pid == pid && (ticks == null || c.Started.Ticks == ticks));
         if (Client.SelectedIndex < 0) ShowError($"Клиент PID {pid} закрыт. Выберите другой клиент.");
         else
         {
@@ -125,6 +139,14 @@ public partial class QuestWindow : Window
         { ShowError(ex.Message); }
 
         _session.Settings = _saved = settings;
+        BuildLabel.Text = "PoE2Quest " + QuestUpdater.Version;
+        UpdateChannel.ItemsSource = new Choice[] { new("Beta","Beta"), new("Stable","Stable") };
+        UpdateChannel.SelectedIndex = (settings.UpdateTrack ?? QuestUpdater.Channel) == "Beta" ? 0 : 1;
+        AutoUpdate.IsChecked = settings.AutomaticUpdates;
+        UpdateChannel.SelectionChanged += UpdatePreferences;
+        AutoUpdate.Checked += UpdatePreferences;
+        AutoUpdate.Unchecked += UpdatePreferences;
+        CheckUpdate.Click += (_,_) => _ = CheckUpdates(true);
         Quests.IsChecked = settings.Quests;
         Route.IsChecked = settings.Route;
         Navigation.ItemsSource = new Choice[] { new(null, "Компас"), new(null, "Линия"), new(null, "След") };
@@ -194,7 +216,7 @@ public partial class QuestWindow : Window
             Number(LifePct.Text, _saved.LifePct, 100), Number(ShieldPct.Text, _saved.ShieldPct, 100),
             Number(ManaPct.Text, _saved.ManaPct, 100), KeyCode(LifeKey.Text, _saved.LifeKey),
             KeyCode(ManaKey.Text, _saved.ManaKey), Number(LifeMs.Text, _saved.LifeMs), Number(ManaMs.Text, _saved.ManaMs),
-            (NavigationMode)Navigation.SelectedIndex, (int)NavigationSize.Value);
+            (NavigationMode)Navigation.SelectedIndex, (int)NavigationSize.Value, _saved.UpdateTrack, _saved.AutomaticUpdates);
         if (_saved == settings) return;
         _session.Settings = _saved = settings;
         try
@@ -261,6 +283,8 @@ public partial class QuestWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
+        _updates.Cancel();
+        _timer.Stop();
         if (_running is not null)
         {
             e.Cancel = true;

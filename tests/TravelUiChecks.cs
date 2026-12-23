@@ -56,6 +56,21 @@ internal static class TravelUiChecks
         try
         {
             var state=Block();
+            var slot=Block();
+            var game=Block();
+            var stack=Block();
+            var scene=new Poe2Live(new MemoryReader(self), slot);
+            Marshal.WriteIntPtr(slot,game);
+            Marshal.WriteIntPtr(game,0x10,stack);
+            Marshal.WriteIntPtr(game,0x20,stack+32);
+            Marshal.WriteIntPtr(stack,state);
+            Marshal.WriteIntPtr(stack,16,Block());
+            Marshal.WriteIntPtr(game,0x18,stack+32);
+            check(!scene.IsActiveGame(state),"loading scene covers retained player");
+            Marshal.WriteIntPtr(game,0x18,stack+16);
+            check(scene.IsActiveGame(state),"game resumes after loading scene pops");
+            Marshal.WriteIntPtr(game,0x18,stack);
+            check(!scene.IsActiveGame(state),"empty scene stack clears overlay");
             var root=Block();
             Marshal.WriteIntPtr(state,0x308,root);
             var hud=Widget("HUD",200,100);

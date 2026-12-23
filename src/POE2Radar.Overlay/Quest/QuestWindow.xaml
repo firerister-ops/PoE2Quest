@@ -182,6 +182,22 @@
               Template="{Binding Template,ElementName=Target}" DropDownOpened="RefreshClients"/>
     <TextBlock x:Name="Error" TextWrapping="Wrap" Foreground="#E2B777" Margin="1,9,0,0" Visibility="Collapsed"/>
     <Button x:Name="Start" Content="Старт" Foreground="#131619" Background="#E9E8E4" FontWeight="SemiBold" Width="100" Height="33" HorizontalAlignment="Right" Margin="0,13,0,0" Click="ToggleSession"/>
+    <StackPanel Margin="0,12,0,0">
+     <Border BorderBrush="#39424A" BorderThickness="0,1,0,0" Padding="0,9,0,4">
+      <DockPanel>
+       <TextBlock x:Name="BuildLabel" Foreground="{StaticResource Hint}" FontSize="12" Margin="0,0,8,0"/>
+       <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" Foreground="#D9B575" TextAlignment="Right" FontSize="12"/>
+      </DockPanel>
+     </Border>
+     <DockPanel Margin="0,5,0,0">
+      <TextBlock Text="Канал обновлений" Width="154" VerticalAlignment="Center"/>
+      <ComboBox x:Name="UpdateChannel" Height="29" Foreground="#E6EAED" DisplayMemberPath="Label"
+                Template="{Binding Template,ElementName=Target}" AutomationProperties.Name="Канал обновлений"/>
+     </DockPanel>
+     <CheckBox x:Name="AutoUpdate" Content="Автоматическое обновление"/>
+     <Button x:Name="CheckUpdate" HorizontalAlignment="Stretch" Width="Auto" Content="Проверить обновления"
+             Background="#293139" Foreground="#E6EAED"/>
+    </StackPanel>
    </StackPanel>
    </StackPanel>
    </ScrollViewer>

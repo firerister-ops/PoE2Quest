@@ -120,7 +120,19 @@ public sealed partial class Poe2Live
 
     public sealed record TerrainData(byte[] Walkable, int Width, int Height);
 
-    /// <summary>Resolve the in-game chain. Returns false during loading / character select.</summary>
+    // PoeScope Poe2SessionObservationService.TryCapture: the LAST tuple owns the scene.
+    // The old player and area can still be readable under AreaLoadingState.
+    public bool IsActiveGame(nint state)
+    {
+        var root = Ptr(_gameStateSlot);
+        const int stride = Poe2.GameState.StateSlotStride;
+        return root != 0 && state != 0 &&
+            _reader.TryReadStruct<StdVector>(root + Poe2.GameState.CurrentStatePtr, out var stack) &&
+            stack.First >= 0x10000 && stack.Last > stack.First && stack.End >= stack.Last &&
+            (stack.Last - stack.First) % stride == 0 && Ptr(stack.Last - stride) == state;
+    }
+
+    /// <summary>Resolve the in-game chain, which may outlive the active scene.</summary>
     public bool TryResolve(out nint inGameState, out nint areaInstance, out nint localPlayer)
     {
         inGameState = areaInstance = localPlayer = 0;

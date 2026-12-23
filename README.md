@@ -6,7 +6,9 @@
 
 [Граф кампании и диалоги](docs/quest-graph.md) · [Скачать интерактивный граф для браузера](https://raw.githubusercontent.com/firerister-ops/PoE2Quest/beta/docs/quest-graph.html)
 
-**[Скачать v0.1.0-beta.1 (ZIP)](https://github.com/firerister-ops/PoE2Quest/releases/download/v0.1.0-beta.1/PoE2Quest-v0.1.0-beta.1-win-x64.zip)** · [Все выпуски](https://github.com/firerister-ops/PoE2Quest/releases) · [Discord AI Bot Forge](https://discord.gg/TaUVDVVXDK)
+**[Stable](https://github.com/firerister-ops/PoE2Quest/releases/latest)** · **[Beta](https://github.com/firerister-ops/PoE2Quest/releases/tag/v0.1.0-beta.3)** · [Все выпуски](https://github.com/firerister-ops/PoE2Quest/releases) · [Discord AI Bot Forge](https://discord.gg/TaUVDVVXDK)
+
+Канал и автообновление выбираются внизу панели. По умолчанию включён канал скачанной сборки. Beta проверяет обновления при запуске и каждую минуту, перезапускает только хелпер и возвращается к тому же клиенту игры. Stable проверяет при запуске и каждые 15 минут, применяет скачанную версию при следующем запуске. Настройки сохраняются. На экране загрузки игры оверлей скрыт.
 
 <p align="center">
   <img src="images/quest.png" width="420" alt="Панель PoE2 Quest с текущей целью, выбором клиента и настройками маршрута">
@@ -15,7 +17,7 @@
 
 ## Первый запуск
 
-1. Скачайте `PoE2Quest-v0.1.0-beta.1-win-x64.zip` и распакуйте в папку, куда разрешена запись. Среда .NET уже включена.
+1. Скачайте ZIP нужного выпуска и распакуйте в папку, куда разрешена запись. Среда .NET уже включена.
 2. Зайдите персонажем в локацию и запустите `PoE2Quest.exe`. Настройки можно менять и без запущенной игры.
 3. Если открыто несколько клиентов, выберите нужный PID в списке **Клиент**. В режиме **Авто** используется первый найденный клиент.
 4. Оставьте **Цель → По квесту** и нажмите **Старт**. Чтобы временно пойти к другому ориентиру, выберите его в списке целей. После смены зоны вернётся квестовый маршрут.
@@ -81,7 +83,7 @@ dotnet run --project tests/CampaignGuide.Tests.csproj -c Quest -p:Platform=x64
 
 Исполняемый файл находится в `src/POE2Radar.Overlay/bin/x64/Quest/net10.0-windows/`. При запуске этой сборки оставьте DLL рядом с ним. В тестах используются локальные примеры. Для повтора внешней телеметрии передайте `--replay` с каталогом сеанса, содержащим `timeline.jsonl`, и путём выходного CSV.
 
-Для упаковки автономной версии выполните `./publish.ps1` в PowerShell 7. Архив появится в папке `artifacts`.
+Для упаковки автономной версии выполните `./publish.ps1` в PowerShell 5.1 или новее. Архив появится в папке `artifacts`. При выпуске издатель выполняет `./publish.ps1 -SignUpdate` с ключом CNG, публикует ZIP и подписанный update.json в GitHub Releases, затем помещает тот же update.json в корень ветки beta или main.
 
 ## Благодарности и лицензия
 

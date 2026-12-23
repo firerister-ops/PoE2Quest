@@ -13,6 +13,7 @@ internal sealed class QuestSession(string config) : IQuestSession
 {
     private volatile QuestSettings _settings = new();
     private volatile string? _manual;
+    internal volatile QuestClient? Attached;
     public QuestSettings Settings { set => _settings = value; }
     public string? Manual { set => _manual = value; }
 
@@ -41,7 +42,7 @@ internal sealed class QuestSession(string config) : IQuestSession
         log.Start(client.Pid);
         try { RunCore(client, stop, update, toggleRoute, toggleFlasks, log); }
         catch (Exception ex) { log.Error("session", ex); throw; }
-        finally { log.Stop(); }
+        finally { Attached = null; log.Stop(); }
     }
 
     private static ProcessHandle Attach(QuestClient client)
@@ -60,6 +61,7 @@ internal sealed class QuestSession(string config) : IQuestSession
         using var process = Attach(client);
         using var game = System.Diagnostics.Process.GetProcessById(process.ProcessId);
         if (client != QuestClient.Automatic) client.VerifyStart(game.StartTime.ToUniversalTime());
+        Attached = new QuestClient(process.ProcessId, process.ProcessName, game.StartTime.ToUniversalTime());
         log.Attached(process.ProcessId);
         var grants = new CampaignGrantLog(Path.Combine(Path.GetDirectoryName(process.ModulePath)!, "logs", "Client.txt"),
             process.ProcessId);
@@ -108,7 +110,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                 log.Route("unavailable", "window-unavailable");
                 renderer.Clear();
             }
-            else if (!live.TryResolve(out var state, out var area, out var player))
+            else if (!live.TryResolve(out var state, out var area, out var player) || !live.IsActiveGame(state))
             {
                 lastPlayer = 0;
                 log.Route("unavailable", "loading");
@@ -210,7 +212,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                     goal == null && id != null ? "unresolved-target" :
                     goal == null && automatic && guide.ObjectiveText != null ? "hint-only" :
                     route.State;
-                var hidden = code.Length == 0 ? "zone-unavailable" : grid == Vec.Zero ? "position-unavailable" :
+                var hidden = !live.IsActiveGame(state) ? "loading" :
+                    code.Length == 0 ? "zone-unavailable" : grid == Vec.Zero ? "position-unavailable" :
                     !focused ? "background" : null;
                 if (hidden != null)
                 {
