@@ -1334,6 +1334,18 @@ internal static class TrackerChecks
             ship = Load("ship","G4_town", 2);
             check(ship.Next(here,[port],[Dot("BoatCaptainFemale",41,1010)]) == "e:41"
                 && ship.TravelCue() is {Area:"G4_2_1",Expedition:true}, "IV restored sailing to Kedge Bay");
+            var islands = Load("recorded-sailing", "G4_town");
+            islands.SetProgress("tujen",true);
+            foreach (var (done, next, name) in new[]{
+                ("G4_2_2","G4_1_1","Остров Рода"), ("GoblinGiantBoss","G4_3_1","Вакапану"),
+                ("siren","G4_5_1","Тюрьма"), ("prisoner","G4_7","Остров Шрайк"),
+                ("shrike","G4_4_1","Око Хинекоры"), ("G4_4_3","G4_8a","Арастас")})
+            {
+                islands.SetProgress(done,true);
+                islands.Next(here,[port],[Dot("BoatCaptainFemale",41,1010)]);
+                check(islands.TravelCue() is { Expedition:true } sailing && sailing.Area==next &&
+                    islands.ObjectiveText?.Contains(name)==true, "IV recorded sailing and caption " + next);
+            }
             ship.ObserveQuestStep("The Search","Speak to Makoru");
             ship.Next(here,[port],[Dot("BoatCaptainFemale",41,1010)]);
             check(ship.TravelCue()==null && ship.ObjectiveText!.Contains("Макору"), "IV ambiguous Makoru is not a ticket to Oriath");

@@ -45,12 +45,14 @@ public sealed partial class CampaignGuide
     {
         if (Known("tribe")) return ("G5_1", "Ориат");
         if (Known("benedictus")) return ("G4_11_1b", "Нгакану");
-        if (Known("arastasOpen")) return (Known("G4_8a") ? "G4_8b" : "G4_8a", "Арастас");
+        if (Known("arastasOpen") && (Known("G4_4_3") || Known("G4_8a")))
+            return (Known("G4_8a") ? "G4_8b" : "G4_8a", "Арастас");
         if (!Known("G4_2_2")) return ("G4_2_1", "Кедж-Бей");
-        if (!Known("G4_4_3")) return ("G4_4_1", "Око Хинекоры");
+        if (!Known("GoblinGiantBoss")) return ("G4_1_1", "Остров Рода");
         if (!Known("siren")) return ("G4_3_1", "Вакапану");
         if (!Known("prisoner")) return ("G4_5_1", "Тюрьма");
         if (!Known("shrike")) return ("G4_7", "Остров Шрайк");
+        if (!Known("G4_4_3")) return ("G4_4_1", "Око Хинекоры");
         return (Known("G4_8a") ? "G4_8b" : "G4_8a", "Арастас");
     }
 

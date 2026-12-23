@@ -249,7 +249,7 @@ public sealed partial class CampaignGuide
         "G3_16" when !Known("sacrifice") && !RewardObserved("sacrifice") => "Сердце и кинжал → жертвенный алтарь +2",
         "G3_17" when key == "doryani" => "Победите Дориани",
         "G4_town" when !Known("G_Endgame_Town") => Kingsmarch(),
-        "G4_1_1" or "G4_1_2" => "Необязательная ветка · Кингсмарш → " + Kingsmarch(),
+        "G4_1_1" or "G4_1_2" => "Кингсмарш → " + Kingsmarch(),
         "G4_2_1" when Known("G4_2_2") => Kingsmarch(),
         "G4_3_2" when _passed.Contains("siren") => "Вернуться в Кингсмарш",
         "G4_3_2" when key == null => "Сирена → вернуться в Кингсмарш",
@@ -316,11 +316,17 @@ public sealed partial class CampaignGuide
         if (Known("benedictus")) return "Нгакану → Сердце племени";
         if (!Known("G4_2_2")) return "Kedge Bay → Journey’s End · Dark Mists";
         if (DarkMistsPending) return "Вернуться в Journey’s End → Dark Mists → Туджен";
-        if (!Known("tujen") && !Known("BlindBeastSkillBook")) return "Туджен · книга +2 → Око Хинекоры";
-        if (!Known("G4_4_3")) return "Око Хинекоры → испытание предков";
-        if (!Known("siren")) return "Whakapanu · акула и сирена";
-        if (!Known("prisoner")) return "Тюрьма → одиночное заключение";
-        return Known("shrike") ? "Арастас → раскопки" : "Остров Шрайк";
+        var island = IslandDestination();
+        if (!Known("tujen") && !Known("BlindBeastSkillBook")) return "Туджен · книга +2 → " + island.Name;
+        return island.Code switch
+        {
+            "G4_1_1" => "Остров Рода → Вулканические норы",
+            "G4_3_1" => "Вакапану · акула и сирена",
+            "G4_5_1" => "Тюрьма → одиночное заключение",
+            "G4_4_1" => "Око Хинекоры → испытание предков",
+            "G4_8a" or "G4_8b" => "Арастас → раскопки",
+            _ => island.Name
+        };
     }
 
     private string? Hideaway()

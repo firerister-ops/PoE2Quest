@@ -28,6 +28,8 @@ internal static class QuestIcons
         {
             "kopecStairs" => QuestIcon.Up,
             "captainRoom" or "captainFight" => QuestIcon.Boss,
+            "kinArena" or "goblinArena" or "siren" or "prisoner" or "shrike" => QuestIcon.Boss,
+            "ship" or "captain" or "islandCaptain" => QuestIcon.Ship,
             "darkMists" or "shark" or "yama" or "blight" or "blightCore" or "armando" or "armandoRoom" => QuestIcon.Boss,
             "tujenSummon" or "tujen" => QuestIcon.Talk,
             "captainPortal" => QuestIcon.Portal,

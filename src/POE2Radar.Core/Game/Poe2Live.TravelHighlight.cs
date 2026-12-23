@@ -12,6 +12,41 @@ public sealed partial class Poe2Live
 
     public readonly record struct TravelHighlight(Vec TopLeft, Vec Size, string Label);
 
+    private readonly List<int> _screenSlots = [];
+    private (nint Root, nint First, long Count) _screenTree;
+
+    // Keep only child indices. Re-read visibility each frame, including when a map
+    // has no matching destination or navigation was selected manually.
+    public bool NavigationCovered(nint state)
+    {
+        var root = Ptr(state + Poe2.InGameState.UiRoot);
+        if (root == 0 || !ChildSpan(root, out var first, out var count)) return false;
+        if (_screenTree != (root, first, count))
+        {
+            _screenTree = (root, first, count);
+            _screenSlots.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                var panel = Ptr(first + 8 * i);
+                if (panel == 0 || Ptr(panel + Ui.Parent) != root) continue;
+                var name = ReadStdWString(panel + ElementName);
+                if (name is "WorldScreen" or "brequel_skill_tree_window" or "EshopMainPage" or
+                    "death_screen" or "instance_chooser_window" or "changing_area_message" or
+                    "modal_dialog_overlay" or "brequel_exchange_window" or "loreweave_exchange_window" or
+                    "verisium_smithing_window" or "conquerors_town_window" or "NPCBuyWindow" ||
+                    ChildSpan(panel, out var children, out var n) && n > 5 &&
+                    ReadStdWString(Ptr(children + 5 * 8) + ElementName) is "top_points_layout" or "top_points_layout_kbm")
+                    _screenSlots.Add(i);
+            }
+        }
+        foreach (var i in _screenSlots)
+        {
+            var panel = Ptr(first + 8 * i);
+            if (panel != 0 && IsVisible(panel) && Ptr(panel + Ui.Parent) == root) return true;
+        }
+        return false;
+    }
+
     private IEnumerable<nint> VisibleUiChildren(nint parent)
     {
         if (parent == 0 || !ChildSpan(parent, out var first, out var count)) yield break;

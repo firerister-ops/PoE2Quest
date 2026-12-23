@@ -527,13 +527,12 @@ public sealed partial class CampaignGuide
                 if (Known("CaptainRothBoss")) return null;
                 return Mark("BossArena_02", "captainRoom", HartlinFight);
             case "G4_1_1":
-                // These detours are local to an island the player has already chosen.
-                if (!Known("ArenaBeastBoss")) return Mark("GoblinTownArena_01", "kinArena", "Остров · необязательная арена");
+                if (!Known("ArenaBeastBoss")) return Mark("GoblinTownArena_01", "kinArena", "Победите Слепого зверя");
                 if (Tile("GoblinMinesEntrance_01") is not { } mine) return null;
-                return Point(Find("AreaTransition_Animate", mine.Center, 92), "warrens", "Вулканические норы · по желанию")
-                    ?? Mark("GoblinMinesEntrance_01", "warrensDoor", "Вулканические норы · по желанию");
+                return Point(Find("AreaTransition_Animate", mine.Center, 92), "warrens", "Вулканические норы")
+                    ?? Mark("GoblinMinesEntrance_01", "warrensDoor", "Вулканические норы");
             case "G4_1_2":
-                return Known("GoblinGiantBoss") ? null : Mark("GoblinCaveArena_01", "goblinArena", "Норы · необязательная арена");
+                return Known("GoblinGiantBoss") ? null : Mark("GoblinCaveArena_01", "goblinArena", "Победите Крутога");
             case "G4_4_3":
                 return Point(Find("NavaliHallsOfTheDead"), "navaliTrial", "Навали → применить книгу +2");
             case "G4_4_1":

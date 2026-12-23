@@ -97,6 +97,7 @@ internal static class TravelUiChecks
             Marshal.WriteIntPtr(marker,744,row);
             Marshal.WriteByte(marker,814,0);
             check(Read(portal)==null,"HUD hidden behind WorldScreen");
+            check(live.NavigationCovered(state), "WorldScreen hides navigation without a selected waypoint");
             check(Read(valley)==null,"locked waypoint ignored");
             var header = Widget("header",0,0);
             var title = Widget("title_label",0,0);
@@ -109,6 +110,10 @@ internal static class TravelUiChecks
             Marshal.WriteInt64(title,0x370,7);
             Marshal.WriteInt32(marker,0x168,0x5C6EF1);
             check(Read(journey)?.TopLeft==new V(300,200) && Read(valley)==null, "Travel destination without waypoint unlock");
+            Marshal.WriteIntPtr(row,0,StringData("G4_1_1"));
+            check(live.NavigationCovered(state) && Read(new("G4_1_1","Сюда · Остров Рода",Expedition:true))?.TopLeft==new V(300,200),
+                "sailing retains destination highlight with world navigation hidden");
+            Marshal.WriteIntPtr(row,0,StringData("G2_6"));
             Link(header,title,Widget("act_buttons_layout",0,0));
             check(Read(journey)==null, "act tabs indicate a regular map");
             Link(header,title);
@@ -126,6 +131,12 @@ internal static class TravelUiChecks
             Marshal.WriteInt32(layer,0x168,0);
             check(Read(valley)==null,"hidden ancestor ignored");
             Marshal.WriteInt32(world,0x168,0);
+            check(!live.NavigationCovered(state), "closing the travel screen resumes navigation");
+            var skills = Widget("brequel_skill_tree_window",0,0);
+            Link(root,hud,world,skills);
+            check(live.NavigationCovered(state), "skill tree covers navigation");
+            Marshal.WriteInt32(skills,0x168,0);
+            check(!live.NavigationCovered(state), "hidden tree leaves local map routing intact");
             check(Read(portal) is { } p && p.TopLeft==new V(305,100) && p.Size==new V(30,20)
                 && p.Label==portal.Label,"portal uses HUD parent positions and inherited scale");
             Marshal.WriteInt32(button,0x168,0);

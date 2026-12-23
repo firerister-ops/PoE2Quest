@@ -216,12 +216,13 @@ internal sealed class QuestSession(string config) : IQuestSession
                 }
                 else
                 {
-                    var map = live.ReadMap(state, area);
-                    if (!map.IsVisible && points.Count != 0)
+                    bool covered = live.NavigationCovered(state);
+                    var map = covered ? default : live.ReadMap(state, area);
+                    if (!covered && !map.IsVisible && points.Count != 0)
                         map = map with { Corner = live.ReadCornerMap(window.Width, window.Height) };
                     var compassTarget = settings.Route && settings.Navigation == NavigationMode.Compass && grid != Vec.Zero
                         ? goal?.Grid : null;
-                    var world = !map.IsVisible && (points.Count != 0 || compassTarget != null);
+                    var world = !covered && !map.IsVisible && (points.Count != 0 || compassTarget != null);
                     var cue = automatic && settings.Route ? guide.TravelCue() : null;
                     var highlight = automatic && settings.Route && guide.IsCampaign
                         ? live.ReadTravelHighlight(state, cue.GetValueOrDefault(), window.Width, window.Height, guide) : null;
@@ -240,7 +241,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                         camera, highlight, hint, objective, barTop, shortcut,
                         itemHint, automatic ? guide.SearchAreas : null,
                         settings.Navigation, settings.NavigationSize, automatic ? guide.ObjectiveKey : null, compassTarget);
-                    var view = map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
+                    var view = covered ? "screen" : map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
                     log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal,
                         automatic && map.IsVisible && guide.SearchAreas.Count > 0 ? guide.SearchAreas : null, renderer.CornerSegments);
