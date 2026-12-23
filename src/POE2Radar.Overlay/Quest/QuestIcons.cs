@@ -166,6 +166,7 @@ internal static class QuestIcons
         "Verisium" => QuestIcon.Ore,
         "GreatWhiteOneDrop" => QuestIcon.Fin,
         "BlankTattoo4" => QuestIcon.Coin,
+        "BlankTattoo1" or "BlankTattoo2" or "BlankTattoo3" => QuestIcon.Item,
         "PrisonKey" => QuestIcon.ChapelKey,
         "SoulCoreConsumable" => QuestIcon.Fire,
         "SerpentClanCasterBossDrop" or "CrowbellSkillBook" or "QuadrillaSkillBook" or "DwarvenPipeBossSkillBook" => QuestIcon.Book,

@@ -46,7 +46,11 @@ public sealed partial class CampaignGuide
         ["G3_16"] = new() { ["AggoratDagger"] = "жертвенный кинжал" },
         ["G4_2_2"] = new() { ["Verisium"] = "веризий для Даннига" },
         ["G4_3_1"] = new() { ["GreatWhiteOneDrop"] = "плавник для Кайманы" },
-        ["G4_4_2"] = new() { ["BlankTattoo4"] = "серебряную монету" },
+        ["G4_4_2"] = new()
+        {
+            ["BlankTattoo1"] = "татуировку", ["BlankTattoo2"] = "татуировку",
+            ["BlankTattoo3"] = "татуировку", ["BlankTattoo4"] = "серебряную монету"
+        },
         ["G4_5_1"] = new() { ["PrisonKey"] = "ключ от часовни" },
         ["G5_8_2"] = new() { ["SpiritDraught3"] = "череп · +40 духа" },
         ["G5_4"] = new() { ["DwarvenPipeBossSkillBook"] = "книгу Армандо · +2" }

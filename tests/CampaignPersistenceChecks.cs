@@ -245,6 +245,20 @@ static class CampaignPersistenceChecks
                 coinHall.Next(here, [yamaMark], [silverCoin]) == "e:61", "Yama: third tattoo is not the silver coin");
             coinHall.ObserveItems(["BlankTattoo4"]);
             var trialMarks = new[] { 200, 300, 400 }.Select(x => Tile("trial", x) with { CuratedName = "3 Test Areas" }).ToArray();
+            for (int i=1; i<=3; i++)
+            {
+                var name = "BlankTattoo" + i;
+                var tattooHall = Forest("G4_4_2", 114, name);
+                var tattoo = silverCoin with { Metadata = "Metadata/Items/QuestItems/Gallows/Act4/" + name };
+                tattooHall.Next(here,trialMarks,[]);
+                check(tattooHall.WantsEntity(tattoo.Metadata) &&
+                    tattooHall.Next(here,trialMarks,[tattoo]) == "e:61" &&
+                    tattooHall.ObjectiveKey == "pickup/" + name &&
+                    tattooHall.ObjectiveText == "Подобрать татуировку", "Trial drop interrupts navigation " + name);
+                tattooHall.ObserveItems([name]);
+                check(tattooHall.Next(here,trialMarks,[tattoo])?.StartsWith("t:") == true,
+                    "Trial resumes after pickup " + name);
+            }
             check(coinHall.Next(here, [yamaMark], []) == null && coinHall.ObjectiveText!.Contains("Навали") &&
                 Forest("G4_4_2", 115, "SilverCoin").Next(here, [.. trialMarks, yamaMark], []) == null,
                 "Yama: coin retires fight and trials across instances");

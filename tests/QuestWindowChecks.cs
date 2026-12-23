@@ -103,6 +103,8 @@ internal static class QuestWindowChecks
     private static async Task Run(string directory, string? output)
     {
         var diagnostic = new QuestDiagnostics(directory);
+        Check(Enumerable.Range(1,3).All(i => QuestIcons.Resolve("pickup/BlankTattoo"+i,null)==QuestIcon.Item)
+            && QuestIcons.Resolve("pickup/BlankTattoo4",null)==QuestIcon.Coin, "trial tattoos and silver coin use distinct icons");
         Check(QuestIcons.Resolve("pastDoryani","Дориани → портал времени") == QuestIcon.Talk &&
             QuestIcons.Resolve("navali",null) == QuestIcon.Quest &&
             QuestIcons.Resolve("navaliTrial",null) == QuestIcon.Talk &&
