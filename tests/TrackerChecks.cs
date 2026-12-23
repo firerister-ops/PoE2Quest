@@ -864,6 +864,20 @@ internal static class TrackerChecks
             check(island.Next(here,[],[Dot("HoodedMentorShrikeIslandSummon@50")])=="e:31","IV witness fragment");
             island.ObserveQuestStep("The Search","Explore the Islands");
             check(island.TravelCue() is {Area:null},"IV leave after scene");
+            var lastIsland = Load("ShrikeMentor","G4_7");
+            const string makoruReturn = "Speak to Makoru in Kingsmarch";
+            lastIsland.ObserveQuestStep("The Search",makoruReturn);
+            check(!lastIsland.CanReturnToShip && lastIsland.ObjectiveKey != "islandMakoru","IV global Makoru text cannot clear island");
+            lastIsland.ObserveQuestStep("The Search","Speak to the Hooded One");
+            check(lastIsland.Next(here,[],[Dot("HoodedMentorShrikeIslandSummon@50")])=="e:31" &&
+                !lastIsland.CanReturnToShip,"IV Shrike keeps mentor before talk");
+            lastIsland = Load("ShrikeMentor","G4_7");
+            lastIsland.ObserveQuestStep("The Search",makoruReturn);
+            check(lastIsland.Next(here,[],[Dot("HoodedMentorShrikeIslandSummon@50")])==null &&
+                lastIsland.CanReturnToShip && lastIsland.ObjectiveText=="Вернитесь на корабль","IV Makoru replaces saved mentor even while NPC remains");
+            lastIsland.ObserveQuestStep("The Search","Speak to the Hooded One");
+            check(lastIsland.Next(here,[],[Dot("BoatCaptainFemale",x:130)])=="e:31" &&
+                lastIsland.ObjectiveKey=="islandCaptain" && !lastIsland.CanReturnToShip,"IV captain takes over after return");
             var caravan = Load("caravan", "G2_town");
             var table = Dot("MapTable");
             var exit = Dot("ExitTransition", 32) with {CanTarget=true};

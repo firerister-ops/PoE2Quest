@@ -37,7 +37,9 @@ public sealed partial class CampaignGuide
         new(Search, 2, "Speak to the Hooded One", "Поговорите со Скрытным", "islandTalk",
             "Поговорите со Скрытным", mentor, Advance: cleared),
         new(Search, 3, "Explore the Islands", "Обследуйте острова", "nextIsland",
-            "Вернитесь в Кингсмарш за следующим островом", Home: "Кингсмарш")
+            "Вернитесь в Кингсмарш за следующим островом", Home: "Кингсмарш"),
+        new(Search, 4, "Speak to Makoru in Kingsmarch", "Поговорите с Макору в Кингсмарше", "islandMakoru",
+            "Вернитесь на корабль", Home: "Макору")
     ];
 
     private static Step[] Dream(string title, string name, string ru, string arena, string cocoon, string npc, string branch) =>
@@ -357,6 +359,9 @@ public sealed partial class CampaignGuide
             if (s.Key == "toZarka" && CanBoard) return true;
             if (s.Key is "introMentor" or "enterExpanse" && Known("G6_1")) return true;
             if (s.Key == "nextIsland" && _step?.Key is not ("islandTalk" or "islandWitness")) return true;
+            // The final fragment changes the tracker directly from the mentor to Makoru.
+            // A global Kingsmarch instruction cannot clear an unrelated island.
+            if (s.Key == "islandMakoru" && !IslandComplete) return true;
             if (_step is { } prior)
             {
                 if (s.Key == "cradleTalk" && prior.Key == "cradleMentor") continue;
