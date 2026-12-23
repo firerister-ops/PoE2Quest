@@ -25,8 +25,30 @@ internal static class QuestIcons
             return Item(key[7..]);
         if (key?.StartsWith("fight/", StringComparison.Ordinal) == true) return QuestIcon.Boss;
         if (key?.StartsWith("totems/", StringComparison.Ordinal) == true) return QuestIcon.Totem;
+        if (key?.StartsWith("local/bust/", StringComparison.Ordinal) == true) return QuestIcon.Checkpoint;
         return key switch
         {
+            "southExit" or "tangleEntrance" or "backToGrelwood" or "manorAfterLeitis" => QuestIcon.Exit,
+            "ardura" or "caravanReturn" or "warrens" or "warrensDoor" => QuestIcon.Exit,
+            "churchDoor" or "expanse" or "townCenter" or "epilogueExit" => QuestIcon.Exit,
+            "towerExit" or "venomExit" or "chaosReturn" or "chaosDetour" => QuestIcon.Exit,
+            "ruinsWaypoint" or "resumeWaypoint" or "grelwoodWaypoint" or "tangleWaypoint" => QuestIcon.Waypoint,
+            "grelwood" or "hunting" or "backKeth" or "canalWaypoint" => QuestIcon.Waypoint,
+            "journeyWaypoint" or "tombsWaypoint" or "beastWaypoint" or "matlanWaypoint" => QuestIcon.Waypoint,
+            "chaosWaypoint" => QuestIcon.Waypoint,
+            "speakLeitis" or "spikeSmith" or "spikeUna" or "vastiriZarka" => QuestIcon.Talk,
+            "caravanMentor" or "actThree" or "zarka" or "asalaCamp" => QuestIcon.Talk,
+            "hornZarka" or "caravanRisu" or "pastDoryani" or "presentDoryani" => QuestIcon.Talk,
+            "navaliTrial" or "arastasCleric" or "dreamMentor" or "epilogueDoryani" => QuestIcon.Talk,
+            "rustBoss" or "zalmarath" or "miller" or "chimeraApproach" => QuestIcon.Boss,
+            "navali" => QuestIcon.Quest,
+            "rustChest" => QuestIcon.Chest,
+            "freeLeitis" or "finalLever" or "waterLever" => QuestIcon.Lever,
+            "sandstorm" or "caravanMap" => QuestIcon.Map,
+            "local/upstairs" => QuestIcon.Up,
+            "local/downstairs" => QuestIcon.Down,
+            "freythornRitual" => QuestIcon.Altar,
+            "smallCore" => QuestIcon.SmallCore,
             "kopec" when label?.Contains("Поднимитесь") == true => QuestIcon.Up,
             "freeRisu" when label?.StartsWith("Поговорите") == true => QuestIcon.Talk,
             "mists" when label?.Contains("Победите") == true => QuestIcon.Boss,
@@ -51,7 +73,7 @@ internal static class QuestIcons
                 or "lumerius" or "sekhema" or "dream" or "chieftain" or "beast" or "mausoleum" or "tomb"
                 or "lachlann" or "rath" or "gate" or "cryptBoss" => QuestIcon.Boss,
             "tusks" => QuestIcon.Tusks,
-            "water" or "kaimana" or "runeRenly" or "shambrin" or "servi" or "navali" or "veronica"
+            "water" or "kaimana" or "runeRenly" or "shambrin" or "servi" or "veronica"
                 or "returnWater" or "afterJamanra" or "leaveCaravan" or "rogCharter" or "introMakoru"
                 or "returnVial" or "collectVial" or "summonElwynian" or "cryptReturn" or "listenOriana"
                 or "islandTalk" => QuestIcon.Talk,

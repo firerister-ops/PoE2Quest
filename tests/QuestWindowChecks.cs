@@ -103,6 +103,11 @@ internal static class QuestWindowChecks
     private static async Task Run(string directory, string? output)
     {
         var diagnostic = new QuestDiagnostics(directory);
+        Check(QuestIcons.Resolve("pastDoryani","Дориани → портал времени") == QuestIcon.Talk &&
+            QuestIcons.Resolve("navali",null) == QuestIcon.Quest &&
+            QuestIcons.Resolve("navaliTrial",null) == QuestIcon.Talk &&
+            QuestIcons.Resolve("caravanMap",null) == QuestIcon.Map &&
+            QuestIcons.Resolve("local/bust/23",null) == QuestIcon.Checkpoint, "dynamic travel action icons");
         var arena = new Poe2Live.Landmark("PrisonerArena01","arena",new(2645,2001),169)
             { Footprint = new(2507,1863,299,299) };
         var prisonerGoal = new Objective("t:arena",arena.Name,arena.Center,arena);
