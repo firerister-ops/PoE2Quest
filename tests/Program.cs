@@ -364,11 +364,30 @@ bonuses.Enter("G4_4_2",51);
 var trials = new[]{Tile("door",100,"3 Test Areas"),Tile("door",200,"3 Test Areas"),Tile("door",300,"3 Test Areas")};
 var yama = Tile("boss",350,"Boss - Yama");
 Check(bonuses.Next(here,[yama,..trials],[])=="t:"+trials[0].Key,"IV: first trial");
-Check(bonuses.Next(here,[yama,..trials],[])=="t:"+trials[1].Key,"IV: two trials remain");
+Check(bonuses.Next(here,[yama,..trials],[])=="t:"+trials[0].Key,"IV: entrance does not complete trial");
+var activeTotem = Npc("ArenaTotem",91,110);
+Check(bonuses.WantsEntity(activeTotem.Metadata) && bonuses.Next(here,[yama,..trials],[activeTotem])=="e:91",
+    "IV: hold actual arena totem during fight");
+Check(bonuses.Next(new(198,100),[yama,..trials],[])=="e:91" && bonuses.StaticTarget("e:91")==activeTotem.Grid,
+    "IV: movement and missing totem frame do not advance fight");
+var tattooDrop = Npc("drop",92,109) with { Metadata="Metadata/Items/QuestItems/Gallows/Act4/BlankTattoo2" };
+Check(bonuses.Next(here,[yama,..trials],[tattooDrop])=="e:92" &&
+    bonuses.Next(here,[yama,..trials],[])=="e:91","IV: dropped tattoo does not advance until collected");
+bonuses.ObserveItems(["BlankTattoo2"]);
+Check(bonuses.Next(here,[yama,..trials],[])=="t:"+trials[1].Key,"IV: two trials remain after first pickup");
 bonuses.Enter("",0);
 bonuses.Enter("G4_4_2",51);
 Check(bonuses.Next(here,[trials[2],trials[1],trials[0],yama],[])=="t:"+trials[1].Key,"IV: reordered clusters after relog");
+Check(bonuses.Next(trials[1].Center,[yama,..trials],[])=="t:"+trials[1].Key,"IV: hold second during combat");
+bonuses.ObserveItems(["BlankTattoo1"]);
 Check(bonuses.Next(trials[1].Center,[yama,..trials],[])=="t:"+trials[2].Key,"IV: third trial");
+Check(bonuses.Next(trials[2].Center,[yama,..trials],[])=="t:"+trials[2].Key,"IV: hold last before Yama");
+bonuses.ObserveItems(["BlankTattoo3"]);
+Check(bonuses.Next(trials[2].Center,[yama,..trials],[Npc("ArenaTotem",93,320)])=="e:93" &&
+    bonuses.ObjectiveKey=="tattooHandIn","IV: third pickup points back to last totem");
+bonuses.ObserveItems([]);
+Check(bonuses.Next(here,[yama,..trials],[])=="e:93","IV: blank bag alone does not finish exchange");
+bonuses.ObserveItems(["Tattoo1","Tattoo2","Tattoo3"]);
 Check(bonuses.Next(trials[2].Center,[yama,..trials],[])=="t:"+yama.Key,"IV: only then Yama");
 bonuses.Enter("G4_5_1",9);
 var chapel=Tile("chapel",140,"Flask buff - Need key");

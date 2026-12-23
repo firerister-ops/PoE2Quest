@@ -54,6 +54,7 @@ public sealed partial class CampaignGuide
             "G4_1_1" => ["ArenaBeastBoss", "AreaTransition_Animate"],
             "G4_1_2" => ["GoblinGiantBoss"],
             "G4_4_3" => ["NavaliHallsOfTheDead"],
+            "G4_4_2" => ["ArenaTotem"],
             "G4_4_1" => ["BoatCaptainFemale", "AreaTransition_Animate"],
             "G4_8a" => ["ClericArastas", "ChurchFrontDoor"],
             "G5_town" => ["Waypoint", "MultiplexPortal"],

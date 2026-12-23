@@ -429,6 +429,8 @@ public sealed partial class CampaignGuide
         _venomTerrain = null;
         _floorTerrain = null;
         _floorMarks = null;
+        _trialMarks = null;
+        _trialDoors = [];
         _connectedFloor = null;
         _floorExit = null;
         _transitionFootprints = [];
@@ -623,8 +625,14 @@ public sealed partial class CampaignGuide
             _reached.Add(_rules.Single(r => r.Destination == _area).Key);
             _current = null;
         }
-        if (_current?.Rule.Stage == TravelStage) _current = null;
-        if ((VisibleGoal(player, entities) ?? LocalGoal(player, marks)) is { } signal)
+        if (_current?.Rule.Stage == TravelStage && _area != "G4_4_2") _current = null;
+        var visibleGoal = VisibleGoal(player, entities);
+        if (_area == "G4_4_2")
+        {
+            visibleGoal = TotemGoal(player, marks, visibleGoal);
+            if (_current?.Rule.Stage == TravelStage) _current = null;
+        }
+        if ((visibleGoal ?? LocalGoal(player, marks)) is { } signal)
         {
             if (signal.Rule.Key == "venomExit" && terrain != null)
                 signal = VenomApproach(signal, player, terrain);
@@ -873,7 +881,6 @@ public sealed partial class CampaignGuide
                 // Local waypoint reached. Quest/reward state remains unknown.
                 _reached.Add(current.Rule.Key);
                 if (current.Rule.Hint != null) _nearby = current;
-                if (current.Rule.Key.StartsWith("totems/") && TrialsVisited()) _reached.Add("totems");
                 _current = null;
             }
             else
@@ -900,7 +907,7 @@ public sealed partial class CampaignGuide
         foreach (var r in _rules)
         {
             if (searchingLetter && r.Key == "mourning") continue;
-            if (Done(r) || r.Stage > stage || !r.Needs.All(Eligible)) continue;
+            if (r.Key == "totems" || Done(r) || r.Stage > stage || !r.Needs.All(Eligible)) continue;
             // An unobserved bonus must never mask a real story target.
             int before = _choices.Count;
             if (r.Selector == "entity")
@@ -918,18 +925,6 @@ public sealed partial class CampaignGuide
                     foreach (var m in marks)
                         if (m.CuratedName == "Sacrificial Dagger (+2 Passive)")
                             _choices.Add(new(r with { Match = m.CuratedName }, "t:" + m.Key, m.Center));
-                }
-                else if (r.Key == "totems")
-                {
-                    // All three Halls entrances share a label. Rebind by ordinal only within this instance.
-                    var trials = marks.Where(m => TileMatches(r, m)).OrderBy(m => m.Center.X)
-                        .ThenBy(m => m.Center.Y).ToArray();
-                    if (trials.Length == 3)
-                        for (int i = 0; i < trials.Length; i++)
-                        {
-                            var trial = r with { Key = TrialKey(i) };
-                            if (!Done(trial)) _choices.Add(new(trial, "t:" + trials[i].Key, trials[i].Center));
-                        }
                 }
                 else foreach (var m in marks)
                     if (TileMatches(r,m) && !(r.Key == "sacrifice" &&
@@ -988,11 +983,9 @@ public sealed partial class CampaignGuide
         => MetadataMatches(r, e.Metadata);
 
     private string TrialKey(int i) => $"totems/{_instance}/{i}";
-    private bool TrialsVisited() => Enumerable.Range(0, 3).All(i => Known(TrialKey(i)));
 
     private bool Done(Rule rule) => RewardObserved(rule.Key) || rule.Key switch
     {
-        _ when rule.Key.StartsWith("totems/", StringComparison.Ordinal) && CoveredByPassive("totems") => true,
         "venom" or "venomDoor" when VenomCollected => true,
         // With a complete bag the priority selector owns these NPCs, even
         // after an old visit marked them reached. History cannot recreate an item.

@@ -245,6 +245,26 @@ static class CampaignPersistenceChecks
                 coinHall.Next(here, [yamaMark], [silverCoin]) == "e:61", "Yama: third tattoo is not the silver coin");
             coinHall.ObserveItems(["BlankTattoo4"]);
             var trialMarks = new[] { 200, 300, 400 }.Select(x => Tile("trial", x) with { CuratedName = "3 Test Areas" }).ToArray();
+            Forest("G4_4_2",23,"LegacyTrials").ObserveItems(["BlankTattoo1","BlankTattoo2"]);
+            var oldTrialsPath = Directory.GetFiles(Path.Combine(temporary,"forest"),"*.json")
+                .Single(file => System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!["character"]!.GetValue<string>()=="LegacyTrials");
+            var oldTrials = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(oldTrialsPath))!;
+            oldTrials["reached"] = new System.Text.Json.Nodes.JsonArray("totems","totems/23/0","totems/23/1","totems/23/2");
+            oldTrials["pending"] = "yama";
+            File.WriteAllText(oldTrialsPath,oldTrials.ToJsonString());
+            var restoredTrials = Forest("G4_4_2",23,"LegacyTrials");
+            check(restoredTrials.Next(here,[..trialMarks,yamaMark],[Dot("ArenaTotem",49,170)])=="e:49",
+                "IV old three visits with two tattoos reopen current arena");
+            restoredTrials = Forest("G4_4_2",23,"LegacyTrials");
+            check(restoredTrials.Next(new V(398,100),[..trialMarks,yamaMark],[])=="t:"+trialMarks[0].Key,
+                "IV restart retains unfinished trial without stale entity ID");
+            restoredTrials.ObserveItems(["BlankTattoo3"]);
+            restoredTrials = Forest("G4_4_2",23,"LegacyTrials");
+            check(restoredTrials.Next(new V(398,100),[..trialMarks,yamaMark],[Dot("ArenaTotem",73,170)])=="e:73" &&
+                restoredTrials.ObjectiveKey=="tattooHandIn","IV restart retains the last totem for exchange");
+            restoredTrials.ObserveItems(["Tattoo1","Tattoo2","Tattoo3"]);
+            check(Forest("G4_4_2",25,"LegacyTrials").Next(here,[..trialMarks,yamaMark],[])=="t:"+yamaMark.Key,
+                "IV all three tattoos persist across instances");
             for (int i=1; i<=3; i++)
             {
                 var name = "BlankTattoo" + i;

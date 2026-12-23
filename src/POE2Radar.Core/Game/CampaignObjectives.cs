@@ -46,6 +46,8 @@ public sealed partial class CampaignGuide
             _passed.Add("rust");
         if (_items.Contains("ZigguratDoorKey")) _passed.Add("queen");
         if (_items.Contains("Verisium") || _items.Contains("VerisiumSpikes")) _passed.Add("CaptainRothBoss");
+        if (_items.Contains("Tattoo1") && _items.Contains("Tattoo2") && _items.Contains("Tattoo3"))
+            _passed.Add("totems");
         if (_items.Contains("BlankTattoo4"))
         {
             _passed.Add("totems");
@@ -69,6 +71,7 @@ public sealed partial class CampaignGuide
         }
         _townBagRead = _area.EndsWith("_town", StringComparison.Ordinal);
         if (previous != null && !_held.Contains(previous)) ObserveItemChange(previous);
+        if (_area == "G4_4_2") ObserveTrialPickup();
         _items.UnionWith(_held);
         RestoreBossProgress();
         if (Boss is { } boss && _passed.Contains(boss.Key)) _fighting = false;

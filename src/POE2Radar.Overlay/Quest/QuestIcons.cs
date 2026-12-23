@@ -135,6 +135,7 @@ internal static class QuestIcons
             "pearlRog" => QuestIcon.Pearl,
             "bust1" or "bust2" or "bust3" or "bust4" or "placeBusts" => QuestIcon.Bust,
             "totems" => QuestIcon.Totem,
+            "tattooHandIn" => QuestIcon.Talk,
             "vial" or "drinkVial" => QuestIcon.Vial,
             "roots" or "tree" => QuestIcon.Roots,
             "finalBook" => QuestIcon.Book,
