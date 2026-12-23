@@ -8,6 +8,8 @@ using POE2Radar.Overlay.Native;
 
 namespace POE2Radar.Overlay;
 
+public enum NavigationMode { Compass, Line, Trail }
+
 public sealed record QuestSettings(
     [property: JsonPropertyName("quests")] bool Quests = true,
     [property: JsonPropertyName("route")] bool Route = true,
@@ -15,7 +17,8 @@ public sealed record QuestSettings(
     [property: JsonPropertyName("reveal")] bool Reveal = true,
     [property: JsonPropertyName("autoFlask")] bool Flasks = false,
     string Mode = "Health", int LifePct = 65, int ShieldPct = 50, int ManaPct = 30,
-    ushort LifeKey = '1', ushort ManaKey = '2', int LifeMs = 2500, int ManaMs = 2000);
+    ushort LifeKey = '1', ushort ManaKey = '2', int LifeMs = 2500, int ManaMs = 2000,
+    NavigationMode Navigation = NavigationMode.Compass, int NavigationSize = 100);
 
 public sealed record Choice(string? Id, string Label)
 {
@@ -124,6 +127,11 @@ public partial class QuestWindow : Window
         _session.Settings = _saved = settings;
         Quests.IsChecked = settings.Quests;
         Route.IsChecked = settings.Route;
+        Navigation.ItemsSource = new Choice[] { new(null, "Компас"), new(null, "Линия"), new(null, "След") };
+        Navigation.SelectedIndex = Enum.IsDefined(settings.Navigation) ? (int)settings.Navigation : 0;
+        NavigationSize.Value = settings.NavigationSize;
+        Navigation.SelectionChanged += SaveSettings;
+        NavigationSize.ValueChanged += SaveSettings;
         Tiles.IsChecked = settings.Tiles;
         Reveal.IsChecked = settings.Reveal;
         Flasks.IsChecked = settings.Flasks;
@@ -185,7 +193,8 @@ public partial class QuestWindow : Window
             Mode.SelectedIndex switch { 1 => "EnergyShield", 2 => "Either", _ => "Health" },
             Number(LifePct.Text, _saved.LifePct, 100), Number(ShieldPct.Text, _saved.ShieldPct, 100),
             Number(ManaPct.Text, _saved.ManaPct, 100), KeyCode(LifeKey.Text, _saved.LifeKey),
-            KeyCode(ManaKey.Text, _saved.ManaKey), Number(LifeMs.Text, _saved.LifeMs), Number(ManaMs.Text, _saved.ManaMs));
+            KeyCode(ManaKey.Text, _saved.ManaKey), Number(LifeMs.Text, _saved.LifeMs), Number(ManaMs.Text, _saved.ManaMs),
+            (NavigationMode)Navigation.SelectedIndex, (int)NavigationSize.Value);
         if (_saved == settings) return;
         _session.Settings = _saved = settings;
         try

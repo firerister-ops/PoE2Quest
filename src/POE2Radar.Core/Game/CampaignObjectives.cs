@@ -134,6 +134,11 @@ public sealed partial class CampaignGuide
     private string? Describe(Rule? rule)
     {
         var hint = rule?.Hint ?? AreaHint(rule?.Key);
+        if (_area == "G3_16" && !RewardObserved("sacrifice") && Known("SacrificialHeart") &&
+            _held.Contains("AggoratDagger") && rule?.Key is "sacrifice" or "dagger" or null)
+            hint = _held.Contains("SacrificialHeart")
+                ? "Положите сердце на алтарь"
+                : "Разрежьте сердце жертвенным кинжалом";
         string? use = null;
         foreach (var item in _held)
         {
@@ -241,7 +246,8 @@ public sealed partial class CampaignGuide
         "G3_4" => "Забрать яд из сундука для Серви",
         "G3_6_1" when !Known("blackjaw") => "Ядра для дверей · лишнее → Blackjaw",
         "G3_6_2" when !Known("sanctum") => "Два генератора → Зикоатль → большое ядро",
-        "G3_16" when !Known("sacrifice") => "Сердце и кинжал → жертвенный алтарь +2",
+        "G3_16" when !Known("sacrifice") && !RewardObserved("sacrifice") => "Сердце и кинжал → жертвенный алтарь +2",
+        "G3_17" when key == "doryani" => "Победите Дориани",
         "G4_town" when !Known("G_Endgame_Town") => Kingsmarch(),
         "G4_1_1" or "G4_1_2" => "Необязательная ветка · Кингсмарш → " + Kingsmarch(),
         "G4_2_1" when Known("G4_2_2") => Kingsmarch(),

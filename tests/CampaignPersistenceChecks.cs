@@ -711,6 +711,19 @@ static class CampaignPersistenceChecks
             sacrifice.ObserveItems(["AggoratDagger"]);
             var dagger = Tile("AggoratOuterArena_02", 300) with { CuratedName="Sacrificial Dagger (+2 Passive)" };
             var chambers = Tile("exit", 900) with { CuratedName="The Black Chambers" };
+            sacrifice.ObserveItems(["SacrificialHeart", "AggoratDagger"]);
+            check(sacrifice.Next(here, [dagger,chambers], []) == "t:"+dagger.Key &&
+                sacrifice.ObjectiveText == "Положите сердце на алтарь", "Aggorat: both items ready for placement");
+            sacrifice.ObserveItems(["AggoratDagger"]);
+            check(sacrifice.Next(dagger.Center, [dagger,chambers], []) == "t:"+dagger.Key &&
+                sacrifice.ObjectiveText == "Разрежьте сердце жертвенным кинжалом" && sacrifice.ItemHint == null &&
+                !sacrifice.RewardObserved("sacrifice"), "Aggorat: placement leaves the cut pending");
+            sacrifice = new CampaignGuide(directory);
+            sacrifice.SelectCharacter("Heart", "League");
+            sacrifice.Enter("G3_16", 1);
+            sacrifice.ObserveItems(["AggoratDagger"]);
+            check(sacrifice.Next(here, [dagger,chambers], []) == "t:"+dagger.Key &&
+                sacrifice.ObjectiveText == "Разрежьте сердце жертвенным кинжалом", "Aggorat: restart between placement and cut");
             sacrifice.Next(here, [dagger,chambers], []);
             sacrifice.ObserveItems([]);
             var resumedHeart = new CampaignGuide(directory);

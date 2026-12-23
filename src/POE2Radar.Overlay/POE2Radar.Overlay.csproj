@@ -19,6 +19,7 @@
     <ProjectReference Include="..\POE2Radar.Core\POE2Radar.Core.csproj" />
     <PackageReference Include="Vortice.Direct2D1" Version="3.9.0" />
     <Using Include="System.IO" />
+    <EmbeddedResource Include="Quest/Art/*.png" LogicalName="QuestArt.%(Filename)%(Extension)" />
     <None Update="Quest\Send-QuestBugReport.ps1" Link="Send-QuestBugReport.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

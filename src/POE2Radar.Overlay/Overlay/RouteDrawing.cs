@@ -1,118 +1,128 @@
 using POE2Radar.Core.Pathfinding;
 using Vortice.Direct2D1;
-using Vortice.Mathematics;
-using NumVec2 = System.Numerics.Vector2;
+using Vec = System.Numerics.Vector2;
 using GameVec2 = POE2Radar.Core.Game.Vector2;
 
 namespace POE2Radar.Overlay;
 
-/// <summary>One selected target's smoothed A* route: the selection-order color slot (0..7) used to pick
-/// its draw/legend color and the smoothed grid-cell waypoints. Empty <see cref="Points"/> = no path.</summary>
-public readonly record struct SelectedPath(int ColorSlot, IReadOnlyList<(int x, int y)> Points);
-
 public sealed partial class OverlayRenderer
 {
     internal int DrawnSegments { get; private set; }
+    private float? _heading;
+    private long _lastHeading;
 
-    // Distinct, evenly-spread hues for per-landmark guidance paths / legend swatches.
-    private static readonly Color4[] PathPalette =
+    private void Line(ID2D1RenderTarget rt, Vec from, Vec to, float size)
     {
-        new(0.20f, 0.90f, 0.40f, 1f), // green
-        new(1.00f, 0.55f, 0.10f, 1f), // orange
-        new(0.30f, 0.70f, 1.00f, 1f), // sky blue
-        new(1.00f, 0.30f, 0.70f, 1f), // pink
-        new(0.95f, 0.90f, 0.20f, 1f), // yellow
-        new(0.60f, 0.40f, 1.00f, 1f), // violet
-        new(0.20f, 1.00f, 0.85f, 1f), // teal
-        new(1.00f, 0.40f, 0.40f, 1f), // salmon
-    };
+        rt.DrawLine(from, to, _caption, 4.4f * size);
+        rt.DrawLine(from, to, _gold, 2.6f * size);
+        rt.DrawLine(from, to, _text, 1.1f * size);
+        DrawnSegments++;
+    }
 
-    /// <summary>The color a guidance path (and its legend swatch) draws in, by selection-order color slot.</summary>
-    private static Color4 PathColor(int slot) => PathPalette[((slot % PathPalette.Length) + PathPalette.Length) % PathPalette.Length];
+    private void Compass(Vec origin, Vec delta, float size)
+    {
+        long now = Environment.TickCount64;
+        float angle = MathF.Atan2(delta.Y, delta.X);
+        if (_heading is float previous && now - _lastHeading < 250)
+        {
+            float turn = MathF.IEEERemainder(angle - previous, MathF.Tau);
+            angle = previous + turn * (1 - MathF.Exp(-Math.Max(1, now - _lastHeading) / 55f));
+        }
+        _heading = angle;
+        _lastHeading = now;
+        var direction = new Vec(MathF.Cos(angle), MathF.Sin(angle));
+        _art.Pointer(origin + direction * (87 * size), direction, size, true);
+        DrawnSegments++;
+    }
 
-    /// <summary>
-    /// Draw-only guidance routes rendered on the WORLD GROUND, shown when the big map is CLOSED.
-    /// Each selected target's smoothed grid waypoints are converted to world space
-    /// (grid × <see cref="GridConstants.GridToWorld"/>, at the player's world-Z plane) and projected
-    /// via the camera WorldToScreen matrix — the same projection used for nameplates. Lines connect
-    /// consecutive waypoints; a marker dot sits on each. Z is approximated by the player's height, so
-    /// the line sits at the player's feet plane (it can float/sink on steep slopes — height TBD).
-    /// </summary>
+    private void Trail(Vec from, Vec to, float size, ref float offset)
+    {
+        float length = Vec.Distance(from, to);
+        if (length < .01f) return;
+        var direction = (to - from) / length;
+        float step = 38 * size;
+        // Bound work even for segments projected near the camera plane.
+        float radius = MathF.Sqrt(_window.Width * _window.Width + _window.Height * _window.Height) * .5f + 32;
+        var screen = new Vec(_window.Width / 2f, _window.Height / 2f);
+        float closest = Vec.Dot(screen - from, direction);
+        float start = MathF.Max(0, closest - radius);
+        float end = MathF.Min(length, closest + radius);
+        float next = offset + MathF.Max(0, MathF.Ceiling((start - offset) / step)) * step;
+        for (int i = 0; i <= 2*radius/step && next < end; i++, next += step)
+        {
+            var p = from + direction * next;
+            if (p.X < -16 || p.X > _window.Width+16 || p.Y < -16 || p.Y > _window.Height+16) continue;
+            _art.Pointer(p, direction, size, false);
+            DrawnSegments++;
+        }
+        offset = ((offset - length) % step + step) % step;
+    }
+
     private void DrawPathsWorld(ID2D1RenderTarget rt, RenderContext ctx)
     {
-        if (ctx.CameraMatrix is not { } m || ctx.SelectedPaths.Count == 0) return;
-        float W = ctx.WindowWidth, H = ctx.WindowHeight;
-
-        // Ground plane height = the LIVE player feet Z (read this frame, not from the world-rate entity
-        // list — the local player is filtered out of that). Paths sit at the player's feet.
-        var z = ctx.PlayerWorld?.Z ?? 0f;
-
-        // Project a ground-plane world point to screen; null when it's behind the camera.
-        NumVec2? Proj(float wx, float wy)
+        if (ctx.CameraMatrix is not { } m || ctx.PlayerWorld is not { } player || ctx.Points.Count == 0) return;
+        Vec? ProjectGround(float x, float y)
         {
-            var cw = wx * m[3] + wy * m[7] + z * m[11] + m[15];
-            if (cw <= 0.0001f) return null;
-            var cxp = wx * m[0] + wy * m[4] + z * m[8] + m[12];
-            var cyp = wx * m[1] + wy * m[5] + z * m[9] + m[13];
-            return new NumVec2((cxp / cw / 2f + 0.5f) * W, (0.5f - cyp / cw / 2f) * H);
+            float w = x*m[3] + y*m[7] + player.Z*m[11] + m[15];
+            if (w <= .0001f) return null;
+            float px = (x*m[0] + y*m[4] + player.Z*m[8] + m[12]) / w;
+            float py = (x*m[1] + y*m[5] + player.Z*m[9] + m[13]) / w;
+            if (!float.IsFinite(px) || !float.IsFinite(py)) return null;
+            return new Vec((px+1)*.5f*_window.Width, (1-py)*.5f*_window.Height);
         }
 
-        // The line head is pinned to the player's LIVE world position every frame, so the first segment is
-        // always (you → next waypoint) and tracks you smoothly between world-rate path updates.
-        NumVec2? anchor = ctx.PlayerWorld is { } pw ? Proj(pw.X, pw.Y) : null;
-
-        foreach (var path in ctx.SelectedPaths)
+        if (ProjectGround(player.X, player.Y) is not { } origin) return;
+        Vec? previous = origin;
+        float offset = 21 * ctx.Size;
+        for (int i = 0; i < ctx.Points.Count; i++)
         {
-            if (path.Points.Count == 0) continue;
-            _bPath!.Color = PathColor(path.ColorSlot);
-
-            NumVec2? prev = anchor;
-            foreach (var (gx, gy) in path.Points)
+            var (gx, gy) = ctx.Points[i];
+            var projected = ProjectGround(gx * GridConstants.GridToWorld, gy * GridConstants.GridToWorld);
+            if (projected is { } p && previous is { } from)
             {
-                float wx = gx * GridConstants.GridToWorld, wy = gy * GridConstants.GridToWorld;
-                if (Proj(wx, wy) is not { } p) { prev = null; continue; } // waypoint behind camera — break the line
-                if (prev is { } pr)
+                if (ctx.Mode == NavigationMode.Compass)
                 {
-                    rt.DrawLine(pr, p, _bPath, 3f);
-                    DrawnSegments++;
+                    if (DrawnSegments == 0 && Vec.DistanceSquared(origin, p) > 4)
+                        Compass(origin, p-origin, ctx.Size);
                 }
-                rt.FillEllipse(new Ellipse(p, 4f, 4f), _bPath);
-                prev = p;
+                else if (ctx.Mode == NavigationMode.Trail)
+                    Trail(from, p, ctx.Size, ref offset);
+                else
+                {
+                    Line(rt, from, p, ctx.Size);
+                    if (i > 0 && Vec.DistanceSquared(from, p) > 1600) _art.Diamond(from, 5*ctx.Size);
+                }
             }
+            previous = projected;
         }
+        if (previous is { } end) Destination(end, ctx);
     }
 
-    /// <summary>
-    /// Draw-only guidance routes. Each selected landmark gets its own smoothed walkable A* polyline
-    /// (grid → screen), drawn in that landmark's legend color (<see cref="PathColor"/>). Routes are
-    /// precomputed per-target by RadarApp; here we just project and stroke them.
-    /// </summary>
-    private void DrawPaths(ID2D1RenderTarget rt, RenderContext ctx, NumVec2 player, NumVec2 center, float scale)
+    private void Destination(Vec p, RenderContext ctx)
     {
-        foreach (var path in ctx.SelectedPaths)
-        {
-            if (path.Points.Count < 1) continue;
-            _bPath!.Color = PathColor(path.ColorSlot);
-            // Anchor the line head at the live player marker (center) so the route stays attached to the
-            // player every frame, even between world-rate cursor updates / replans.
-            NumVec2? prev = center;
-            foreach (var (gx, gy) in path.Points)
-            {
-                var p = Project(new NumVec2(gx, gy), player, center, scale);
-                if (prev is { } pr)
-                {
-                    rt.DrawLine(pr, p, _bPath, 2.4f);
-                    DrawnSegments++;
-                }
-                prev = p;
-            }
-        }
+        if (p.X < 0 || p.X > _window.Width || p.Y < 0 || p.Y > _window.Height) return;
+        _art.Icon(ctx.Icon, p - new Vec(0, 18*ctx.Size), 31*ctx.Size);
     }
 
-    private static NumVec2 Project(NumVec2 cell, NumVec2 player, NumVec2 center, float scale)
+    private void DrawPaths(ID2D1RenderTarget rt, RenderContext ctx, Vec player, Vec center, float scale)
+    {
+        if (ctx.Points.Count == 0) return;
+        Vec previous = center;
+        for (int i = 0; i < ctx.Points.Count; i++)
+        {
+            var (gx, gy) = ctx.Points[i];
+            var p = Project(new Vec(gx, gy), player, center, scale);
+            Line(rt, previous, p, ctx.Size);
+            if (i > 0 && Vec.DistanceSquared(previous, p) > 1600) _art.Diamond(previous, 4*ctx.Size);
+            previous = p;
+        }
+        Destination(previous, ctx);
+    }
+
+    private static Vec Project(Vec cell, Vec player, Vec center, float scale)
     {
         var d = cell - player;
         var md = MapProjection.GridDeltaToMapDelta(new GameVec2 { X = d.X, Y = d.Y }, scale);
-        return new NumVec2(center.X + md.X, center.Y + md.Y);
+        return new Vec(center.X + md.X, center.Y + md.Y);
     }
 }

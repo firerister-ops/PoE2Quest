@@ -101,7 +101,19 @@
    <Border BorderBrush="#2A3036" BorderThickness="0,1" Padding="13,5">
     <StackPanel>
      <CheckBox x:Name="Quests" Content="Квесты"/>
-     <CheckBox x:Name="Route" Content="Линия маршрута"/>
+     <CheckBox x:Name="Route" Content="Навигация · Ё"/>
+     <Grid Margin="3,0,3,4">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="75"/><ColumnDefinition/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="28"/></Grid.RowDefinitions>
+      <TextBlock Text="Режим" VerticalAlignment="Center"/>
+      <ComboBox x:Name="Navigation" Grid.Column="1" Grid.ColumnSpan="2" Height="29" Foreground="#E6EAED"
+                AutomationProperties.Name="Режим навигации" Template="{Binding Template,ElementName=Target}" DisplayMemberPath="Label"/>
+      <TextBlock Grid.Row="1" Text="Размер" VerticalAlignment="Center"/>
+      <Slider x:Name="NavigationSize" Grid.Row="1" Grid.Column="1" Minimum="50" Maximum="150" TickFrequency="5"
+              VerticalAlignment="Center" IsSnapToTickEnabled="True" AutomationProperties.Name="Размер навигации"/>
+      <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Value,ElementName=NavigationSize,StringFormat={}{0:0}%}"
+                 HorizontalAlignment="Right" VerticalAlignment="Center"/>
+     </Grid>
      <CheckBox x:Name="Tiles" Content="Тайлы на карте"/>
      <CheckBox x:Name="Reveal" Content="Раскрытие карты"/>
      <CheckBox x:Name="Flasks" Content="Автофласк · F8"/>

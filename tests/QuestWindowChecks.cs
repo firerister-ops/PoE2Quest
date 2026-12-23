@@ -219,10 +219,18 @@ internal static class QuestWindowChecks
         void Toggle(string name) => ((IToggleProvider)new CheckBoxAutomationPeer(Control<CheckBox>(name))).Toggle();
         foreach (var name in flags) Toggle(name);
         Check(fake.Settings == new QuestSettings(false,false,false,false), "toggles apply without a game");
+        Check(Control<ComboBox>("Navigation").SelectedIndex == 0 && Control<Slider>("NavigationSize").Value == 100,
+            "navigation defaults to compass at 100 percent");
+        Control<ComboBox>("Navigation").SelectedIndex = 2;
+        Control<Slider>("NavigationSize").Value = 120;
+        Check(fake.Settings.Navigation == NavigationMode.Trail && fake.Settings.NavigationSize == 120,
+            "trail and size apply to running settings");
         window.Close();
         window = new QuestWindow(directory, fake) { ShowActivated = false, ShowInTaskbar = false };
         window.Show();
         Check(flags.All(n => Control<CheckBox>(n).IsChecked == false), "all four settings survive restart");
+        Check(Control<ComboBox>("Navigation").SelectedIndex == 2 && Control<Slider>("NavigationSize").Value == 120,
+            "navigation mode and size survive restart");
         Toggle("Route");
         Toggle("Quests");
         Toggle("Reveal");
@@ -380,6 +388,16 @@ internal static class QuestWindowChecks
         route.Reset();
         await Until(() => { route.Advance(player, objective, split); return route.State == "no-path"; });
         Check(!route.ConsumeTerrainRefresh(), "checkpoint: real disconnection stays blocked without a refresh loop");
+        route.BeginVisit();
+        await Until(() => { route.Advance(player, objective, split); return route.State == "no-path"; });
+        Check(route.ConsumeTerrainRefresh(true, 100), "Doryani: initial recovery");
+        route.Reset();
+        await Until(() => { route.Advance(player, objective, split); return route.State == "no-path"; });
+        Check(!route.ConsumeTerrainRefresh(true, 200) && route.ConsumeTerrainRefresh(true, 1600) &&
+            !route.ConsumeTerrainRefresh(true, 5000), "Doryani: settled grid only once while stationary");
+        route.Reset();
+        await Until(() => route.Advance(player, objective, grid).Count > 0);
+        Check(route.State == "ready" && route.EndGap == 0, "Doryani: same arena reachable after grid settles");
         var guide = new CampaignGuide();
         guide.Enter("G5_11", 1);
         Check(guide.UsesEntities && guide.WantsEntity("Metadata/Objects/KeyBustDispenser4") &&
@@ -409,6 +427,17 @@ internal static class QuestWindowChecks
                         [(8,9), (52,42)], new POE2Radar.Core.Game.Vector3(),
                         [.001f,0,0,0, 0,.001f,0,0, 0,0,1,0, 0,0,0,1]);
                     Check(renderer.DrawnSegments > 0, "world segments counted");
+                    foreach (var navMode in Enum.GetValues<NavigationMode>())
+                    {
+                        renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [(8,9), (52,42)],
+                            new POE2Radar.Core.Game.Vector3(), [.001f,0,0,0, 0,.001f,0,0, 0,0,1,0, 0,0,0,1],
+                            objective: "Поднимитесь на следующий этаж", navigation: navMode, objectiveKey: "kopecStairs");
+                        Check(navMode == NavigationMode.Compass ? renderer.DrawnSegments == 1 : renderer.DrawnSegments >= 2,
+                            "world navigation " + navMode);
+                        renderer.Draw(player, new Poe2Live.MapUi(true,0,0,1), 1, null, [], [(8,9), (52,42)],
+                            null, null, navigation: navMode);
+                        Check(renderer.DrawnSegments == 2, "map always draws a continuous route " + navMode);
+                    }
                     renderer.Draw(player, new Poe2Live.MapUi(false,0,0,1), 1, null, [], [(52,42)], null, null);
                     Check(renderer.DrawnSegments == 0, "camera loss clears drawn segment count");
                     var waypoint = new Poe2Live.TravelHighlight(new Vec(1058, 107), new Vec(69, 69), "Сюда · Грелвуд");

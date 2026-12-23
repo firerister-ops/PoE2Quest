@@ -8,13 +8,17 @@ using Vec = System.Numerics.Vector2;
 
 namespace POE2Radar.Overlay;
 
-internal readonly record struct RenderContext(int WindowWidth, int WindowHeight,
-    POE2Radar.Core.Game.Vector3? PlayerWorld, float[]? CameraMatrix, IReadOnlyList<SelectedPath> SelectedPaths);
+internal readonly record struct RenderContext(POE2Radar.Core.Game.Vector3? PlayerWorld, float[]? CameraMatrix,
+    IReadOnlyList<(int x, int y)> Points, NavigationMode Mode, float Size, QuestIcon Icon);
 
 public sealed partial class OverlayRenderer : IDisposable
 {
     private readonly OverlayWindow _window;
-    private readonly ID2D1SolidColorBrush _bPath, _marker, _text, _gold, _caption;
+    private readonly ID2D1SolidColorBrush _text, _gold, _caption;
+    private readonly QuestArt _art;
+    private IDWriteTextLayout? _objectiveLayout;
+    private string? _objectiveText;
+    private float _objectiveWidth;
     private readonly IDWriteTextFormat _font;
     private readonly TerrainBitmap _terrain;
     private bool _visible;
@@ -23,8 +27,7 @@ public sealed partial class OverlayRenderer : IDisposable
     {
         _window = window;
         var rt = window.RenderTarget;
-        _bPath = rt.CreateSolidColorBrush(PathColor(0));
-        _marker = rt.CreateSolidColorBrush(new Color4(0.95f, 0.35f, 0.95f, 1));
+        _art = new QuestArt(rt);
         _text = rt.CreateSolidColorBrush(new Color4(1f, 1f, 1f, 1f));
         _gold = rt.CreateSolidColorBrush(new Color4(1f, 0.79f, 0.32f, 1));
         _caption = rt.CreateSolidColorBrush(new Color4(0.08f, 0.06f, 0.04f, 1));
@@ -58,11 +61,15 @@ public sealed partial class OverlayRenderer : IDisposable
         IReadOnlyList<Poe2Live.Landmark> marks, IReadOnlyList<(int x, int y)> points,
         POE2Radar.Core.Game.Vector3? world, float[]? camera, Poe2Live.TravelHighlight? highlight = null,
         string? hint = null, string? objective = null, float? experienceBarTop = null,
-        CheckpointShortcut? checkpoint = null, string? itemHint = null, IReadOnlyList<CampaignSearchArea>? searches = null)
+        CheckpointShortcut? checkpoint = null, string? itemHint = null, IReadOnlyList<CampaignSearchArea>? searches = null,
+        NavigationMode navigation = NavigationMode.Compass, int navigationSize = 100,
+        string? objectiveKey = null)
     {
         DrawnSegments = 0;
-        var ctx = new RenderContext(_window.Width, _window.Height, world, camera,
-            points.Count == 0 ? [] : [new SelectedPath(0, points)]);
+        float size = Math.Clamp(navigationSize, 50, 150) / 100f;
+        var icon = checkpoint != null ? QuestIcon.Checkpoint : QuestIcons.Resolve(objectiveKey, objective);
+        var ctx = new RenderContext(world, camera, points, navigation, size, icon);
+        if (map.IsVisible || navigation != NavigationMode.Compass || points.Count == 0) _heading = null;
         var rt = _window.RenderTarget;
         rt.BeginDraw();
         rt.Clear(OverlayWindow.ChromaKey);
@@ -91,8 +98,10 @@ public sealed partial class OverlayRenderer : IDisposable
                 foreach (var mark in marks)
                 {
                     var p = Project(mark.Center, player, center, scale);
-                    rt.FillEllipse(new Ellipse(p, 4, 4), _marker);
-                    rt.DrawText(mark.CuratedName ?? mark.Name, _font, new Rect(p.X+7,p.Y-9,p.X+250,p.Y+10),
+                    if (p.X < -270 || p.Y < -16 || p.X > _window.Width+16 || p.Y > _window.Height+16) continue;
+                    var name = mark.CuratedName ?? mark.Name;
+                    _art.Icon(QuestIcons.Resolve(null, name), p, 16*size);
+                    rt.DrawText(name, _font, new Rect(p.X+10*size,p.Y-9,250,20),
                         _text, DrawTextOptions.Clip);
                 }
                 if (searches != null)
@@ -107,13 +116,14 @@ public sealed partial class OverlayRenderer : IDisposable
                             return Project(search.Center + delta, player, center, scale);
                         }
                         for (int i = 0; i < 64; i += 2) rt.DrawLine(Edge(i), Edge(i + 1), _gold, 2f);
+                        _art.Icon(QuestIcon.Search, p - new Vec(0, 22*size), 22*size);
                         using var label = _window.DWriteFactory.CreateTextLayout(search.Label, _font, _window.Width, 24);
                         rt.DrawTextLayout(p - new Vec(label.Metrics.Width / 2, label.Metrics.Height / 2), label, _gold);
                     }
                 DrawPaths(rt, ctx, player, center, scale);
                 if (highlight == null && checkpoint is { } warp &&
                     Vec.DistanceSquared(player, new(warp.From.X, warp.From.Y)) <= 23 * 23)
-                    highlight = CheckpointHighlight(warp.To, player, center, scale, ctx.WindowWidth, ctx.WindowHeight);
+                    highlight = CheckpointHighlight(warp.To, player, center, scale, _window.Width, _window.Height);
             }
             else DrawPathsWorld(rt, ctx);
 
@@ -137,14 +147,23 @@ public sealed partial class OverlayRenderer : IDisposable
             }
             if (objective != null)
             {
-                using var label = _window.DWriteFactory.CreateTextLayout("Текущая цель · " + objective,
-                    _font, Math.Max(1, _window.Width - 32), 42);
-                float width = MathF.Ceiling(label.Metrics.Width) + 16;
-                float height = MathF.Ceiling(label.Metrics.Height) + 6;
+                float available = Math.Max(1, _window.Width - 200);
+                if (_objectiveLayout == null || objective != _objectiveText || available != _objectiveWidth)
+                {
+                    _objectiveLayout?.Dispose();
+                    _objectiveLayout = _window.DWriteFactory.CreateTextLayout(objective, _font, available, 60);
+                    _objectiveText = objective;
+                    _objectiveWidth = available;
+                }
+                var label = _objectiveLayout;
+                float height = Math.Max(35, MathF.Ceiling(label.Metrics.Height) + 18);
+                float inset = height * .84f;
+                float width = MathF.Ceiling(label.Metrics.Width) + 2*inset + 35;
                 float left = (_window.Width - width) / 2;
                 float top = ObjectiveCaptionTop(_window.Height, experienceBarTop, height);
-                rt.FillRectangle(new Rect(left, top, width, height), _caption);
-                rt.DrawTextLayout(new Vec(left + 8, top + 3), label, _gold, DrawTextOptions.Clip);
+                _art.Banner(left, top, width, height);
+                _art.Icon(icon, new Vec(left + inset + 11, top + height/2), 22);
+                rt.DrawTextLayout(new Vec(left + inset + 30, top + (height-label.Metrics.Height)/2), label, _gold, DrawTextOptions.Clip);
             }
         }
         finally { rt.EndDraw(); }
@@ -182,8 +201,8 @@ public sealed partial class OverlayRenderer : IDisposable
     public void Dispose()
     {
         _terrain.Dispose();
-        _bPath.Dispose();
-        _marker.Dispose();
+        _objectiveLayout?.Dispose();
+        _art.Dispose();
         _text.Dispose();
         _gold.Dispose();
         _caption.Dispose();

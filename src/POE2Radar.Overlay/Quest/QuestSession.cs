@@ -231,13 +231,15 @@ internal sealed class QuestSession(string config) : IQuestSession
                         settings.Tiles ? displayMarks : [], points, world ? live.PlayerWorld(player) : null,
                         camera, highlight, caption ?? (automatic && settings.Route ? guide.SearchHint : null),
                         objective, objective == null ? null : live.ReadExperienceBarTop(state, window.Height), shortcut,
-                        automatic ? guide.ItemHint : null, automatic ? guide.SearchAreas : null);
+                        automatic ? guide.ItemHint : null, automatic ? guide.SearchAreas : null,
+                        settings.Navigation, settings.NavigationSize, automatic ? guide.ObjectiveKey : null);
                     var view = map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
                     log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal,
                         automatic && map.IsVisible && guide.SearchAreas.Count > 0 ? guide.SearchAreas : null);
                 }
-                if (route.ConsumeTerrainRefresh() && live.Terrain(area) is { } refreshed)
+                if (route.ConsumeTerrainRefresh(code == "G3_17", Environment.TickCount64) &&
+                    live.Terrain(area) is { } refreshed)
                 {
                     terrain = refreshed;
                     route.Reset();
@@ -296,6 +298,8 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
     private Vec _previousPlayer;
     public CheckpointShortcut? Shortcut { get; private set; }
     private bool _canRefreshTerrain;
+    private long _chambersRetryAt;
+    private Vec _chambersRetryPosition;
 
     // A respawn can reuse the same zone and target. The first terrain snapshot
     // can still be disconnected, even though its dimensions are valid.
@@ -303,12 +307,23 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
     {
         Reset();
         _canRefreshTerrain = true;
+        _chambersRetryAt = 0;
     }
 
-    public bool ConsumeTerrainRefresh()
+    public bool ConsumeTerrainRefresh(bool chambers = false, long now = 0)
     {
-        if (!_canRefreshTerrain || NoPathReason is not ("disconnected-goal" or "disconnected-goal-window"))
-            return false;
+        if (NoPathReason is not ("disconnected-goal" or "disconnected-goal-window")) return false;
+        // In the Black Chambers both initial reads can precede the walk grid update.
+        // Allow one settled read, then only re-arm after moving a full terrain tile.
+        if (!_canRefreshTerrain)
+        {
+            if (!chambers || now < _chambersRetryAt) return false;
+            if (_chambersRetryAt == 0 && Vec.DistanceSquared(_previousPlayer, _chambersRetryPosition) < 23*23)
+                return false;
+            _chambersRetryAt = 0;
+        }
+        else if (chambers) _chambersRetryAt = now + 1500;
+        _chambersRetryPosition = _previousPlayer;
         _canRefreshTerrain = false;
         return true;
     }
