@@ -54,7 +54,7 @@ public sealed partial class CampaignGuide
             "G4_1_1" => ["ArenaBeastBoss", "AreaTransition_Animate"],
             "G4_1_2" => ["GoblinGiantBoss"],
             "G4_4_3" => ["NavaliHallsOfTheDead"],
-            "G4_4_1" => ["BoatCaptainFemale"],
+            "G4_4_1" => ["BoatCaptainFemale", "AreaTransition_Animate"],
             "G4_8a" => ["ClericArastas", "ChurchFrontDoor"],
             "G5_town" => ["Waypoint", "MultiplexPortal"],
             "G6_town" => ["HoodedMentorAct6TownStart", "AreaTransition_Animate", "Waypoint", "MultiplexPortal"],
@@ -64,6 +64,7 @@ public sealed partial class CampaignGuide
         switch (_area)
         {
             case "G1_6": _tileNames.Add("IntroArea"); break;
+            case "G4_4_1": _tileNames.Add("Sinkhole_Surface_QuarterWalkable_01"); break;
             case "G1_15": _tileNames.Add("ArenaBottom_01"); break;
             case "G2_3": _tileNames.UnionWith(["CliffBorderOuter_Transition", "GatesSubcanyonTracks_Long_1"]); break;
             case "G3_3": _tileNames.UnionWith(["RuinedThinwall_End_02", "RuinedThinwall_Tri_06", "RuinedThinwall_End_03_feature"]); break;

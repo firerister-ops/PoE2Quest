@@ -125,6 +125,7 @@ internal static class QuestIcons
             "tools" => QuestIcon.Tools,
             "letter" => QuestIcon.Letter,
             "heart" => QuestIcon.Exit, // Heart of the Tribe. The item is pickup/SacrificialHeart.
+            "eyePassage" => QuestIcon.Exit,
             "dagger" => QuestIcon.Dagger,
             "ringUna" => QuestIcon.Ring,
             "useHorn" => QuestIcon.Horn,
@@ -176,6 +177,7 @@ internal static class QuestIcons
     private static QuestIcon FromLabel(string? label)
     {
         if (label == null) return QuestIcon.Quest;
+        if (label == "Passageway") return QuestIcon.Exit;
         var landmark = label switch
         {
             "Mud Burrow" or "The Grelwood" or "The Grim Tangle" or "The Red Vale" or "Clearfell"

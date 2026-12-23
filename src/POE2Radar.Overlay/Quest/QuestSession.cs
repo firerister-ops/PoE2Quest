@@ -72,7 +72,8 @@ internal sealed class QuestSession(string config) : IQuestSession
         if (slot == 0) throw new InvalidOperationException(error);
         var live = new Poe2Live(reader, slot);
         var guide = new CampaignGuide(Path.Combine(config, "campaign"), game.StartTime.ToUniversalTime().Ticks) { ProgressError = log.Error };
-        live.CustomLandmarkMatch = path => guide.WantsTile(path) ? "" : null;
+        live.CustomLandmarkMatch = path => !guide.WantsTile(path) ? null :
+            Path.GetFileNameWithoutExtension(path) == "Sinkhole_Surface_QuarterWalkable_01" ? "Passageway" : "";
         using var window = OverlayWindow.Create();
         using var renderer = new OverlayRenderer(window);
         using var route = new QuestRoute(log);

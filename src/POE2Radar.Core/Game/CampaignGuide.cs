@@ -694,6 +694,18 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return _current?.Id;
         }
+        // The surface and the spiral share an area ID but have no walkable link.
+        // Once inside, the surface tile is unreachable even if its transition is cached.
+        if (_area == "G4_4_1" && !Known("G4_4_2") &&
+            FloorGoal(player, marks, entities, terrain) is { } passage)
+        {
+            _current = passage;
+            _pendingTransition = null;
+            _nearby = null;
+            ObjectiveText = passage.Rule.Hint;
+            SaveProgress();
+            return passage.Id;
+        }
         var result = NextGoal(player, marks, entities);
         string? unresolvedGate = null;
         if (_area == "G1_15" && !_passed.Contains("count") && (_current == null || _current.Rule.Key == "count"))

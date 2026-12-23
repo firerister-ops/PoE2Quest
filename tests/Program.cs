@@ -12,6 +12,26 @@ static void Check(bool ok, string detail)
 
 TrackerChecks.Run(Check);
 {
+    var eye = new CampaignGuide();
+    eye.Enter("G4_4_1", 42);
+    var entry = Tile("Sinkhole_Surface_QuarterWalkable_01",100,"Passageway") with { Footprint = new(70,80,80,60) };
+    var hall = Tile("halls",500,"Hall of the dead");
+    var marksEye = new[] {entry,hall};
+    var gridEye = new byte[600*150];
+    for (int x=10;x<560;x++) if(x!=200) gridEye[600*100+x]=1;
+    var landEye = new Poe2Live.TerrainData(gridEye,600,150);
+    var doorEye = new Poe2Live.EntityDot { Id=53,Grid=new(134,100),Metadata="Metadata/MiscellaneousObjects/AreaTransition_Animate",CanTarget=true };
+    Check(eye.WantsTile(entry.Path) && eye.WantsEntity(doorEye.Metadata),"Eye reads passage and surface");
+    Check(eye.Next(new(20,100),marksEye,[],landEye) is { } approachEye &&
+        eye.StaticTarget(approachEye)==entry.Center,"Eye approaches passage before transition loads");
+    Check(eye.Next(new(80,100),marksEye,[doorEye],landEye)=="e:53" &&
+        eye.ObjectiveText=="Войдите в проход","Eye targets actual Passageway");
+    Check(eye.Next(new(90,100),marksEye,[],landEye)=="e:53" && eye.StaticTarget("e:53")==doorEye.Grid,
+        "Eye keeps observed passage during entity gap");
+    Check(eye.Next(new(300,100),marksEye,[doorEye],landEye)=="t:"+hall.Key,
+        "Eye ignores old passage after same-area crossing");
+}
+{
     var mine = new CampaignGuide();
     mine.Enter("G4_1_2", 4);
     var cage = Npc("KaruiElderCage",77) with { Metadata="Metadata/Terrain/Gallows/Act4/4_1_2/Objects/KaruiElderCage",

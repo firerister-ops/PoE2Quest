@@ -30,7 +30,11 @@ public sealed partial class CampaignGuide
             _floorExit = null;
             foreach (var mark in marks)
             {
-                var (key, hint) = _area == "G3_12" ? mark switch
+                var (key, hint) = _area == "G4_4_1" ? mark switch
+                {
+                    { Name: "Sinkhole_Surface_QuarterWalkable_01" } => ("eyePassage", "Войдите в проход"),
+                    _ => ("", "")
+                } : _area == "G3_12" ? mark switch
                 {
                     { CuratedName: "Stairs Up" } => ("kopecStairs", KopecAscent),
                     { Name: "ZigguratArena_Flip" } => ("kopec", "Победите Кецули"),
@@ -67,6 +71,7 @@ public sealed partial class CampaignGuide
                         "e:" + a.Id, a.Grid, a.Id);
         }
         return new(new(_area, _area, TravelStage, [], exit.Key, "entity", "", exit.Hint),
+            _area == "G4_4_1" ? $"passage:{exit.Tile.Key}" :
             _area == "G3_12" ? $"kopec:{exit.Tile.Key}" : $"manor:{exit.Tile.Key}", exit.Approach);
     }
 
