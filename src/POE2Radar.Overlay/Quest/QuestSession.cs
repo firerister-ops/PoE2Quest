@@ -79,6 +79,7 @@ internal sealed class QuestSession(string config) : IQuestSession
         using var route = new QuestRoute(log);
         RiverbankApproach? river = null;
         string? prisonLeg = null;
+        string? excavationLeg = null;
         long prisonRefreshAt = 0;
         var hotkey = new RouteHotkey();
         var flaskHotkey = new RouteHotkey();
@@ -142,6 +143,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     terrain = null;
                     river = null;
                     prisonLeg = null;
+                    excavationLeg = null;
                     _manual = null;
                     previousMarks = null;
                     live.InvalidateLandmarks();
@@ -225,6 +227,15 @@ internal sealed class QuestSession(string config) : IQuestSession
                 }
                 if (goal == null && automatic && id != null && guide.StaticTarget(id) is Vec anchor)
                     goal = new(id, guide.ObjectiveKey!, anchor);
+                // The arena barrier can still be closed in the terrain captured on landing.
+                // Refresh once after Torvian and again when the real exit replaces its tile.
+                if (automatic && settings.Route && code == "G4_8b" && guide.ObjectiveKey == "excavation" &&
+                    goal != null && excavationLeg != goal.Id)
+                {
+                    excavationLeg = goal.Id;
+                    terrain = live.Terrain(area) ?? terrain;
+                    route.BeginVisit();
+                }
                 log.Goal(manual != null ? "manual" : automatic ? guide.ObjectiveKey : null);
                 var points = route.Advance(grid, settings.Route ? goal : null, terrain,
                     automatic ? guide.Checkpoints : null);
@@ -285,7 +296,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal,
                         automatic && map.IsVisible && guide.SearchAreas.Count > 0 ? guide.SearchAreas : null, renderer.CornerSegments);
                 }
-                if (route.ConsumeTerrainRefresh(code is "G3_17" or "G4_5_2", Environment.TickCount64) &&
+                if (route.ConsumeTerrainRefresh(code is "G3_17" or "G4_5_2" || code == "G4_8b" && guide.ObjectiveKey == "excavation", Environment.TickCount64) &&
                     live.Terrain(area) is { } refreshed)
                 {
                     terrain = refreshed;
@@ -504,8 +515,17 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
         if (!_tracker.ReplanInFlight && _tracker.ShouldReplan(player, leg))
         {
             _tracker.MarkReplanRequested(player);
+            // Only approximate landmark centres get a wider search. Preserve
+            // precise entity, river, prison door and corrected bell positions.
+            int radius = 0;
+            if (goal.Tile is { } tile && tile.Center == goal.Grid)
+            {
+                if (tile.Footprint is { } bounds)
+                    radius = Math.Max(46, Math.Max(bounds.Width, bounds.Height) / 2 + 23);
+                if (tile.Name == "TwilightExit_03") radius = Math.Max(radius, 138);
+            }
             _planner.Enqueue(new(request, terrain, ((int)player.X, (int)player.Y), ((int)goal.Grid.X, (int)goal.Grid.Y),
-                checkpoints, goal.Tile?.Name == "PrisonerArena01"));
+                checkpoints, goal.Tile?.Name == "PrisonerArena01", radius));
         }
         var points = _tracker.CurrentPoints;
         // Maintain discards a nonempty route if the next segment crosses a wall.

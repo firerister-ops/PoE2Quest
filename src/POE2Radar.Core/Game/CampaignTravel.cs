@@ -62,6 +62,8 @@ public sealed partial class CampaignGuide
             "G6_6_2" => ["DoryaniEndgameTransition", "AreaTransitionEndgameTown"],
             _ => []
         };
+        if (_rules.Any(r => DestinationTile(r.Key)) && !_travelNames.Contains("AreaTransition_Animate"))
+            _travelNames = [.. _travelNames, "AreaTransition_Animate"];
         switch (_area)
         {
             case "G1_6": _tileNames.Add("IntroArea"); break;

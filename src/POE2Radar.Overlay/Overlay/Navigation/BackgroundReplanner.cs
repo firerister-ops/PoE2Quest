@@ -23,7 +23,7 @@ public sealed class BackgroundReplanner : IDisposable
     /// snapshotted (immutable) terrain grid.</summary>
     public readonly record struct Request(
         string TargetId, Poe2Live.TerrainData Terrain, (int x, int y) Start, (int x, int y) Goal,
-        IReadOnlyList<CampaignCheckpoint>? Checkpoints = null, bool PrisonApproach = false);
+        IReadOnlyList<CampaignCheckpoint>? Checkpoints = null, bool PrisonApproach = false, int TileRadius = 0);
 
     /// <summary>A finished route: the smoothed waypoints for <paramref name="TargetId"/> toward
     /// <paramref name="Goal"/>.</summary>
@@ -101,7 +101,7 @@ public sealed class BackgroundReplanner : IDisposable
                 try
                 {
                     var (waypoints, shortcut, failure) = CheckpointPath.Plan(_planner, req.Terrain, req.Start,
-                        req.Goal, req.Checkpoints, req.PrisonApproach);
+                        req.Goal, req.Checkpoints, req.PrisonApproach, req.TileRadius);
                     var destination = shortcut is { } warp ? (warp.From.ApproachX, warp.From.ApproachY) : req.Goal;
                     _results.Enqueue(new Result(req.TargetId, (destination.Item1, destination.Item2), waypoints,
                         NoPathReason: failure, Shortcut: shortcut));

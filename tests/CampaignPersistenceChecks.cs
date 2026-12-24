@@ -925,6 +925,22 @@ static class CampaignPersistenceChecks
                 "Arastas: reaching Torvian does not prove death");
             churchBattle.ObserveQuestStep("The Search","Enter the Excavation");
             check(churchBattle.Next(here,arastasMarks,[])=="t:"+arastasMarks[1].Key,"Arastas: exit after Torvian");
+            var digTile = Tile("TwilightExit_03",2093) with {Center=new(2093,1265)};
+            var torvianGate = Dot("AreaTransition_Animate",71,2087) with {Grid=new(2087,1124)};
+            var digGate = torvianGate with {Id=72,Grid=new(2097,1300)};
+            var priorGate = torvianGate with {Id=73,Grid=new(2070,931)};
+            var torvianStart = new V(2103,1025);
+            check(churchBattle.WantsEntity(digGate.Metadata) &&
+                churchBattle.Next(torvianStart,[digTile],[priorGate,torvianGate])=="t:"+digTile.Key &&
+                churchBattle.Next(torvianStart,[digTile],[torvianGate,digGate,priorGate])=="e:72" &&
+                churchBattle.Next(torvianStart,[digTile],[])=="e:72" &&
+                churchBattle.StaticTarget("e:72")==digGate.Grid,"Arastas: recorded excavation gate beats both arena transitions");
+            var tileGuide = Forest("G5_9",101,"TileExit");
+            var estatesTile = Tile("EstatesEntrance_01",320) with {Footprint=new(280,70,100,65)};
+            var estatesExit = Dot("AreaTransition_Animate",77,356);
+            check(tileGuide.Next(here,[estatesTile],[Dot("AreaTransition_Animate",76,265)])=="t:"+estatesTile.Key &&
+                tileGuide.Next(here,[estatesTile],[estatesExit])=="e:77" &&
+                tileGuide.Next(here,[estatesTile],[])=="e:77","tile approach: refine only within destination footprint");
             var noTracker = Forest("G4_8b",15,"NoChurchTracker");
             check(noTracker.Next(here,arastasMarks,[segment,attacker])=="e:49" &&
                 noTracker.Next(here,arastasMarks,[attacker])=="e:50" &&

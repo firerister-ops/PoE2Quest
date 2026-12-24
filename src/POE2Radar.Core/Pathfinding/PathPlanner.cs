@@ -29,7 +29,7 @@ public sealed class PathPlanner
     /// </summary>
     public IReadOnlyList<(int x, int y)> Plan(
         Poe2Live.TerrainData terrain, (int x, int y) start, (int x, int y) goal,
-        int maxNodes = 1_000_000, bool allowPartial = false)
+        int maxNodes = 1_000_000, bool allowPartial = false, int tileRadius = 0)
     {
         if (terrain.Width <= 0 || terrain.Height <= 0)
         {
@@ -50,7 +50,7 @@ public sealed class PathPlanner
             new PathCell(start.x, start.y),
             new PathCell(goal.x, goal.y),
             maxNodes,
-            flatCost: true, allowPartial: allowPartial);
+            flatCost: true, allowPartial: allowPartial, tileRadius: tileRadius);
 
         LastFailure = _astar.LastFailure;
         if (!path.Found || path.Cells.Count == 0) return Array.Empty<(int, int)>();

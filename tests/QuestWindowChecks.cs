@@ -431,6 +431,28 @@ internal static class QuestWindowChecks
             "distinguish missing terrain");
         await Until(() => route.Advance(player,objective,grid).Count > 0);
         Check(route.State == "ready" && route.EndGap == 0, "route result includes exact endpoint");
+        var excavationTile = new Poe2Live.Landmark("TwilightExit_03","TwilightExit_03.tdt",new(150,10),30);
+        var excavationGoal = QuestSession.Resolve("t:"+excavationTile.Key,[excavationTile],[]);
+        var cliff = new Poe2Live.TerrainData(new byte[180*24],180,24);
+        for(int y=0;y<24;y++) Array.Fill(cliff.Walkable,(byte)1,y*180,100);
+        route.BeginVisit();
+        await Until(() => route.Advance(player,excavationGoal,cliff).Count>0);
+        Check(route.State=="ready" && route.EndGap>=51,"excavation: walk to accessible edge of blocked goal window");
+        route.BeginVisit();
+        var digGate = new Objective("e:72","Раскопки",new(90,10));
+        await Until(() => route.Advance(player,digGate,cliff).Count>0);
+        Check(route.EndGap==0,"excavation: switch from approach to exact gate");
+        var estates = new Poe2Live.Landmark("EstatesEntrance_01","EstatesEntrance_01.tdt",new(150,10),20)
+            { Footprint = new(99,0,102,24) };
+        route.BeginVisit();
+        var estatesGoal = QuestSession.Resolve("t:"+estates.Key,[estates],[]);
+        await Until(() => route.Advance(player,estatesGoal,cliff).Count>0);
+        Check(route.EndGap==51,"tile approach: reachable point beyond the old window");
+        var island = new Poe2Live.TerrainData((byte[])cliff.Walkable.Clone(),180,24);
+        island.Walkable[10*180+150]=1;
+        route.BeginVisit();
+        await Until(() => route.Advance(player,estatesGoal,island).Count>0);
+        Check(route.EndGap==51,"tile approach: ignore disconnected centre and stay on reachable side");
         route.Reset();
         var blocked = new Poe2Live.TerrainData(new byte[64*64], 64, 64);
         await Until(() => { route.Advance(player, objective, blocked); return route.State == "no-path"; });

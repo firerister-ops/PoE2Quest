@@ -747,7 +747,12 @@ public sealed partial class CampaignGuide
             _current = gate;
             result = gate?.Id;
         }
-        else if (_current?.Rule.Key is "huntingExit" or "freythorn" or "farm" or "templar" or "den" or "cradle" or "square" &&
+        else if (_current is { } landmark && DestinationTile(landmark.Rule.Key) && TileExit(landmark, marks) is { } observed)
+        {
+            _current = observed;
+            result = observed.Id;
+        }
+        else if (_current?.Rule.Key is "huntingExit" or "freythorn" or "farm" or "templar" or "den" or "cradle" or "square" or "excavation" &&
             RefineExit(player, _current) is { } precise)
         {
             _current = precise;

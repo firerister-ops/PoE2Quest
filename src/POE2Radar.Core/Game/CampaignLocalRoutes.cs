@@ -4,6 +4,35 @@ namespace POE2Radar.Core.Game;
 
 public sealed partial class CampaignGuide
 {
+    // Some cross-area rules are bosses or hand-ins. Only destination landmarks
+    // should be replaced by an animated transition in the same footprint.
+    private static bool DestinationTile(string key) => key is
+        "woods" or "spikes" or "roots" or "cemetery" or "draven" or "asinia" or "village" or "manor"
+        or "mine" or "gates" or "pits" or "lost" or "shrines" or "grotto" or "mourning" or "spires"
+        or "ziggurat" or "barrens" or "waterways" or "wetlands" or "machine" or "sanctum" or "apex"
+        or "aggorat" or "chambers" or "caverns" or "prison" or "excavation" or "heart" or "hallowed"
+        or "gardens" or "estates" or "procession" or "terraces" or "domain" or "nexus";
+
+    private Goal? TileExit(Goal selected, IReadOnlyList<Poe2Live.Landmark> marks)
+    {
+        if (selected.Rule.Selector == "entity") return null;
+        foreach (var m in marks)
+        {
+            if (m.Center != selected.Grid || m.Footprint is not { } bounds || !TileMatches(selected.Rule, m)) continue;
+            Anchor? gate = null;
+            foreach (var a in _anchors.Values)
+            {
+                if (a.Name != "AreaTransition_Animate" || !bounds.Contains(a.Grid)) continue;
+                if (gate != null) return null;
+                gate = a;
+            }
+            if (gate is { } exit)
+                return new(selected.Rule with { Stage = TravelStage, Selector = "entity", Match = exit.Name },
+                    "e:" + exit.Id, exit.Grid, exit.Id);
+        }
+        return null;
+    }
+
     // A tile identifies the correct branch. A nearby observed transition gives the exact end.
     private Goal? RefineExit(Vec player, Goal selected)
     {
@@ -13,7 +42,7 @@ public sealed partial class CampaignGuide
             .OrderBy(a => Vec.DistanceSquared(a.Grid, selected.Grid)).Take(2).ToArray();
         if (matches.Length != 1) return null;
         // Freythorn round trips can span the whole zone once the gate is identified.
-        if (selected.Rule.Key is not ("freythorn" or "freythornExit") &&
+        if (selected.Rule.Key is not ("freythorn" or "freythornExit" or "excavation") &&
             Vec.Distance(player, matches[0].Grid) > 10 * 23) return null;
         var exit = matches[0];
         return new(selected.Rule with { Stage = TravelStage, Selector = "entity", Match = exit.Name },

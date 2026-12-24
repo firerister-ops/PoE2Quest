@@ -68,7 +68,7 @@ public sealed class AStar
     /// </summary>
     public Path FindPath(
         ICellReader pf, PathCell start, PathCell goal,
-        int maxNodes = 200_000, bool flatCost = false, bool allowPartial = false)
+        int maxNodes = 200_000, bool flatCost = false, bool allowPartial = false, int tileRadius = 0)
     {
         LastFailure = null;
         if (pf.Width != _width || pf.Height != _height)
@@ -82,9 +82,12 @@ public sealed class AStar
         if (pf.Read(sx, sy) == 0) return Failed("blocked-start");
 
         int minimumDistance = int.MaxValue;
+        // A blocked landmark can be farther than 32 cells from the path.
+        // Bound the approach search before expanding the entire reachable area.
+        int radius = Math.Max(32, tileRadius);
         if (blockedGoal)
-            for (int y = Math.Max(0, gy-32); y <= Math.Min(_height-1, gy+32); y++)
-                for (int x = Math.Max(0, gx-32); x <= Math.Min(_width-1, gx+32); x++)
+            for (int y = Math.Max(0, gy-radius); y <= Math.Min(_height-1, gy+radius); y++)
+                for (int x = Math.Max(0, gx-radius); x <= Math.Min(_width-1, gx+radius); x++)
                     if (pf.Read(x,y) != 0)
                         minimumDistance = Math.Min(minimumDistance, (x-gx)*(x-gx)+(y-gy)*(y-gy));
         if (minimumDistance == int.MaxValue && blockedGoal && !allowPartial) return Failed("blocked-goal-window");
@@ -122,7 +125,7 @@ public sealed class AStar
             var currentG = _gScore[currentIdx];
             // A closed door can separate a walkable target from the current room.
             // Only callers requesting an approach may use the nearest reachable cell.
-            if (allowPartial || (blockedGoal && Math.Abs(cx-gx) <= 32 && Math.Abs(cy-gy) <= 32))
+            if (allowPartial || ((blockedGoal || tileRadius > 0) && Math.Abs(cx-gx) <= radius && Math.Abs(cy-gy) <= radius))
             {
                 int dist = (cx-gx)*(cx-gx)+(cy-gy)*(cy-gy);
                 if (dist < bestDistance) { bestDistance = dist; bestIdx = currentIdx; }
