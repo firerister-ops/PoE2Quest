@@ -271,7 +271,7 @@ public sealed partial class CampaignGuide
             new(Supply, 5, "Search for the blockage", "Найдите причину засора", "findBlockage", "Найдите засор у водяного колеса"),
             new(Supply, 6, "Destroy the Roach Nests", "Уничтожьте тараканьи гнёзда", "nests", "Уничтожьте гнёзда на колесе", "SewerCockroachNest"),
             new(Supply, 7, "Speak to Elwynian", "Поговорите с Эльвиниен", "returnVial",
-                "Вернитесь к Эльвиниен за флаконом", Home: "Эльвиниен")],
+                null)],
         ["G5_town"] = [
             new(Siege, 10, "Follow Cedrus", "Следуйте за Седрусом", "followCedrus", "Следуйте за Седрусом", "CedrusTownIntro"),
             new(Siege, 11, "Speak to Cedrus", "Поговорите с Седрусом", "introCedrus", "Поговорите с Седрусом", "CedrusTownIntro"),
@@ -425,8 +425,21 @@ public sealed partial class CampaignGuide
             if (s.Key == "afterNero" && _step?.Key != "fightNero" && !_legs.Contains(Defeated)) continue;
             if (_area == "G5_5" && (s.Quest == "Dear Veronica" && Known("G5_6") ||
                 s.Quest == Siege && _step?.Quest == "Dear Veronica" && !Known("G5_6"))) return true;
+            if (_area == "G5_3_1" && s.Quest == Supply && (s.Key == "returnVial" || _passed.Contains("cisternWheelCleared")))
+            {
+                if (_passed.Add("cisternWheelCleared"))
+                {
+                    if (_step is { Quest: Supply } wheel)
+                    {
+                        _legs.Remove(StagePrefix + wheel.Key);
+                        _step = null;
+                    }
+                    SaveProgress();
+                }
+                return true;
+            }
             if (_area == "G5_3_1" && (s.Quest == Supply && _step?.Key is "vermin" or "plaza" ||
-                s.Key == "findPlaza" && _step?.Key is "findWheel" or "findBlockage" or "nests" or "returnVial")) return true;
+                s.Key == "findPlaza" && _step?.Key is "findWheel" or "findBlockage" or "nests")) return true;
             if (s.Key is "toHalani" or "townRisu" && (Known("risuTalked") || Known("G2_2"))) return true;
             // The same Asala instruction occurs before and after the horn and Tor Gul.
             if (s.Key is "closedAsala" or "afterStormFight" or "afterHorn" or "beforeDreadnought")
@@ -540,7 +553,9 @@ public sealed partial class CampaignGuide
         || NameMatches(name, "TitanValley_Switch2") || NameMatches(name, "TitanValley_Switch3");
 
     private Step? ActiveStage => _step == null && _area == "G5_1" && !Known("G5_town") && !_passed.Contains("odyg")
-        ? HarbourRescue : _step == null && _area == "G2_10_2" && _passed.Contains("rudja")
+        ? HarbourRescue : _step == null && _area == "G5_town" && _passed.Contains("cisternWheelCleared") &&
+        !RewardObserved("vial") && !Known("supplyClosed") ? Stages["G5_town"].First(s => s.Key == "talkVial")
+        : _step == null && _area == "G2_10_2" && _passed.Contains("rudja")
         && !Known("risuReady") && !Known("G2_2") ? RescueRisu : TrackedStageActive ? _step : null;
 
     private bool TrackedStageActive => _step is { Hint: not null } s &&

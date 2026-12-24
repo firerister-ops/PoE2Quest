@@ -578,7 +578,7 @@ public sealed partial class CampaignGuide
                 var initial = _area switch
                 {
                     "G5_5" => Known("G5_6") ? "findPantheon" : "grandArena",
-                    "G5_3_1" => Known("vial") ? "findPlaza" : "nests",
+                    "G5_3_1" => Known("vial") || Known("cisternWheelCleared") ? "findPlaza" : "nests",
                     "G5_6" => "findThrax",
                     _ => "findCistern"
                 };
