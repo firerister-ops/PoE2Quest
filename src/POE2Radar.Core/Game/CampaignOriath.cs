@@ -93,7 +93,7 @@ public sealed partial class CampaignGuide
         return area switch
         {
             "G5_2" when exit && (Has("Cistern") || Has("Exit")) => "cistern",
-            "G5_3_1" when Has("Wheel") || Has("RoachNest") => "nests",
+            "G5_3_1" when name.Equals("waterwheel_landmark", StringComparison.OrdinalIgnoreCase) => "nests",
             "G5_3_1" when Has("Boss") || Has("RatKing") => "vermin",
             "G5_3_1" when exit && (Has("Plaza") || Has("Exit")) => "plaza",
             "G5_5" when exit && Has("Arena") => "grandArena",
@@ -110,7 +110,7 @@ public sealed partial class CampaignGuide
         string feature = s.Key switch
         {
             "findCistern" => "cistern", "afterVermin" => "plaza", "findPantheon" => "pantheon",
-            "enterGrandArena" => "grandArena", "findThrax" => "thrax", "findPlaza" => "vermin", _ => s.Key
+            "findWheel" or "findBlockage" => "nests", "enterGrandArena" => "grandArena", "findThrax" => "thrax", "findPlaza" => "vermin", _ => s.Key
         };
         var matches = marks.Where(m => OriathFeature(_area, m.Name) == feature).Take(2).ToArray();
         if (matches.Length == 0 && s.Key == "findPlaza")

@@ -267,7 +267,9 @@ public sealed partial class CampaignGuide
             new(Siege, 17, "Defeat the Vermin Lord", "Победите Повелителя грызунов", "vermin", "Победите Повелителя грызунов", "RatKing"),
             new(Siege, 18, "Find the entrance to the Plaza of Patrons", "Найдите вход на Площадь покровителей", "afterVermin", "Найдите проход на площадь Покровителей"),
             new(Siege, 19, "Enter the Plaza of Patrons", "Войдите на Площадь покровителей", "plaza", "Войдите на площадь Покровителей"),
-            new(Supply, 6, "Destroy the Roach Nests", "Уничтожьте тараканьи гнёзда", "nests", "Уничтожьте гнёзда на колесе", "RoachNest|RoachNestQuest"),
+            new(Supply, 4, "Explore the Cisterns", "Осмотрите Водохранилища", "findWheel", "Найдите водяное колесо"),
+            new(Supply, 5, "Search for the blockage", "Найдите причину засора", "findBlockage", "Найдите засор у водяного колеса"),
+            new(Supply, 6, "Destroy the Roach Nests", "Уничтожьте тараканьи гнёзда", "nests", "Уничтожьте гнёзда на колесе", "SewerCockroachNest"),
             new(Supply, 7, "Speak to Elwynian", "Поговорите с Эльвиниен", "returnVial",
                 "Вернитесь к Эльвиниен за флаконом", Home: "Эльвиниен")],
         ["G5_town"] = [
@@ -391,6 +393,13 @@ public sealed partial class CampaignGuide
         if (!Stages.TryGetValue(_area, out var choices)) return false;
         if (_area == "G5_town" && title == Siege && objective is "Travel to Slums of Theopolis" or "Travel to the Slums of Theopolis" or "Отправляйтесь в Трущобы Теополиса")
             objective = "Enter the Slums of Theopolis";
+        if (_area == "G5_3_1" && title == Supply)
+            objective = objective switch
+            {
+                "Travel to The Hideaway" or "Travel to the Hideaway" or "Отправляйтесь в Укрытие" => "Speak to Elwynian",
+                "Destroy the Roach Nests on the Waterwheel" => "Destroy the Roach Nests",
+                _ => objective
+            };
         if (choices == ArastasSteps)
             objective = objective.TrimEnd('.') switch
             {
@@ -417,7 +426,7 @@ public sealed partial class CampaignGuide
             if (_area == "G5_5" && (s.Quest == "Dear Veronica" && Known("G5_6") ||
                 s.Quest == Siege && _step?.Quest == "Dear Veronica" && !Known("G5_6"))) return true;
             if (_area == "G5_3_1" && (s.Quest == Supply && _step?.Key is "vermin" or "plaza" ||
-                s.Key == "findPlaza" && _step?.Key is "nests" or "returnVial")) return true;
+                s.Key == "findPlaza" && _step?.Key is "findWheel" or "findBlockage" or "nests" or "returnVial")) return true;
             if (s.Key is "toHalani" or "townRisu" && (Known("risuTalked") || Known("G2_2"))) return true;
             // The same Asala instruction occurs before and after the horn and Tor Gul.
             if (s.Key is "closedAsala" or "afterStormFight" or "afterHorn" or "beforeDreadnought")
