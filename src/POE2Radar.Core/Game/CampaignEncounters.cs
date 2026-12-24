@@ -37,6 +37,72 @@ public sealed partial class CampaignGuide
     private string? _druidArena;
     internal static bool IsDruid(string metadata) => NameMatches(metadata, Druid);
     private const string Rector = "HeadmasteroftheNine";
+    private static int TavakaiPhase(string metadata) =>
+        NameMatches(metadata, "KaruiCaptainBoss") ? 1 :
+        NameMatches(metadata, "KaruiCaptainBoss_2") ? 2 :
+        NameMatches(metadata, "KaruiCaptainBoss_3") ? 3 : 0;
+
+    private Goal? TavakaiGoal(Vec player, IReadOnlyList<Poe2Live.Landmark> marks,
+        IReadOnlyList<Dot> entities, Poe2Live.TerrainData? terrain)
+    {
+        const string second = "local/tavakai2", third = "local/tavakai3";
+        int phase = _legs.Contains(third) ? 3 : _legs.Contains(second) ? 2 : 1;
+        int previous = phase;
+        Dot? live = null;
+        bool defeated = false, hallCleared = false;
+        // The previous form remains alive in the recording while its successor moves.
+        foreach (var e in entities)
+        {
+            int form = TavakaiPhase(e.Metadata);
+            if (form < phase || !e.HasLife) continue;
+            if (form == 1 && e.HpCur == 0) hallCleared = true;
+            if (form == 3 && e.HpCur == 0) { defeated = true; continue; }
+            if (!e.IsAlive || e.Grid == Vec.Zero) continue;
+            phase = form;
+            live = e;
+        }
+        if (defeated && !(phase == 3 && live != null))
+        {
+            _passed.Add("tribe");
+            _current = null;
+            return null;
+        }
+        if (hallCleared && live == null && phase == 1) phase = 2;
+        if (phase > previous) _legs.Add(phase == 3 ? third : second);
+        var rule = new Rule(_area, _area, TravelStage, [], "tribe", "entity", "", "Победите Тавакаи");
+        if (live is { } boss) return new(rule, "e:" + boss.Id, boss.Grid, boss.Id);
+        if (phase == previous && _current is { Rule.Key: "tribe" } last && last.Rule.Stage == TravelStage)
+            return last.EntityId == 0 ? last : last with { Id = "last/tribe", EntityId = 0 };
+        foreach (var mark in marks)
+        {
+            if (mark is not { Name: "ArenaCombined_01", Footprint: { } b }) continue;
+            bool horizontal = b.Width > b.Height;
+            int length = Math.Max(b.Width,b.Height), width = Math.Min(b.Width,b.Height);
+            if (length != 36*23 || width != 18*23) continue;
+            // Recorded footprint starts at (2829,690). Hall (3034,897), far end (3501,875).
+            var axis = horizontal ? Vec.UnitX : Vec.UnitY;
+            var across = horizontal ? Vec.UnitY : Vec.UnitX;
+            var origin = new Vec(b.Left,b.Top);
+            int Openings(int edge, int outside)
+            {
+                if (terrain == null) return 0;
+                int count = 0;
+                for (int i=0; i<width; ++i)
+                {
+                    var row = origin + across*i;
+                    int a = Cell(row + axis*edge,terrain.Width,terrain.Height);
+                    int z = Cell(row + axis*outside,terrain.Width,terrain.Height);
+                    if (a >= 0 && z >= 0 && terrain.Walkable[a]!=0 && terrain.Walkable[z]!=0) count++;
+                }
+                return count;
+            }
+            int low = Openings(0,-1), high = Openings(length-1,length);
+            bool reverse = high > low || high == low && Vec.Dot(player-origin,axis) > length/2;
+            int offset = phase == 1 ? 205 : 672;
+            return new(rule, "tribe/arena", origin + axis*(reverse ? length-offset : offset) + across*(width/2));
+        }
+        return null;
+    }
     private const string Fighting = "local/fighting", Defeated = "local/defeated";
     private Encounter? _encounter;
     private const string LeitisNpc = "ExecutionerFemaleNPC";

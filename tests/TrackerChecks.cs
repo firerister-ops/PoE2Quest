@@ -95,6 +95,16 @@ internal static class TrackerChecks
             ];
             var passives = CampaignPassiveRewards.Collect(observed)!;
             var giftGuide = Load("navali-gift","G4_4_1");
+            var chase = Load("tavakai-chase","G4_11_2",31);
+            var hallBoss = Dot("KaruiCaptainBoss@53",900,205) with { HpCur=145588, HpMax=304036 };
+            var retreatBoss = Dot("KaruiCaptainBoss_2",901,672) with { HpCur=202391, HpMax=202391 };
+            var combinedArena = Tile("ArenaCombined_01",414) with { Footprint = new(0,0,828,414), CuratedName="Boss" };
+            chase.Next(here,[combinedArena],[hallBoss,retreatBoss]);
+            chase = Load("tavakai-chase","G4_11_2",31);
+            check(chase.Next(here,[combinedArena],[hallBoss]) is { } farId &&
+                chase.StaticTarget(farId)==new V(672,207), "Tavakai restart keeps the retreat despite stale hall form");
+            chase.Enter("G4_11_2",32);
+            check(chase.Next(here,[combinedArena],[hallBoss])=="e:900", "Tavakai fresh instance starts in the hall");
             var silentHall = Tile("SudokuArena_03",390) with { CuratedName="Pay respects at end" };
             var hallExit = Tile("Hall of the dead",500);
             giftGuide.ObserveCampaignRewards(passives);

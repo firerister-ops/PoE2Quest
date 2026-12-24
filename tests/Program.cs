@@ -12,6 +12,44 @@ static void Check(bool ok, string detail)
 
 TrackerChecks.Run(Check);
 {
+    var fight = new CampaignGuide();
+    fight.Enter("G4_11_2",1);
+    var arena = Tile("ArenaCombined_01",3243,"Boss") with
+        { Center = new(3243,897), Footprint = new(2829,690,828,414) };
+    var startHall = new V(2710,895);
+    var first = Npc("KaruiCaptainBoss@53",900) with { Grid=new(3034,897), HpCur=304036, HpMax=304036 };
+    var runner = Npc("KaruiCaptainBoss_2",901) with { Grid=new(3120,897), HpCur=202391, HpMax=202391 };
+    var lastForm = Npc("KaruiCaptainBoss_3",902) with { Grid=new(3501,875), HpCur=28948, HpMax=304036 };
+    Check(fight.UsesEntities && fight.WantsEntity(first.Metadata) && fight.WantsEntity(runner.Metadata) &&
+        fight.WantsEntity(lastForm.Metadata) && !fight.WantsEntity(first.Metadata.Replace("@53","GodTotem")),
+        "Tavakai reads three campaign forms and excludes totems");
+    Check(fight.Next(startHall,[arena],[]) is { } approach && fight.StaticTarget(approach)==first.Grid &&
+        fight.Next(startHall,[arena],[first])=="e:900" &&
+        fight.Next(first.Grid,[arena],[])=="last/tribe" && fight.StaticTarget("last/tribe")==first.Grid,
+        "Tavakai first form stays in the hall across missing frames");
+    Check(fight.Next(first.Grid,[arena],[runner,first])=="e:901" &&
+        fight.Next(first.Grid,[arena],[first,runner with {Grid=new(3491,895)}])=="e:901" &&
+        fight.Next(first.Grid,[arena],[first])=="last/tribe" && fight.StaticTarget("last/tribe")==new V(3491,895),
+        "Tavakai follows retreat to far end despite stale first form");
+    Check(fight.Next(first.Grid,[arena],[lastForm,runner,first])=="e:902" &&
+        fight.Next(first.Grid,[arena],[runner])=="last/tribe" && fight.StaticTarget("last/tribe")==lastForm.Grid &&
+        fight.TravelCue()==null, "Tavakai third form wins during overlap");
+    fight.Next(lastForm.Grid,[arena],[first,runner,lastForm with {HpCur=0}]);
+    Check(fight.TravelCue() is { Area:null, Label:"В город · Кингсмарш" }, "Tavakai only final death permits return");
+    foreach (bool vertical in new[]{false,true})
+    foreach (bool reverse in new[]{false,true})
+    {
+        var rotated = new CampaignGuide();
+        rotated.Enter("G4_11_2",2);
+        var room = arena with { Footprint = vertical ? new(0,0,414,828) : new(0,0,828,414) };
+        V At(int i) => vertical ? new(207,reverse ? 828-i : i) : new(reverse ? 828-i : i,207);
+        Check(rotated.Next(At(20),[room],[]) is { } nearHall && rotated.StaticTarget(nearHall)==At(205) &&
+            rotated.Next(At(205),[room],[first with {HpCur=0, Grid=At(205)}]) is { } retreat &&
+            rotated.StaticTarget(retreat)==At(672) && rotated.TravelCue()==null,
+            "Tavakai rotated hall and retreat " + vertical + reverse);
+    }
+}
+{
     var eye = new CampaignGuide();
     eye.Enter("G4_4_1", 42);
     var entry = Tile("Sinkhole_Surface_QuarterWalkable_01",100,"Passageway") with { Footprint = new(70,80,80,60) };
@@ -715,7 +753,7 @@ static void RecordedRouteChecks()
     var tribalArena = Tile("tribal",500,"Boss");
     var finalForm = Npc("KaruiCaptainBoss_3",44,500) with { HpCur=500, HpMax=500 };
     g.Next(start,[tribalArena],[finalForm]);
-    Check(g.Next(tribalArena.Center,[tribalArena],[finalForm])=="t:"+tribalArena.Key &&
+    Check(g.Next(tribalArena.Center,[tribalArena],[finalForm])=="e:44" &&
         g.TravelCue()==null,"IV: arena proximity cannot complete the final fight");
     g.Enter("G4_town",112);
     g.ObserveItems(["GreatWhiteOneDrop"]);

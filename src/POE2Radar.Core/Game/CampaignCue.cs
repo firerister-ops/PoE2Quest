@@ -138,7 +138,7 @@ public sealed partial class CampaignGuide
             "G3_6_2" when Known("VaalSoulGem") && !Known("G3_2_2") => Home("к путевой точке"),
             "G3_11" when _held.Contains("ZigguratDoorKey") => Home("Альва"),
             "G4_3_2" when _passed.Contains("siren") => Home("Кингсмарш"),
-            "G4_11_2" when _passed.Contains("tribe") => Home("Ориат"),
+            "G4_11_2" when _passed.Contains("tribe") => Home("Кингсмарш"),
             "G4_2_2" when _held.Contains("Verisium") && !Known("VerisiumSpikes") => Home("Данниг"),
             "G4_2_2" when _passed.Contains("JourneyEndAfflictionDemonBoss") && !Known("tujen") && !Known("BlindBeastSkillBook") => Home("Туджен"),
             _ => null

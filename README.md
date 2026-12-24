@@ -6,7 +6,7 @@
 
 [Граф кампании и диалоги](docs/quest-graph.md) · [Скачать интерактивный граф для браузера](https://raw.githubusercontent.com/firerister-ops/PoE2Quest/beta/docs/quest-graph.html)
 
-**[Stable](https://github.com/firerister-ops/PoE2Quest/releases/latest)** · **[Beta](https://github.com/firerister-ops/PoE2Quest/releases/tag/v0.1.0-beta.22)** · [Все выпуски](https://github.com/firerister-ops/PoE2Quest/releases) · [Discord AI Bot Forge](https://discord.gg/TaUVDVVXDK)
+**[Stable](https://github.com/firerister-ops/PoE2Quest/releases/latest)** · **[Beta](https://github.com/firerister-ops/PoE2Quest/releases/tag/v0.1.0-beta.23)** · [Все выпуски](https://github.com/firerister-ops/PoE2Quest/releases) · [Discord AI Bot Forge](https://discord.gg/TaUVDVVXDK)
 
 Канал и автообновление выбираются внизу панели. По умолчанию включён канал скачанной сборки. Beta проверяет обновления при запуске и каждую минуту, перезапускает только хелпер и возвращается к тому же клиенту игры. Stable проверяет при запуске и каждые 15 минут, применяет скачанную версию при следующем запуске. Настройки сохраняются. На экране загрузки игры оверлей скрыт.
 

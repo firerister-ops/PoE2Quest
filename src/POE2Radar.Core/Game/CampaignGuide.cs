@@ -119,7 +119,6 @@ public sealed partial class CampaignGuide
         "G2_9_2" => ("GiantSkeletonSnakeBoss_", "torgul"),
         "G2_12" => ("PerennialKing", "jamanra"),
         "G4_3_2" => ("SirenBoss", "siren"),
-        "G4_11_2" => ("KaruiCaptainBoss_3", "tribe"),
         "G6_6_2" => ("TheBeastPhase3", "beast"),
         _ => null
     };
@@ -127,10 +126,11 @@ public sealed partial class CampaignGuide
     private const string Miller = "SwollenMillerBoss";
     private bool _fighting;
     private bool MatikiIsland => _area is "G4_1_2" or "G4_3_2" or "G4_5_2" or "G4_7";
-    public bool UsesEntities => Active && (MatikiIsland || _step != null || CanUseCheckpoints || _area == "G1_1" || _encounter != null || _drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
+    public bool UsesEntities => Active && (MatikiIsland || _step != null || CanUseCheckpoints || _area is "G1_1" or "G4_11_2" || _encounter != null || _drops != null || _travelNames.Length > 0 || Rescue != null || Boss != null || _rules.Any(r => r.Selector == "entity"));
     public bool WantsEntity(string metadata)
     {
         if (InTrial) return false;
+        if (_area == "G4_11_2" && TavakaiPhase(metadata) != 0) return true;
         if (_area is "G4_8a" or "G4_8b" && (Ambusher(metadata) || NameMatches(metadata, "TwilightOrderBarrierSegment"))) return true;
         if (IslandComplete && NameMatches(metadata, "BoatCaptainFemale")) return true;
         if (_area == "G4_5_2" && NameMatches(metadata, "PrisonBossDoor")) return true;
@@ -522,6 +522,16 @@ public sealed partial class CampaignGuide
             ObjectiveText = _current?.Rule.Hint ?? (Known("jamanra") ? Describe(null) : "Победите Джаманру");
             SaveProgress();
             return _current?.Id;
+        }
+        if (_area == "G4_11_2" && !_passed.Contains("tribe") &&
+            TavakaiGoal(player, marks, entities, terrain) is { } tavakai)
+        {
+            _current = tavakai;
+            _nearby = null;
+            _pendingTransition = null;
+            ObjectiveText = tavakai.Rule.Hint;
+            SaveProgress();
+            return tavakai.Id;
         }
         if (Boss is { } boss && !_passed.Contains(boss.Key) && !CoveredByPassive(boss.Key))
             foreach (var e in entities)

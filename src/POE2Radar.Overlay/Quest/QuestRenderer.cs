@@ -63,7 +63,7 @@ public sealed partial class OverlayRenderer : IDisposable
         string? hint = null, string? objective = null, float? experienceBarTop = null,
         CheckpointShortcut? checkpoint = null, string? itemHint = null, IReadOnlyList<CampaignSearchArea>? searches = null,
         NavigationMode navigation = NavigationMode.Compass, int navigationSize = 100,
-        string? objectiveKey = null, Vec? compassTarget = null)
+        string? objectiveKey = null, Vec? compassTarget = null, Vec? tavakaiTarget = null)
     {
         DrawnSegments = 0;
         CornerSegments = 0;
@@ -101,7 +101,8 @@ public sealed partial class OverlayRenderer : IDisposable
                 }
                 foreach (var mark in marks)
                 {
-                    var p = Project(mark.Center, player, center, scale);
+                    var position = mark.Name == "ArenaCombined_01" ? tavakaiTarget ?? mark.Center : mark.Center;
+                    var p = Project(position, player, center, scale);
                     if (p.X < -270 || p.Y < -16 || p.X > _window.Width+16 || p.Y > _window.Height+16) continue;
                     var name = mark.CuratedName ?? mark.Name;
                     _art.Icon(QuestIcons.Resolve(null, name), p, 16*size);

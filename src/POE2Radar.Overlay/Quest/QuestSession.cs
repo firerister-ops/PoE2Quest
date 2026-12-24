@@ -319,7 +319,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                         settings.Tiles ? displayMarks : [], points, world ? live.PlayerWorld(player) : null,
                         camera, highlight, hint, objective, barTop, shortcut,
                         itemHint, automatic ? guide.SearchAreas : null,
-                        settings.Navigation, settings.NavigationSize, shipReturn != null ? "ship" : automatic ? guide.ObjectiveKey : null, compassTarget);
+                        settings.Navigation, settings.NavigationSize, shipReturn != null ? "ship" : automatic ? guide.ObjectiveKey : null, compassTarget,
+                        automatic && guide.ObjectiveKey == "tribe" ? compassGoal?.Grid : null);
                     var view = covered ? "screen" : map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
                     log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal,
