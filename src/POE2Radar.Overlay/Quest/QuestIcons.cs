@@ -65,7 +65,7 @@ internal static class QuestIcons
                 or "asala" or "thaumaturge" or "tavakai" or "oriana" or "domain" or "nexus" or "freythornExit"
                 or "journey" or "halls" or "toCaravan" or "returnRisu"
                 or "enterGrotto" or "afterTorGul" or "matlanCity" or "drownedCity"
-                or "openKopec" or "toUtzaal" or "excavatedSite" or "leaveSite" or "returnTribe"
+                or "openKopec" or "toUtzaal" or "leaveSite" or "returnTribe"
                 or "enterHideaway" or "enterTombs" or "undercroft" or "toProcession" or "enterSquare"
                 or "siegeEnd" or "enterExpanse" or "rescued" or "enterDomain" or "enterNexus" or "beastExit" => QuestIcon.Exit,
             "rust" or "block" or "keth" or "ruby" or "fractured" or "tower" or "doryani" or "core"
@@ -76,7 +76,8 @@ internal static class QuestIcons
             "water" or "kaimana" or "runeRenly" or "shambrin" or "servi" or "veronica"
                 or "returnWater" or "afterJamanra" or "leaveCaravan" or "rogCharter" or "introMakoru"
                 or "returnVial" or "collectVial" or "summonElwynian" or "cryptReturn" or "listenOriana"
-                or "islandTalk" => QuestIcon.Talk,
+                or "islandTalk" or "caravanShrine" or "excavatedSite" or "finalMentor"
+                or "cradleMentor" or "introMentor" => QuestIcon.Talk,
             "relics" or "sisters" or "justice" => QuestIcon.Altar,
             "prison" => QuestIcon.Down,
             "chapel" or "chapelDoor" => QuestIcon.ChapelKey,
@@ -233,6 +234,7 @@ internal static class QuestIcons
             _ => (QuestIcon?)null
         };
         if (landmark.HasValue) return landmark.Value;
+        if (label is "Скрытный" or "The Hooded One" or "Hooded One") return QuestIcon.Talk;
         if (label is "Boat") return QuestIcon.Ship;
         if (label is "Idol 1") return QuestIcon.Idol;
         if (label == "Подберите веризий для Даннига") return QuestIcon.Ore;

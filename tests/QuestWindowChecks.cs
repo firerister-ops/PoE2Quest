@@ -112,6 +112,15 @@ internal static class QuestWindowChecks
             QuestIcons.Resolve("navaliTrial",null) == QuestIcon.Talk &&
             QuestIcons.Resolve("caravanMap",null) == QuestIcon.Map &&
             QuestIcons.Resolve("local/bust/23",null) == QuestIcon.Checkpoint, "dynamic travel action icons");
+        foreach (var mentorKey in new[] { "afterJamanra", "caravanShrine", "caravanMentor", "islandTalk",
+            "excavatedSite", "finalMentor", "cradleMentor", "introMentor", "dreamMentor" })
+            Check(QuestIcons.Resolve(mentorKey, null) == QuestIcon.Talk, "Hooded One dialogue " + mentorKey);
+        Check(QuestIcons.Resolve("fight/benedictus", null) == QuestIcon.Boss &&
+            QuestIcons.Resolve("excavatedSite", "Пройдите по мосту в дальнюю комнату") == QuestIcon.Talk &&
+            QuestIcons.Resolve(null, "Скрытный") == QuestIcon.Talk &&
+            QuestIcons.Resolve(null, "The Hooded One") == QuestIcon.Talk &&
+            QuestIcons.Resolve("leaveSite", "Вернитесь в Кингсмарш") == QuestIcon.Exit,
+            "Digsite icons: Benedictus, bridge to the Hooded One, return to Kingsmarch");
         var arena = new Poe2Live.Landmark("PrisonerArena01","arena",new(2645,2001),169)
             { Footprint = new(2507,1863,299,299) };
         var prisonerGoal = new Objective("t:arena",arena.Name,arena.Center,arena);
