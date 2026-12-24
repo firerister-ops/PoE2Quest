@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <Version>0.1.0-beta.21</Version>
+    <Version>0.1.0-beta.22</Version>
     <RepositoryUrl>https://github.com/firerister-ops/PoE2Quest</RepositoryUrl>
   </PropertyGroup>
 </Project>

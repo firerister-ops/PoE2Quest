@@ -92,16 +92,6 @@ public sealed partial class CampaignGuide
         }
         // Only a change between complete bag snapshots in this zone can show consumption.
         else if (hadSpikes) _passed.Add("tree");
-        // Preserve the last complete island snapshot through a restart in transit.
-        if (_area == "G4_11_1b")
-        {
-            if (_held.Contains("GreatWhiteOneDrop")) _legs.Add("islandFinHeld");
-            else _legs.Remove("islandFinHeld");
-        }
-        // Reaching Kaimana on the island does not prove a hand-in. An actual fin in
-        // Kingsmarch reopens this leg once per visit, including after a saved approach.
-        if (_area == "G4_town" && _held.Contains("GreatWhiteOneDrop") && _legs.Add("local/fin"))
-            _reached.Remove("kaimana");
         // The heart can leave the bag before the dagger appears. Retire only
         // the direction after seeing both items and then neither, never grant +2.
         if (_area == "G3_16" && _items.Contains("SacrificialHeart") && _items.Contains("AggoratDagger"))

@@ -310,6 +310,7 @@ internal static class TrackerChecks
             {
                 var owner = "return" + item;
                 var delivery = Load(owner, zone);
+                if (key == "kaimana") delivery.SetProgress("tribe",true);
                 var recipient = Dot(name, 990, 260);
                 var prefix = item.Contains("RuneBlank") ? "SoulCores/" : "Gallows/Act" + zone[1] + "/";
                 check(CampaignGuide.IsCampaignItem("Metadata/Items/QuestItems/" + prefix + item) &&

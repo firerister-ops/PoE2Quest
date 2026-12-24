@@ -36,11 +36,10 @@ G4_2_1,G4_2_2,journey,!G4_2_2,label,Journey's end,Journey’s End · Dark Mists
 G4_2_2,G4_2_2,darkMists,,entity,JourneyEndAfflictionDemonBoss,Dark Mists · победить Омнифобию
 G4_town,G4_town,tujen,G4_2_2 !BlindBeastSkillBook,entity,Tujen,Туджен · забрать и применить книгу +2
 G4_3_1,G4_3_1,shark,!GreatWhiteOneDrop,label,Boss - Shark,Белая акула · забрать плавник
-G4_11_1b,G4_11_1b,kaimana,GreatWhiteOneDrop !KaomTotem,entity,KaruiMedicineWomanLiving,Каймана · обменять плавник на урок
 G4_town,G4_town,pearlRog,SirenPearl,handin,Rog|RogKingsmarchIntro,Рог · отдать жемчужину
 G4_town,G4_town,mapDannig,MapFragment1|MapFragment2|MapFragment3|MapFragment4,handin,Dannig,Данниг · отдать фрагменты карты
 G4_town,G4_town,runeDannig,GreaterRuneBlankQuest,handin,Dannig,Данниг · обменять заготовку большой руны
-G4_town,G4_town,kaimana,GreatWhiteOneDrop !KaomTotem,handin,KaruiMedicineWomanKingsmarch,Каймана · обменять плавник на урок
+G4_town,G4_town,kaimana,GreatWhiteOneDrop tribe !KaomTotem,handin,KaruiMedicineWomanKingsmarch,Каймана · обменять плавник на урок
 G4_4_1,G4_4_1,navali,,entity,NavaliCorpse,Дар Навали · +5% максимума маны
 G4_4_1,G4_4_2,halls,!G4_4_2,label,Hall of the dead,Залы мёртвых · три испытания
 G4_4_2,G4_4_2,totems,,label,3 Test Areas,Пройти три испытания · выбрать татуировки

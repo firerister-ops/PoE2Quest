@@ -364,6 +364,9 @@ var shark=Tile("shark",145,"Boss - Shark");
 Check(bonuses.Next(here,[shark],[])=="t:"+shark.Key,"IV: Tribal Medicine");
 bonuses.ObserveItems(["GreatWhiteOneDrop"]);
 bonuses.Enter("G4_town",7);
+bonuses.ObserveItems(["GreatWhiteOneDrop"]);
+Check(bonuses.Next(here,[],[Npc("KaruiMedicineWomanKingsmarch")])!="e:10","IV: early fin waits for final boss");
+bonuses.SetProgress("tribe",true);
 Check(bonuses.Next(here,[],[Npc("KaruiMedicineWomanKingsmarch")])=="e:10","IV: fin at Kingsmarch");
 bonuses.ObserveItems(["KaomTotem"]);
 Check(bonuses.Next(here,[],[Npc("KaruiMedicineWomanKingsmarch")])==null && bonuses.ObjectiveText!.Contains("Каома"),"IV: lesson replaces exchange");
@@ -705,13 +708,25 @@ static void RecordedRouteChecks()
     g.Enter("G4_11_1b",11);
     g.ObserveItems(["GreatWhiteOneDrop"]);
     var healer = Npc("KaruiMedicineWomanLiving",12,400);
-    g.Next(start,[],[healer]);
-    Check(g.Next(new(200,100),[],[])=="e:12","IV: island Kaimana survives a missing frame");
-    g.Next(healer.Grid,[],[healer]);
+    var heartExit = Tile("heart",800,"Heart of the Tribe");
+    Check(!g.WantsEntity(healer.Metadata) && g.Next(start,[heartExit],[healer])=="t:"+heartExit.Key,
+        "IV: skip island Kaimana and go directly to Heart of the Tribe");
+    g.Enter("G4_11_2",111);
+    var tribalArena = Tile("tribal",500,"Boss");
+    var finalForm = Npc("KaruiCaptainBoss_3",44,500) with { HpCur=500, HpMax=500 };
+    g.Next(start,[tribalArena],[finalForm]);
+    Check(g.Next(tribalArena.Center,[tribalArena],[finalForm])=="t:"+tribalArena.Key &&
+        g.TravelCue()==null,"IV: arena proximity cannot complete the final fight");
+    g.Enter("G4_town",112);
+    g.ObserveItems(["GreatWhiteOneDrop"]);
+    Check(g.Next(start,[],[Npc("KaruiMedicineWomanKingsmarch",13,400)])!="e:13",
+        "IV: no fin exchange on a town visit during combat");
+    g.Enter("G4_11_2",113);
+    g.Next(start,[tribalArena],[finalForm with { HpCur=0 }]);
     g.Enter("G4_town",12);
     g.ObserveItems(["GreatWhiteOneDrop"]);
     Check(g.Next(start,[],[Npc("KaruiMedicineWomanKingsmarch",13,400)])=="e:13",
-        "IV: held fin reopens Kaimana in Kingsmarch");
+        "IV: final boss alone enables Kaimana in Kingsmarch without a rescue");
     g.ObserveItems(["KaomTotem"]);
     Check(g.Next(start,[],[])==null && g.ObjectiveText!.Contains("Каома"),"IV: use the actual reward");
 

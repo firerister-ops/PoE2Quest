@@ -218,6 +218,8 @@ public sealed partial class CampaignGuide
                         _passed.ExceptWith(["asala", "tavakai", "thaumaturge", "cocoon1", "cocoon2", "cocoon3"]);
                 }
                 _reached.UnionWith(saved.Reached ?? []);
+                // Older saves recorded the island NPC and arena on approach alone.
+                _reached.ExceptWith(["kaimana", "tribe"]);
                 // Earlier versions retired this moving boss merely by getting close.
                 _reached.Remove("darkMists");
                 // dev.16 marked Crowbell complete by walking through his final arena.
@@ -378,10 +380,6 @@ public sealed partial class CampaignGuide
         }
         if (area is "G6_5" or "G6_6_1" or "G6_6_2" or "G_Endgame_Town")
             _passed.UnionWith(["asala", "thaumaturge", "tavakai"]);
-        // The first complete bag snapshot in town can arrive after the first
-        // navigation tick. An island approach did not turn in a still-held fin.
-        if (area == "G4_town" && _area == "G4_11_1b" && _legs.Contains("islandFinHeld"))
-            _reached.Remove("kaimana");
         _held.Clear();
         _coreDrops.Clear();
         _coreBagRead = false;
@@ -907,7 +905,7 @@ public sealed partial class CampaignGuide
                 // until both items leave, even across repeated inventory polls.
                 return current.Id;
             }
-            else if (current.Rule.Key is "drain" or "crowbell" or "torgul" or "jamanra" or "fractured" or "ruby" or "arastas" or "benedictus")
+            else if (current.Rule.Key is "drain" or "crowbell" or "torgul" or "jamanra" or "fractured" or "ruby" or "arastas" or "benedictus" or "tribe")
             {
                 // Reaching the tile does not complete the encounter or operate the lever.
                 return current.Id;

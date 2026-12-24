@@ -641,6 +641,8 @@ static class CampaignPersistenceChecks
             handin.Enter("G4_3_1", 1);
             handin.ObserveItems(["GreatWhiteOneDrop"]);
             handin.ObserveItems([]);
+            handin.Enter("G4_11_2", 7);
+            handin.ObserveQuestStep("The Search","Return to Kingsmarch");
             var handinRestart = new CampaignGuide(directory);
             handinRestart.SelectCharacter("Fin", "League");
             handinRestart.Enter("G4_town", 2);
@@ -1082,6 +1084,9 @@ static class CampaignPersistenceChecks
             check(tracked.Next(una.Grid, [], [una with { Id = 28 }, smith]) == "e:12", "tracker: tools return to Renly");
             tracked.Enter("G4_town", 3);
             tracked.ObserveQuestStep("Tribal Medicine", "Find a use for the Shark Fin");
+            check(tracked.Next(here, [], [Person("KaruiMedicineWomanKingsmarch", 29, 300)]) != "e:29",
+                "tracker: fin alone cannot unlock the Kingsmarch exchange");
+            tracked.SetProgress("tribe",true);
             check(tracked.Next(here, [], [Person("KaruiMedicineWomanKingsmarch", 29, 300)]) == "e:29",
                 "tracker: fin return to Kaimana");
 
