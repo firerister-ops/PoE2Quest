@@ -94,6 +94,28 @@ internal static class TrackerChecks
                 (57906, "QuestFlagRewardPassiveLogbookQuestRune4Used__", false),
             ];
             var passives = CampaignPassiveRewards.Collect(observed)!;
+            var finTown = Load("fin-with-totem-flag","G4_town");
+            var totemFlag = passives.ToDictionary(x=>x.Key,x=>x.Key==61963 || x.Value);
+            var healerTown = Dot("KaruiMedicineWomanKingsmarch",77,786) with {Grid=new(786,1406)};
+            var finCaptain = Dot("BoatCaptainFemaleTavakaiDefeated",41,1035) with {Grid=new(1035,1402)};
+            finTown.SetProgress("tribe",true);
+            finTown.ObserveQuestStep("The Search","Speak to the Hooded One");
+            finTown.ObserveItems(["GreatWhiteOneDrop"]);
+            finTown.ObserveCampaignRewards(totemFlag);
+            check(finTown.Next(here,[],[finCaptain]) is { } finId &&
+                finTown.StaticTarget(finId)==new V(786.5f,1406.5f) &&
+                finTown.ObjectiveKey=="kaimana" && finTown.TravelCue()==null,
+                "IV held fin overrides active 61963 and mentor before Kaimana streams");
+            check(finTown.Next(here,[],[finCaptain,healerTown])=="e:77" &&
+                finTown.Next(healerTown.Grid,[],[finCaptain])=="e:77",
+                "IV real Kaimana replaces recorded position and survives a missing frame");
+            finTown = Load("fin-with-totem-flag","G4_town");
+            finTown.ObserveItems(["GreatWhiteOneDrop"]);
+            check(finTown.RewardObserved("kaimana") && finTown.Next(here,[],[healerTown])=="e:77",
+                "IV saved 61963 cannot hide a held fin on relog");
+            finTown.ObserveItems([]);
+            finTown.Next(here,[],[healerTown]);
+            check(finTown.ObjectiveKey!="kaimana","IV Kaimana clears once the fin leaves the bag");
             var giftGuide = Load("navali-gift","G4_4_1");
             var chase = Load("tavakai-chase","G4_11_2",31);
             var hallBoss = Dot("KaruiCaptainBoss@53",900,205) with { HpCur=145588, HpMax=304036 };

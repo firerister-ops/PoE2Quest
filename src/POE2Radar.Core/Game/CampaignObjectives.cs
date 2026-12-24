@@ -14,6 +14,18 @@ public sealed partial class CampaignGuide
     private Goal? TownHandIn(Vec player, IReadOnlyList<Poe2Live.EntityDot> entities)
     {
         if (!_townBagRead || _held.Count == 0) return null;
+        // Act4Totem was already active on entering Kingsmarch, before talking
+        // to Kaimana. A real fin in the current bag takes priority over that flag.
+        if (_area == "G4_town" && _passed.Contains("tribe") && _held.Contains("GreatWhiteOneDrop") &&
+            !_held.Contains("KaomTotem"))
+        {
+            var fin = _rules.Single(r => r.Key == "kaimana");
+            foreach (var npc in _anchors.Values)
+                if (npc.Name == fin.Match)
+                    return new(fin, "e:" + npc.Id, npc.Grid, npc.Id);
+            // Recorded Kingsmarch position, until the NPC streams in from the docks.
+            return new(fin, "town/kaimana", new Vec(786.5f,1406.5f));
+        }
         Goal? best = null;
         float distance = float.PositiveInfinity;
         foreach (var rule in _rules)
@@ -139,7 +151,7 @@ public sealed partial class CampaignGuide
         string? use = null;
         foreach (var item in _held)
         {
-            if (CoveredByPassive(item)) continue;
+            if (item != "KaomTotem" && CoveredByPassive(item)) continue;
             use = item switch
             {
                 "ManorGargoyleDrop" => "Применить награду +20 HP",
