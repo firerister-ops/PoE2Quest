@@ -11,6 +11,10 @@ public sealed partial class CampaignGuide
     private sealed record OriathPin(string Area, string Tile, int W, int H, int X, int Y, string? Door = null);
     private const string AnimatedGate = "AreaTransition_Animate";
     private const string ToggleGate = "AreaTransition_Animate_Toggleable";
+    private static readonly (string Key, string Actor, Vec Grid)[] UpperEstateBusts =
+        [("bust1", "KeyBustDispenser1", new(360, 1829)), ("bust2", "KeyBustDispenser2", new(1355, 1599))];
+    private static readonly (string Key, string Actor, Vec Grid)[] LowerEstateBusts =
+        [("bust3", "KeyBustDispenser3", new(394, 793)), ("bust4", "KeyBustDispenser4", new(1309, 486))];
     private static readonly Dictionary<string, OriathPin> OriathPoints = new()
     {
         ["slums"] = new("G5_town","Town_GateHouse_Upper_Right_01",414,552,285,384,AnimatedGate),

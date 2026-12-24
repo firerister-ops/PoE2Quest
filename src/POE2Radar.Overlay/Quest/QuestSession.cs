@@ -182,7 +182,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                             or "G5_4" or "G5_13" => marks.Where(m => !guide.OriathAuxiliary(m.Name)).ToArray(),
                         _ => marks
                     };
-                    choices = [Choice.Automatic, .. displayMarks.Select(m => new Choice("t:" + m.Key, m.CuratedName ?? m.Name))
+                    displayMarks = displayMarks.Select(m => m with { CuratedName = guide.LandmarkLabel(m) }).ToArray();
+                    choices = [Choice.Automatic, .. displayMarks.Select(m => new Choice("t:" + m.Key, m.CuratedName!))
                         .OrderBy(c => c.Label)];
                     bell.Reset(code, displayMarks);
                     if (code == "G4_10") forge = displayMarks.FirstOrDefault(m => m.ForgeRoom != null);
@@ -222,6 +223,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                     route.BeginVisit();
                 }
                 var goal = bell.Refine(Resolve(id, marks, entities));
+                if (goal?.Tile is { } labelledTile)
+                    goal = goal with { Label = guide.LandmarkLabel(labelledTile) };
                 if (code == "G4_5_2" && goal?.Tile?.Name == "PrisonerArena01")
                 {
                     goal = PrisonApproach(goal, grid, entities);
@@ -241,7 +244,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     goal = goal with { Grid = river.Resolve(camp, terrain, grid) };
                 }
                 if (goal == null && automatic && id != null && guide.StaticTarget(id) is Vec anchor)
-                    goal = new(id, guide.ObjectiveKey!, anchor);
+                    goal = new(id, guide.ObjectiveText ?? "Цель маршрута", anchor);
                 // The arena barrier can still be closed in the terrain captured on landing.
                 // Refresh once after Torvian and again when the real exit replaces its tile.
                 if (automatic && settings.Route && (code == "G4_8b" && guide.ObjectiveKey == "excavation" ||
@@ -456,9 +459,25 @@ internal sealed class QuestSession(string config) : IQuestSession
         else if (id.StartsWith("e:", StringComparison.Ordinal) && uint.TryParse(id.AsSpan(2), out uint number))
         {
             foreach (var entity in entities)
-                if (entity.Id == number) return new(id, Path.GetFileName(entity.Metadata), entity.Grid);
+                if (entity.Id == number) return new(id, EntityLabel(entity), entity.Grid);
         }
         return null;
+    }
+
+    private static string EntityLabel(Poe2Live.EntityDot entity)
+    {
+        if (entity.Category == Poe2Live.EntityCategory.Transition ||
+            Path.GetFileName(entity.Metadata).StartsWith("AreaTransition", StringComparison.Ordinal))
+            return "Переход";
+        var name = entity.ItemName ?? EntityNameResolver.Shared.Resolve(entity.Metadata);
+        if (!string.IsNullOrWhiteSpace(name) && !name.StartsWith("[DNT", StringComparison.Ordinal)) return name;
+        return entity.Category switch
+        {
+            Poe2Live.EntityCategory.Npc => "Персонаж",
+            Poe2Live.EntityCategory.Monster => "Противник",
+            Poe2Live.EntityCategory.Chest => "Сундук",
+            _ => "Цель маршрута"
+        };
     }
 }
 

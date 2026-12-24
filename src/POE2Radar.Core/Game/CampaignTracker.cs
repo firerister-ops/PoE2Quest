@@ -400,6 +400,10 @@ public sealed partial class CampaignGuide
                 "Destroy the Roach Nests on the Waterwheel" => "Destroy the Roach Nests",
                 _ => objective
             };
+        if (_area == "G5_11" && title == Siege && objective.Length > 6 &&
+            objective[^6..] is " (0/4)" or " (1/4)" or " (2/4)" or " (3/4)" or " (4/4)" &&
+            objective[..^6] is "Search the Estate for Busts" or "Найдите бюсты в особняке")
+            objective = objective[..^6];
         if (choices == ArastasSteps)
             objective = objective.TrimEnd('.') switch
             {

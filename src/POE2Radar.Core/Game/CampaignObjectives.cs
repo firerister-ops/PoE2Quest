@@ -170,6 +170,35 @@ public sealed partial class CampaignGuide
         return use == null ? hint : hint == null ? use : use + " · " + hint;
     }
 
+    public string LandmarkLabel(Poe2Live.Landmark mark)
+    {
+        if (!string.IsNullOrWhiteSpace(mark.CuratedName) && mark.CuratedName != mark.Name &&
+            !mark.CuratedName.StartsWith("Metadata/", StringComparison.OrdinalIgnoreCase)) return mark.CuratedName;
+        var rule = _rules.FirstOrDefault(r => TileMatches(r, mark));
+        if (rule?.Hint is { Length: > 0 } hint) return hint;
+        if (rule != null)
+        {
+            string? label = rule.Key switch
+            {
+                "hallowed" => "Освящённый погост",
+                "gardens" => "Сады Сесилии",
+                "estates" => "Павшие усадьбы",
+                "templar" => "Особняк Верховного жреца",
+                "dining" => "Столовая",
+                "cradle" => "Колыбель Девяти",
+                "procession" => "Шественная зала",
+                "terraces" => "Террасы знати",
+                "square" => "Сквер Спасителя",
+                _ => null
+            };
+            if (label != null) return label;
+            if (rule.Destination != rule.Area && ZoneGuide.Shared.Area(rule.Destination) is { Name.Length: > 0 } destination)
+                return destination.Name;
+        }
+        return mark.Name.Contains("Transition", StringComparison.OrdinalIgnoreCase) ||
+            mark.Name.Contains("Exit", StringComparison.OrdinalIgnoreCase) ? "Переход" : "Ориентир";
+    }
+
     private const string KopecAscent = "Поднимитесь на следующий этаж";
 
     private string? AreaHint(string? key) => _area switch

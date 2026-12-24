@@ -982,6 +982,16 @@ internal static class TrackerChecks
             check(recovered.Next(here,[core],[])=="t:"+core.Key && recovered.TravelCue()==null,
                 "V dev.28 premature portal does not suppress crypt after restart");
             var dining = Load("Q138", "G5_11");
+            dining.ObserveQuestStep(siege, "Speak to Elwynian");
+            dining.ObserveQuestStep(siege, "Search the Estate for Busts (0/4)");
+            var estateStairs = new[] {
+                Tile("GrandStaircase_Lower_01") with { Center=new(840,448), Footprint=new(759,414,161,69) },
+                Tile("GrandStaircase_Upper_01") with { Center=new(840,1552), Footprint=new(759,1518,161,69) }
+            };
+            check(dining.Next(new V(849,1604), estateStairs, []) == "oriath/bust2",
+                "V counted bust search follows the upper floor while bust entities are out of range");
+            check(dining.Next(here, [], [Dot("KeyBustDispenser1", 19)]) == "e:19",
+                "V counted bust search leaves Elwynian and routes to the bust");
             dining.ObserveQuestStep("Осада Ориата", "Поместите бюсты на постаменты");
             var socket = Dot("KeySocket2") with {CanTarget=true};
             check(dining.Next(here, [Tile("DiningArena")], [Dot("KeyBustDispenser1"), socket with {Id=8}]) == "e:8",

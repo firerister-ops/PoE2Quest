@@ -612,6 +612,17 @@ public sealed partial class CampaignGuide
                         Vec.Distance(a.Grid, cp.Grid) <= 46)) continue;
                     if (Point(cp, "local/bust/" + cp.Id, "Контрольная точка у бюста", Near) is { } leg) return leg;
                 }
+                // In the recorded layout the busts can be outside entity range immediately after the stairs.
+                if (_step?.Key == "searchBusts" &&
+                    Tile("GrandStaircase_Lower_01")?.Footprint is { Left: 759, Top: 414, Width: 161, Height: 69 } &&
+                    Tile("GrandStaircase_Upper_01")?.Footprint is { Left: 759, Top: 1518, Width: 161, Height: 69 })
+                {
+                    var busts = player.Y > 1000 ? UpperEstateBusts : LowerEstateBusts;
+                    var next = busts.Where(b => !Known(b.Key)).OrderBy(b => Vec.DistanceSquared(player, b.Grid)).FirstOrDefault();
+                    if (next.Key != null)
+                        return new(new(_area, _area, TravelStage, [], next.Key, "entity", next.Actor, "Найдите бюст"),
+                            "oriath/" + next.Key, next.Grid);
+                }
                 return null;
             case "G5_town":
                 // Reward legs have priority in NextGoal, and still require their own evidence.
