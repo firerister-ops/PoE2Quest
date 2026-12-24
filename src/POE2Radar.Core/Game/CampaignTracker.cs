@@ -389,6 +389,8 @@ public sealed partial class CampaignGuide
     private bool ObserveStage(string title, string objective)
     {
         if (!Stages.TryGetValue(_area, out var choices)) return false;
+        if (_area == "G5_town" && title == Siege && objective is "Travel to Slums of Theopolis" or "Travel to the Slums of Theopolis" or "Отправляйтесь в Трущобы Теополиса")
+            objective = "Enter the Slums of Theopolis";
         if (choices == ArastasSteps)
             objective = objective.TrimEnd('.') switch
             {
