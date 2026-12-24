@@ -893,7 +893,7 @@ static class CampaignPersistenceChecks
                 church.Next(here,[],[frontDoor])=="e:44" && church.ObjectiveKey=="arastasCleric",
                 "Arastas: reaching the cleric cannot skip his dialogue");
             church.ObserveQuestStep("Поиски","Следуйте за проповедником");
-            check(church.Next(here,[],[lorandis,frontDoor])=="e:46" && church.ObjectiveKey=="churchDoor",
+            check(church.Next(here,[],[lorandis,frontDoor])=="church:inside" && church.ObjectiveKey=="churchDoor",
                 "Arastas: church after dialogue");
             var afterChurch = Forest("G4_town", 13, "Church");
             afterChurch.Next(here, [], [arrival]);
@@ -906,8 +906,8 @@ static class CampaignPersistenceChecks
             var segment = Dot("TwilightOrderBarrierSegment@52",49,180) with { CanTarget=true };
             var attacker = Dot("TwilightOrderOfficer_ChurchAmbush@52",50,185) with { HpCur=25,HpMax=30 };
             check(churchBattle.WantsEntity(segment.Metadata) && churchBattle.WantsEntity(attacker.Metadata) &&
-                churchBattle.Next(here,arastasMarks,[Dot("TwilightOrderIsland",51,240),frontDoor])=="e:51",
-                "Arastas: follow preacher before arena after town");
+                churchBattle.Next(here,arastasMarks,[Dot("TwilightOrderIsland",51,240),frontDoor])=="church:inside",
+                "Arastas: enter church before arena after town");
             churchBattle.ObserveQuestStep("The Search","Investigate the commotion outside the church.");
             check(churchBattle.Next(here,arastasMarks,[frontDoor,fieldDoor])=="e:48" && churchBattle.ObjectiveKey=="churchOutside",
                 "Arastas: investigate outside");
@@ -935,6 +935,26 @@ static class CampaignPersistenceChecks
             check(noTracker.Next(here,arastasMarks,[torvian])=="e:52" &&
                 noTracker.Next(here,arastasMarks,[torvian with {HpCur=0}])=="t:"+arastasMarks[1].Key,
                 "Arastas: Torvian death exposes excavation without tracker");
+            var nave = Forest("G4_8b",16,"ChurchNave");
+            var priest = Dot("TwilightOrderIsland",61,382) with {Grid=new(382,1131), CanTarget=true};
+            var entrance = frontDoor with {Grid=new(370,1139)};
+            var rear = rearDoor with {Grid=new(374,1321)};
+            var gate = fieldDoor with {Grid=new(375,1123)};
+            var churchGuard = attacker with {Grid=new(408,1080)};
+            var shield = segment with {Grid=new(391,1107)};
+            check(nave.Next(priest.Grid,[],[priest,entrance,rear,gate])=="e:61" &&
+                nave.Next(priest.Grid,[],[priest with {CanTarget=false},entrance,rear,gate])=="church:inside" &&
+                nave.StaticTarget("church:inside") is {Y: >1240 and <1300} && nave.ObjectiveText=="Войдите в церковь",
+                "Arastas: dialogue directs through the threshold into the nave");
+            check(nave.Next(new V(367,1155),[],[])=="church:inside" &&
+                nave.Next(new V(349,1255),[],[churchGuard,shield])=="church:outside" &&
+                nave.StaticTarget("church:outside")==gate.Grid && nave.ObjectiveText=="Выйдите из церкви" &&
+                nave.Next(new V(363,1192),[],[])=="church:outside",
+                "Arastas: guards reverse the route before combat even on missing frames");
+            check(nave.Next(new V(378,1124),[],[churchGuard,shield])=="e:49" &&
+                nave.Next(new V(381,1109),[],[churchGuard])=="e:50","Arastas: barrier and guards outside");
+            nave.ObserveQuestStep("The Search","Destroy the forcefield");
+            check(nave.Next(new V(378,1124),[],[churchGuard,shield])=="e:49","Arastas: field tracker overrides stale ambush");
             var town = new CampaignGuide(temporary);
             town.SelectCharacter("Town", "League");
             town.Enter("G1_5", 1);

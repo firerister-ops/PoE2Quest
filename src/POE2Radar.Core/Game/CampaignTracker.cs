@@ -337,6 +337,7 @@ public sealed partial class CampaignGuide
             objective = objective.TrimEnd('.') switch
             {
                 "Speak to Missionary Lorandis" => ArastasSteps[0].En,
+                "Enter the church" or "Enter the Church" or "Войдите в церковь" => ArastasSteps[1].En,
                 "Investigate the commotion outside the church" or "Посмотрите, что за шум снаружи церкви" => ArastasSteps[2].En,
                 "Attack and destroy the forcefield" or "Атакуйте и уничтожьте силовое поле" => ArastasSteps[3].En,
                 "Победите Торвиана, Длань Спасителя" => ArastasSteps[6].En,
@@ -437,6 +438,7 @@ public sealed partial class CampaignGuide
     }
 
     internal static bool StageInteraction(string name) =>
+        NameMatches(name, "ClericArastas") || NameMatches(name, "TwilightOrderIsland") ||
         NameMatches(name, "TwilightOrderBarrierSegment") || NameMatches(name, "ChurchForceFieldDoor") ||
         NameMatches(name, "KaruiElderCage") ||
         NameMatches(name, "WaterLevelLever_FinalLever") ||

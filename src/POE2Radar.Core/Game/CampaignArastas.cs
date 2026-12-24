@@ -24,16 +24,26 @@ public sealed partial class CampaignGuide
         }
 
         Dot? field = null, enemy = null;
-        bool deadAmbusher = false;
+        bool deadAmbusher = false, barrierPresent = false;
         foreach (var e in entities)
         {
             if (e.Grid == Vec.Zero) continue;
+            if (NameMatches(e.Metadata, "ClericArastas") || NameMatches(e.Metadata, "TwilightOrderIsland"))
+            {
+                if (e.CanTarget == true) _legs.Add("local/preacherReady");
+                if (e.IconComplete || e.CanTarget == false && _legs.Contains("local/preacherReady") &&
+                    Vec.DistanceSquared(player, e.Grid) <= 23 * 23)
+                    _passed.Add("followPreacher");
+                continue;
+            }
             if (!e.IsAlive)
             {
                 if (Ambusher(e.Metadata)) deadAmbusher = true;
                 continue;
             }
-            if (NameMatches(e.Metadata, "TwilightOrderBarrierSegment") && e.CanTarget != false &&
+            bool barrier = NameMatches(e.Metadata, "TwilightOrderBarrierSegment");
+            if (barrier) barrierPresent = true;
+            if (barrier && e.CanTarget != false &&
                 (e.HasLife || e.CanTarget == true || _step?.Order == 34))
             {
                 if (field == null || Vec.DistanceSquared(e.Grid, player) < Vec.DistanceSquared(field.Value.Grid, player))
@@ -47,8 +57,47 @@ public sealed partial class CampaignGuide
         var front = Seen("ChurchFrontDoor");
         var cleric = Seen("ClericArastas") ?? Seen("TwilightOrderIsland");
         var door = Seen("ChurchForceFieldDoor");
-        int step = _step?.Order ?? (_passed.Contains("followPreacher") ? 32 : 31);
+        var rear = Seen("ChurchBackDoor");
+        int step = Math.Max(_step?.Order ?? 31, _passed.Contains("followPreacher") ? 32 : 31);
         if (_legs.Contains("local/ambushDown") && enemy == null && _step == null) return false;
+        // The guards spawn outside while the player is still in the nave.
+        // Route back through the front door before selecting a combat target.
+        var threshold = front?.Grid ?? (rear?.Grid - new Vec(4, 182));
+        if (threshold is { } entry)
+        {
+            var axis = (rear?.Grid ?? entry + new Vec(4,182)) - entry;
+            if (axis.LengthSquared() > 0)
+            {
+                var inward = Vec.Normalize(axis);
+                float depth = Vec.Dot(player - entry, inward);
+                bool inside = depth > 8 && depth < axis.Length() + 10 &&
+                    MathF.Abs(Vec.Dot(player - entry, new Vec(-inward.Y, inward.X))) < 70;
+                if (inside && step == 31)
+                {
+                    _legs.Add("local/churchEntered");
+                    step = 32;
+                }
+                if (step >= 33 || enemy != null || barrierPresent)
+                    _legs.Add("local/churchReturn");
+                if (_legs.Contains("local/churchReturn") && inside && !_legs.Contains("local/churchExited"))
+                {
+                    hint = "Выйдите из церкви";
+                    goal = new(new(_area, _area, TravelStage, [], "churchOutside", "entity", "", hint),
+                        "church:outside", door?.Grid ?? entry - inward * 16);
+                    return true;
+                }
+                if (_legs.Contains("local/churchReturn") && depth <= 8)
+                    _legs.Add("local/churchExited");
+                if (_legs.Contains("local/churchReturn")) step = Math.Max(33, step);
+                else if (step == 32 || _legs.Contains("local/churchEntered"))
+                {
+                    hint = "Войдите в церковь";
+                    goal = new(new(_area, _area, TravelStage, [], "churchDoor", "entity", "", hint),
+                        "church:inside", entry + axis * 0.64f);
+                    return true;
+                }
+            }
+        }
         if (_legs.Contains("local/churchAmbush"))
         {
             if (_step == null && enemy == null && field == null && deadAmbusher)
@@ -56,7 +105,7 @@ public sealed partial class CampaignGuide
                 _legs.Add("local/ambushDown");
                 return false;
             }
-            step = 35;
+            if (_step?.Order != 34) step = 35;
         }
         if (step < 35 && field != null) step = 34;
         else if (enemy != null && _step?.Order != 34) step = 35;
@@ -83,24 +132,13 @@ public sealed partial class CampaignGuide
                 break;
             case 33:
                 key = "churchOutside";
-                hint = "Выясните, что происходит снаружи";
+                hint = "Выйдите из церкви";
                 target = door ?? front;
                 break;
             case 32:
-                // Approaching the preacher is not proof of a conversation.
-                // Follow his changing position until the church entrance is in reach.
-                if (front != null && (cleric == null || Vec.Distance(player, cleric.Value.Grid) <= 23))
-                {
-                    key = "churchDoor";
-                    hint = "Войдите в церковь";
-                    target = front;
-                }
-                else
-                {
-                    key = "followPreacher";
-                    hint = "Следуйте за проповедником";
-                    target = cleric ?? front;
-                }
+                key = "churchDoor";
+                hint = "Войдите в церковь";
+                target = front ?? door;
                 break;
             default:
                 if (_area == "G4_8b" && _step == null && cleric == null && front == null && door == null && Seen("ChurchBackDoor") == null)
@@ -113,7 +151,7 @@ public sealed partial class CampaignGuide
         if (target is { } a)
             goal = new(new(_area, _area, TravelStage, [], key, "entity", a.Name, hint),
                 "e:" + a.Id, a.Grid, a.Id);
-        else if (step <= 32 && Seen("ChurchBackDoor") is { } back)
+        else if (step == 31 && rear is { } back)
         {
             // Both recorded phases use the same church layout. From the ship
             // only the rear door streams in. Replace the approach as soon as
