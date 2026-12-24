@@ -23,6 +23,7 @@ public sealed partial class CampaignGuide
         ["G3_14"] = new("ViperNapuatzi", "fight/viper", "Победите Вайпер"),
         ["G4_8b"] = new("TwilightOrderGuardBoss", "fight/torvian", "Победите Торвиана", "arastas"),
         ["G4_10"] = new("TwilightOrderOverlord", "fight/benedictus", "Победите Бенедиктуса", "benedictus"),
+        ["G5_7"] = new("FallenGodMiniboss_", "fight/phanos", "Победите Фаноса", "phanos"),
         ["G5_13"] = new("EssiePaulius_Paulius", "fight/paulius", "Победите Паулиуса"),
         ["G5_14"] = new("TwilightOrderHighPriestBoss", "fight/nero", "Победите Нерона", "nero"),
         ["G5_15"] = new("TwilightOrderTenderizer", "fight/magnus", "Победите Магнуса", "sicarius"),

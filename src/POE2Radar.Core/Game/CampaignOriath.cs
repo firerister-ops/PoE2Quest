@@ -1,0 +1,201 @@
+using Vec = System.Numerics.Vector2;
+using Dot = POE2Radar.Core.Game.Poe2Live.EntityDot;
+using Mark = POE2Radar.Core.Game.Poe2Live.Landmark;
+
+namespace POE2Radar.Core.Game;
+
+public sealed partial class CampaignGuide
+{
+    // Local offsets from Act V visit POIs, not absolute coordinates across instances.
+    // Require one matching room of the recorded size. An observed door takes priority.
+    private sealed record OriathPin(string Area, string Tile, int W, int H, int X, int Y, string? Door = null);
+    private const string AnimatedGate = "AreaTransition_Animate";
+    private const string ToggleGate = "AreaTransition_Animate_Toggleable";
+    private static readonly Dictionary<string, OriathPin> OriathPoints = new()
+    {
+        ["slums"] = new("G5_town","Town_GateHouse_Upper_Right_01",414,552,285,384,AnimatedGate),
+        ["templeApproach"] = new("G5_7","Temple_of_Innocence",345,759,181,194),
+        ["innocence"] = new("G5_7","Temple_of_Innocence",345,759,172,706),
+        ["hallowed"] = new("G5_7","Temples_Exit_01",207,207,102,148,AnimatedGate),
+        ["crypt"] = new("G5_8_1","Crypt_Transition_01",276,276,85,103,AnimatedGate),
+        ["gardens"] = new("G5_8_1","GardenEntrance_01",276,276,122,137,AnimatedGate),
+        ["cryptTalk"] = new("G5_8_2","CryptEntrance_01",276,207,-7,113),
+        ["blightCore"] = new("G5_8_2","BlightCore01",115,46,52,22),
+        ["estates"] = new("G5_9","EstatesEntrance_01",207,138,103,112,AnimatedGate),
+        ["estatesGate"] = new("G5_10","metatile_03",345,138,197,-50),
+        ["templar"] = new("G5_10","EstatesDominusEntrance_01",345,345,279,172,AnimatedGate),
+        ["estateElwynian"] = new("G5_11","GrandStaircase_Lower_01",161,69,57,-8),
+        ["meetDining"] = new("G5_11","DiningArena",161,207,58,80),
+        ["fightSiro"] = new("G5_11","DiningArena",161,207,79,55),
+        ["undercroft"] = new("G5_11","DiningArena",161,207,80,120,AnimatedGate),
+        ["den"] = new("G5_12","Tunnel_to_Den_Transition_01",138,69,66,33,ToggleGate),
+        ["cradle"] = new("G5_12","Tunnels_CradleTransition_02",207,161,124,67,AnimatedGate),
+        ["denReturn"] = new("G5_4","Den_to_Tunnels_Exit_03",23,69,17,34,ToggleGate),
+        ["armandoRoom"] = new("G5_4","Den_PleasureDaddy_02",345,345,172,168),
+        ["cradleExplore"] = new("G5_13","Cradle_Entrance_01",391,391,295,254),
+        ["cradleArena"] = new("G5_13","Cradle_boss_upper_01",345,506,195,316,"AreaTransition_Arena"),
+        ["reachSarcophagus"] = new("G5_13","Cradle_boss_lower_01",345,506,194,444),
+        ["procession"] = new("G5_13","ThickWall_BossEntrance_01",115,115,55,58,AnimatedGate),
+        ["nero"] = new("G5_14","AbyssWalkway_Boss_01",207,276,101,35),
+        ["terraces"] = new("G5_14","Procession_Exit_01",276,138,171,115,AnimatedGate),
+        ["magnusApproach"] = new("G5_15","AltGT_DomesLookoutTower_01",207,207,132,69),
+        // Player approach when the exit appeared. The lever itself was not in the POI feed.
+        ["openSeaGate"] = new("G5_15","AltGT_DomesLookoutTower_01",207,207,120,98),
+        ["square"] = new("G5_15","AltGT_DomesLookoutTower_01",207,207,74,20,AnimatedGate),
+        ["lumerius"] = new("G5_16","OriathSquare_Arena",759,552,379,241)
+    };
+
+    private Goal? OriathPoint(string key, string? hint, IReadOnlyList<Mark> marks)
+    {
+        var pin = key switch
+        {
+            "templeSummon" => "templeApproach", "templeFollow" => "innocence",
+            "estatesSummon" or "estatesCedrus" => "estatesGate",
+            "enterTombs" => "hallowed", "summonElwynian" => "cryptTalk",
+            "estatesApproach" or "enterEstate" => "templar", "dining" => "meetDining",
+            "cradleSummon" or "cradleCedrus" => "cradleExplore",
+            "essie" or "sarcophagus" or "cradleTalk" or "cradleMentor" or "finalInnocence" => "reachSarcophagus",
+            "toProcession" => "procession", "fightNero" => "nero", "enterTerraces" or "afterNero" => "terraces",
+            "sicarius" or "findSeaGate" or "fightMagnus" or "seaSpeech" => "magnusApproach",
+            "seaGate" => "openSeaGate", "enterSquare" => "square", "fightLumerius" or "squareApproach" => "lumerius", _ => key
+        };
+        if (!OriathPoints.TryGetValue(pin, out var p) || p.Area != _area) return null;
+        var tile = UniqueTile(marks, p.Tile);
+        if (pin == "estatesGate" && tile?.Footprint is not {Left:621,Top:2691}) return null;
+        var rule = new Rule(_area, _area, TravelStage, [], key, "entity", p.Door ?? p.Tile, hint);
+        Vec? approach = tile?.Footprint is { } b && b.Width == p.W && b.Height == p.H
+            ? new Vec(b.Left + p.X + .5f, b.Top + p.Y + .5f) : null;
+        if (p.Door != null)
+        {
+            Anchor? gate = null;
+            foreach (var a in _anchors.Values)
+            {
+                if (a.Name != p.Door) continue;
+                if (tile?.Footprint is { } room && !room.Contains(a.Grid)) continue;
+                if (tile == null && key is not ("slums" or "denReturn" or "cradleArena" or "toProcession")) continue;
+                if (tile is { Footprint:null } m && Vec.Distance(m.Center, a.Grid) > 138) continue;
+                if (gate != null) { gate = null; break; }
+                gate = a;
+            }
+            if (gate is { } exit) return new(rule, "e:" + exit.Id, exit.Grid, exit.Id);
+        }
+        return approach is Vec target ? new(rule, "oriath/" + key, target) : null;
+    }
+
+    public bool OriathAuxiliary(string name) => name is "Town_GateHouse_Upper_Right_01" or "Temple_of_Innocence"
+        or "CryptEntrance_01" or "metatile_03" or "Den_to_Tunnels_Exit_03" or "Cradle_Entrance_01"
+        or "Cradle_boss_upper_01" or "Cradle_boss_lower_01" || OriathFeature(_area,name) != null;
+
+    private static string? OriathFeature(string area, string name)
+    {
+        bool Has(string part) => name.Contains(part, StringComparison.OrdinalIgnoreCase);
+        bool exit = Has("Exit") || Has("Transition") || Has("Entrance");
+        return area switch
+        {
+            "G5_2" when exit && (Has("Cistern") || Has("Exit")) => "cistern",
+            "G5_3_1" when Has("Wheel") || Has("RoachNest") => "nests",
+            "G5_3_1" when Has("Boss") || Has("RatKing") => "vermin",
+            "G5_3_1" when exit && (Has("Plaza") || Has("Exit")) => "plaza",
+            "G5_5" when exit && Has("Arena") => "grandArena",
+            "G5_5" when exit && (Has("Pantheon") || Has("Temple")) => "pantheon",
+            "G5_6" when Has("Boss") || Has("Cyclops") || Has("Arena") && !exit => "thrax",
+            _ => null
+        };
+    }
+
+    private Goal? OriathFallback(Step s, IReadOnlyList<Mark> marks)
+    {
+        if (OriathPoint(s.Key, s.Hint, marks) is { } pin) return pin;
+        if (_area is not ("G5_2" or "G5_3_1" or "G5_5" or "G5_6")) return null;
+        string feature = s.Key switch
+        {
+            "findCistern" => "cistern", "afterVermin" => "plaza", "findPantheon" => "pantheon",
+            "enterGrandArena" => "grandArena", "findThrax" => "thrax", "findPlaza" => "vermin", _ => s.Key
+        };
+        var matches = marks.Where(m => OriathFeature(_area, m.Name) == feature).Take(2).ToArray();
+        if (matches.Length == 0 && s.Key == "findPlaza")
+            matches = marks.Where(m => OriathFeature(_area,m.Name) == "plaza").Take(2).ToArray();
+        var rule = new Rule(_area,_area,TravelStage,[],s.Key,"entity",AnimatedGate,s.Hint);
+        if (feature is "cistern" or "plaza" or "pantheon" or "grandArena")
+        {
+            var exits = _anchors.Values.Where(a => a.Name == AnimatedGate &&
+                matches.Any(m => m.Footprint?.Contains(a.Grid) == true)).Take(2).ToArray();
+            if (exits is [var gate]) return new(rule,"e:"+gate.Id,gate.Grid,gate.Id);
+        }
+        return matches is [var tile] ? new(rule with { Selector="tile" },"t:"+tile.Key,tile.Center) : null;
+    }
+
+    private Goal? OriathStage(Step s, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
+    {
+        if (s.Key == "cradleArena" && UniqueTile(marks,"Cradle_boss_lower_01")?.Footprint is { } lower && lower.Contains(player))
+            return OriathPoint("reachSarcophagus",s.Hint,marks);
+        if (s.Key == "takeVeronica") return VisibleGoal(player,entities);
+        if (s.Key == "openSeaGate")
+            foreach (var e in entities)
+                if (e.CanTarget == true && e.Grid != Vec.Zero && e.Metadata.Contains("Lever",StringComparison.OrdinalIgnoreCase) &&
+                    UniqueTile(marks,"AltGT_DomesLookoutTower_01")?.Footprint is { } tower && tower.Contains(e.Grid))
+                    return Signal(e,s.Key,s.Hint!);
+        if (s.Key is "thrax" or "vermin" or "fightNero" or "fightMagnus" or "fightLumerius" or "fightSiro")
+        {
+            foreach (var e in entities)
+                if (e.HasLife && e.IsAlive && e.Grid != Vec.Zero && s.Names.Any(n => NameMatches(e.Metadata,n)))
+                    return new(new(_area,_area,TravelStage,[],s.Key,"entity",e.Metadata,s.Hint),"e:"+e.Id,e.Grid,e.Id);
+            if (_current?.Rule.Key == s.Key && _current.EntityId != 0) return _current;
+        }
+        if (s.Key is "introCedrus" or "followCedrus" or "introHooded" or "estatesGate" or "estatesCedrus" or "estatesSummon"
+            or "squareMentor" or "estateElwynian" or "templeFollow" or "cradleArena" or "cryptTalk" or "summonElwynian")
+        {
+            foreach (var e in entities)
+                if (e.Grid != Vec.Zero && s.Names.Any(n => NameMatches(e.Metadata,n)))
+                    return new(new(_area,_area,TravelStage,[],s.Key,"entity",e.Metadata,s.Hint),"e:"+e.Id,e.Grid,e.Id);
+            if (_current?.Rule.Key == s.Key && _current.EntityId != 0) return _current;
+        }
+        return null;
+    }
+
+    // When the tracker is hidden the arena entrance is on a different floor
+    // from the sarcophagus and the exit to the Procession Hall.
+    private Goal? CradleApproach(Vec player, IReadOnlyList<Mark> marks)
+    {
+        if (_legs.Contains(Defeated) || _step != null ||
+            UniqueTile(marks,"Cradle_boss_lower_01")?.Footprint is not { } lower) return null;
+        if (lower.Contains(player)) _legs.Add("local/cradleLower");
+        return _legs.Contains("local/cradleLower")
+            ? OriathPoint("reachSarcophagus","Подойдите к саркофагу",marks)
+            : OriathPoint("cradleArena","Найдите зал церемонии",marks);
+    }
+
+    private void ObserveOriathFight(IReadOnlyList<Dot> entities)
+    {
+        var fight = _area switch
+        {
+            "G5_3_1" => ("RatKing","vermin","afterVermin"),
+            "G5_6" => ("CyclopsBoss_","thrax","takeVeronica"),
+            "G5_11" when _step?.Key is null or "searchBusts" or "meetDining" or "placeBusts" or "fightSiro" =>
+                ("GemlingBoss","fightSiro","undercroft"),
+            "G5_14" when _step?.Key == "fightNero" => ("TwilightOrderHighPriestBoss","fightNero","afterNero"),
+            "G5_15" when _step != null => ("TwilightOrderTenderizer","fightMagnus","openSeaGate"),
+            "G5_16" => ("LumeriusBoss","fightLumerius","witnessOriana"),
+            _ => default
+        };
+        if (fight.Item1 == null) return;
+        bool dead = false;
+        foreach (var e in entities)
+        {
+            if (!e.HasLife || !(NameMatches(e.Metadata,fight.Item1) || _area == "G5_6" && NameMatches(e.Metadata,"CyclopsBoss"))) continue;
+            if (e.IsAlive)
+            {
+                if (_step?.Key != fight.Item2 && (e.HpCur < e.HpMax || _step?.Key is "findThrax" or "findPlaza" or "seaSpeech" or "squareApproach"))
+                {
+                    var active = Stages[_area].First(s => s.Key == fight.Item2);
+                    ObserveStage(active.Quest,active.En);
+                }
+                return;
+            }
+            dead = true;
+        }
+        if (!dead || _step?.Key != fight.Item2) return;
+        var next = Stages[_area].First(s => s.Key == fight.Item3);
+        ObserveStage(next.Quest,next.En);
+    }
+}

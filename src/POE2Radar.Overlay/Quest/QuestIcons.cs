@@ -42,6 +42,15 @@ internal static class QuestIcons
             "navaliTrial" or "arastasCleric" or "dreamMentor" or "epilogueDoryani" => QuestIcon.Talk,
             "rustBoss" or "zalmarath" or "miller" or "chimeraApproach" => QuestIcon.Boss,
             "navali" => QuestIcon.Quest,
+            "introCedrus" or "followCedrus" or "introHooded" or "templeSummon" or "templeFollow" or "estatesSummon"
+                or "estatesCedrus" or "estateElwynian" or "cradleSummon" or "cradleCedrus" or "squareMentor" => QuestIcon.Talk,
+            "fightMagnus" or "fightNero" or "fightLumerius" or "vermin" or "thrax" or "findThrax" or "squareApproach" => QuestIcon.Boss,
+            "slums" or "findCistern" or "cistern" or "findPlaza" or "afterVermin" or "plaza" or "findPantheon"
+                or "pantheon" or "templeApproach" or "estatesGate" or "estatesApproach" or "enterEstate" or "cradleExplore"
+                or "cradleArena" or "enterTerraces" or "afterNero" or "findSeaGate" or "denReturn" => QuestIcon.Exit,
+            "takeVeronica" or "seaSpeech" => QuestIcon.Quest,
+            "grandArena" or "enterGrandArena" => QuestIcon.Exit,
+            "plazaSummon" or "plazaCedrus" or "returnVeronica" => QuestIcon.Talk,
             "rustChest" => QuestIcon.Chest,
             "freeLeitis" or "finalLever" or "waterLever" => QuestIcon.Lever,
             "sandstorm" or "caravanMap" => QuestIcon.Map,

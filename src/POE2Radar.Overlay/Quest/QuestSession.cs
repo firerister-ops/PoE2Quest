@@ -178,6 +178,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                             "CedrusLedgeFeature_01" => m with { CuratedName = "Седрус" },
                             _ => m
                         }).ToArray(),
+                        "G5_town" or "G5_2" or "G5_3_1" or "G5_5" or "G5_6" or "G5_7" or "G5_8_2" or "G5_10"
+                            or "G5_4" or "G5_13" => marks.Where(m => !guide.OriathAuxiliary(m.Name)).ToArray(),
                         _ => marks
                     };
                     choices = [Choice.Automatic, .. displayMarks.Select(m => new Choice("t:" + m.Key, m.CuratedName ?? m.Name))
@@ -327,8 +329,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                         camera, highlight, hint, objective, barTop, shortcut,
                         itemHint, automatic ? guide.SearchAreas : null,
                         settings.Navigation, settings.NavigationSize, shipReturn != null ? "ship" : automatic ? guide.ObjectiveKey : null, compassTarget,
-                        automatic && guide.ObjectiveKey is "tribe" or "freeCedrus" or "talkCedrus" or "fightOdyg" or "reachHideaway"
-                            or "afterOdyg" or "enterHideaway" ? compassGoal?.Grid : null);
+                        automatic && (code.StartsWith("G5_", StringComparison.Ordinal) || guide.ObjectiveKey == "tribe")
+                            ? compassGoal?.Grid : null);
                     var view = covered ? "screen" : map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
                     log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal,

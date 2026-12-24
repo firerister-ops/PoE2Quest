@@ -22,6 +22,7 @@ public sealed partial class CampaignGuide
     {
         ["След Порчи"] = Trail, ["Каменная жемчужина"] = Crown, ["Наследие ваал"] = Vaal,
         ["Поиски"] = Search, ["Осада Ориата"] = Siege, ["Возобновление снабжения"] = Supply,
+        ["Дорогая Вероника"] = "Dear Veronica",
         ["Заражённые"] = Blighted, ["Граница забвения"] = Edge, ["Тайны в темноте"] = "Secrets in the Dark",
         ["Загадочная тень"] = "The Mysterious Shade", ["Дорога в Клирфелл"] = "Reaching Clearfell",
         ["Город Семи вод"] = "The City of Seven Waters", ["Спасение Сехемы"] = "Saving the Sekhema",
@@ -246,51 +247,99 @@ public sealed partial class CampaignGuide
             new(Siege, 7, "Defeat Odyg, the Watch Sergeant", "Убейте Одига – сержанта дозора", "fightOdyg", "Победите Одига", Tile: "odyg"),
             new(Siege, 8, "Reach Cedrus' Hideaway", "Доберитесь до Укрытия Седруса", "afterOdyg", "Доберитесь до укрытия Седруса", Advance: "odyg"),
             new(Siege, 9, "Enter the Hideaway", "Войдите в Укрытие", "enterHideaway", "Войдите в укрытие Седруса", Advance: "odyg")],
+        ["G5_2"] = [
+            new(Siege, 14, "Find the entrance to the Cisterns", "Найдите вход в Водохранилища", "findCistern", "Найдите вход в водохранилища"),
+            new(Siege, 15, "Enter the Cisterns", "Войдите в Водохранилища", "cistern", "Войдите в водохранилища")],
+        ["G5_5"] = [
+            new("Dear Veronica", 1, "Summon Cedrus", "Позовите Седруса", "plazaSummon", "Позовите Седруса", "SummonAlly"),
+            new("Dear Veronica", 2, "Speak to Cedrus", "Поговорите с Седрусом", "plazaCedrus", "Поговорите с Седрусом", "CedrusPlaza|CedrusPlazaOfPatrons"),
+            new("Dear Veronica", 3, "Locate the Grand Arena", "Найдите Великую арену", "grandArena", "Найдите Великую арену"),
+            new("Dear Veronica", 4, "Enter the Grand Arena", "Войдите на Великую арену", "enterGrandArena", "Войдите на Великую арену"),
+            new(Siege, 20, "Find the entrance to the Eternal Pantheon", "Найдите вход в Вечный Пантеон", "findPantheon", "Найдите вход в Вечный пантеон"),
+            new(Siege, 21, "Enter the Eternal Pantheon", "Войдите в Вечный Пантеон", "pantheon", "Войдите в Вечный пантеон")],
+        ["G5_6"] = [
+            new("Dear Veronica", 5, "Locate Thrax, Cyclops of Trarthus", "Найдите Тракса – Циклопа Тератны", "findThrax", "Найдите Тракса", "CyclopsBoss_|CyclopsBoss"),
+            new("Dear Veronica", 6, "Defeat Thrax, Cyclops of Trarthus", "Победите Тракса – Циклопа Тератны", "thrax", "Победите Тракса", "CyclopsBoss_|CyclopsBoss"),
+            new("Dear Veronica", 7, "Pick up Veronica", "Подберите Веронику", "takeVeronica", "Подберите Веронику"),
+            new("Dear Veronica", 8, "Speak to Cedrus", "Поговорите с Седрусом", "returnVeronica", "Отнесите Веронику Седрусу", Home: "Седрус")],
         ["G5_3_1"] = [
-            new(Supply, 6, "Destroy the Roach Nests", "Уничтожьте тараканьи гнёзда", "nests", "Уничтожьте гнёзда на колесе"),
+            new(Siege, 16, "Find the entrance to the Plaza of Patrons", "Найдите вход на Площадь покровителей", "findPlaza", "Найдите проход на площадь Покровителей"),
+            new(Siege, 17, "Defeat the Vermin Lord", "Победите Повелителя грызунов", "vermin", "Победите Повелителя грызунов", "RatKing"),
+            new(Siege, 18, "Find the entrance to the Plaza of Patrons", "Найдите вход на Площадь покровителей", "afterVermin", "Найдите проход на площадь Покровителей"),
+            new(Siege, 19, "Enter the Plaza of Patrons", "Войдите на Площадь покровителей", "plaza", "Войдите на площадь Покровителей"),
+            new(Supply, 6, "Destroy the Roach Nests", "Уничтожьте тараканьи гнёзда", "nests", "Уничтожьте гнёзда на колесе", "RoachNest|RoachNestQuest"),
             new(Supply, 7, "Speak to Elwynian", "Поговорите с Эльвиниен", "returnVial",
                 "Вернитесь к Эльвиниен за флаконом", Home: "Эльвиниен")],
         ["G5_town"] = [
+            new(Siege, 10, "Follow Cedrus", "Следуйте за Седрусом", "followCedrus", "Следуйте за Седрусом", "CedrusTownIntro"),
+            new(Siege, 11, "Speak to Cedrus", "Поговорите с Седрусом", "introCedrus", "Поговорите с Седрусом", "CedrusTownIntro"),
+            new(Siege, 12, "Speak to the Hooded One", "Поговорите со Скрытным", "introHooded", "Поговорите со Скрытным", "HoodedMentorTownIntro"),
+            new(Siege, 13, "Enter the Slums of Theopolis", "Войдите в Трущобы Теополиса", "slums", "Войдите в Трущобы Теополиса"),
             new(Supply, 7, "Speak to Elwynian", "Поговорите с Эльвиниен", "talkVial", "Поговорите с Эльвиниен", "Elwynian|ElwynianTownIntro"),
             new(Supply, 8, "Take the Reward from Elwynian", "Заберите награду у Эльвиниен", "collectVial", "Заберите награду у Эльвиниен", "Elwynian|ElwynianTownIntro"),
             new(Supply, 9, "Use the Molten One's Gift", "Используйте Дар Расплавленного", "otherSupply", "Используйте Дар Расплавленного"),
             new(Supply, 11, "Drink the Mysterious Vial", "Испейте из Загадочного флакона", "drinkVial", "Выпейте загадочный флакон · +5% HP"),
             new(Supply, 12, "Quest Complete", "Задание выполнено", "supplyEnd", Advance: "supplyClosed")],
         ["G5_7"] = [
+            new(Siege, 22, "Find the Temple of Innocence", "Найдите Храм Невинности", "templeApproach", "Найдите храм Невинности", "SummonAlly"),
+            new(Siege, 23, "Summon Cedrus and Hooded One", "Позовите Седруса", "templeSummon", "Позовите Седруса", "SummonAlly"),
+            new(Siege, 24, "Follow Cedrus and Hooded One", "Следуйте за Седрусом и Скрытным", "templeFollow", "Следуйте за Седрусом и Скрытным", "CedrusPantheon|HoodedMentorPantheon"),
             new(Siege, 25, "Speak to Innocence", "Поговорите с Невинностью", "innocence", "Поговорите с Невинностью", "InnocenceTemple"),
             new(Siege, 26, "Enter the Hallowed Tombs", "Войдите на Освящённый погост", "enterTombs", "Войдите на Освящённый погост", Tile: "hallowed")],
         ["G5_8_2"] = [
-            new(Blighted, 4, "Summon Elwynian", "Позовите Эльвиниен", "summonElwynian", "Позовите Эльвиниен в крипте"),
-            new(Blighted, 5, "Speak to Elwynian", "Поговорите с Эльвиниен", "cryptTalk", "Поговорите с Эльвиниен в крипте"),
+            new(Blighted, 4, "Summon Elwynian", "Позовите Эльвиниен", "summonElwynian", "Позовите Эльвиниен в крипте", "SummonAlly"),
+            new(Blighted, 5, "Speak to Elwynian", "Поговорите с Эльвиниен", "cryptTalk", "Поговорите с Эльвиниен в крипте", "ElwynianBlightedCryptSummon"),
             new(Blighted, 6, "Find the Source of the Blight", "Найдите источник заражения", "cryptSource"),
             new(Blighted, 7, "Defeat the swarming Blighted monsters", "Победите наступающих заражённых монстров", "cryptSwarm"),
             new(Blighted, 8, "Defeat the Blighted Revulsion", "Победите Раздутое омерзение", "cryptBoss"),
             new(Blighted, 10, "Pick up the Gemcrust Skull", "Подберите Череп с кристальной коркой", "takeSkull", "Подберите череп"),
             new(Blighted, 11, "Consume the Gemcrust Skull", "Поглотите Череп с кристальной коркой", "useSkull", "Разбейте череп · +40 духа"),
             new(Blighted, 12, "Speak to Elwynian", "Поговорите с Эльвиниен", "cryptReturn", "Вернитесь к Эльвиниен", Advance: "blight", Home: "Эльвиниен")],
+        ["G5_10"] = [
+            new(Siege, 31, "Reach the Gate", "Доберитесь до ворот", "estatesGate", "Доберитесь до ворот", "SummonAlly"),
+            new(Siege, 32, "Summon Cedrus and Elwynian", "Позовите Седруса", "estatesSummon", "Позовите Седруса и Эльвиниен", "SummonAlly"),
+            new(Siege, 33, "Speak to Cedrus", "Поговорите с Седрусом", "estatesCedrus", "Поговорите с Седрусом", "CedrusEstates"),
+            new(Siege, 34, "Reach the High Templar's Estate", "Доберитесь до Особняка Верховного жреца", "estatesApproach", "Найдите особняк Верховного жреца", Tile: "templar"),
+            new(Siege, 35, "Enter the Estate of the High Templar", "Войдите в Особняк Верховного жреца", "enterEstate", "Войдите в особняк Верховного жреца", Tile: "templar")],
         ["G5_11"] = [
+            new(Siege, 36, "Speak to Elwynian", "Поговорите с Эльвиниен", "estateElwynian", "Поговорите с Эльвиниен", "ElwynianDominusSummon"),
+            new(Siege, 37, "Search the Estate for Busts", "Найдите бюсты в особняке", "searchBusts"),
             new(Siege, 41, "Meet Elwynian in the Dining Room", "Встретьтесь с Эльвиниен в столовой", "meetDining",
                 "Найдите Эльвиниен в столовой", "ElwynianDominusBossArena", "dining"),
             new(Siege, 42, "Place the Busts on the Plinths", "Поместите бюсты на постаменты", "placeBusts",
                 "Установите бюсты на постаменты", "KeySocket1|KeySocket2|KeySocket3|KeySocket4", "dining"),
-            new(Siege, 43, "Defeat Siro, the Tortured Beast", "Победите Сайро – истерзанного зверя", "fightSiro", "Победите Сайро", Tile: "dining"),
+            new(Siege, 43, "Defeat Siro, the Tortured Beast", "Победите Сайро – истерзанного зверя", "fightSiro", "Победите Сайро", "GemlingBoss", Tile: "dining"),
             new(Siege, 44, "Enter the Undercroft", "Войдите в Подполье", "undercroft", "Войдите в Подполье")],
         ["G5_13"] = [
+            new(Siege, 47, "Explore the Cradle of the Nine", "Обследуйте Колыбель Девяти", "cradleExplore", "Исследуйте Колыбель Девяти", "SummonAlly"),
+            new(Siege, 48, "Summon Cedrus", "Позовите Седруса", "cradleSummon", "Позовите Седруса", "SummonAlly"),
+            new(Siege, 49, "Speak to Cedrus", "Поговорите с Седрусом", "cradleCedrus", "Поговорите с Седрусом", "CedrusCradleOfTheNine"),
+            new(Siege, 50, "Explore the Cradle of the Nine", "Обследуйте Колыбель Девяти", "cradleArena", "Найдите зал церемонии", "AreaTransition_Arena"),
             new(Siege, 51, "Witness the Choosing Ceremony", "Наблюдайте за церемонией Выбора", "ceremony", "Дождитесь окончания церемонии"),
             new(Siege, 52, "Reach the Sarcophagus", "Доберитесь до саркофага", "reachSarcophagus", "Подойдите к саркофагу", "CradleSarcophagus"),
-            new(Siege, 53, "Speak to Essie", "Поговорите с Эсси", "essie", "Поговорите с Эсси"),
+            new(Siege, 53, "Speak to Essie", "Поговорите с Эсси", "essie", "Поговорите с Эсси", "EssiePaulius_Essie"),
             new(Siege, 54, "Defeat Paulius, Protector of the Nine", "Победите Паулиуса – Защитника Девяти", "paulius"),
             new(Siege, 55, "Investigate the Ancient Sarcophagus", "Осмотрите древний саркофаг", "sarcophagus", "Осмотрите саркофаг", "CradleSarcophagus"),
             new(Siege, 56, "Speak to Innocence", "Поговорите с Невинностью", "cradleTalk", "Поговорите с Невинностью", "InnocenceCradle"),
             new(Siege, 57, "Witness the Transference", "Наблюдайте за перемещением", "transference", "Дождитесь окончания переноса"),
             new(Siege, 58, "Speak to the Hooded One", "Поговорите со Скрытным", "cradleMentor", "Поговорите со Скрытным", "HoodedMentorCradle"),
             new(Siege, 59, "Speak to Innocence", "Поговорите с Невинностью", "finalInnocence", "Поговорите с Невинностью", "InnocenceCradle"),
-            new(Siege, 60, "Enter the Procession Hall", "Войдите в Шественную залу", "toProcession")],
+            new(Siege, 60, "Enter the Procession Hall", "Войдите в Шественную залу", "toProcession", "Войдите в Шественную залу", Tile: "procession")],
+        ["G5_14"] = [
+            new(Siege, 62, "Defeat Nero, Pontifex of Utopia", "Победите Нерона – понтифика Утопии", "fightNero", "Победите Нерона", "TwilightOrderHighPriestBoss"),
+            new(Siege, 63, "Explore the Procession Hall", "Осмотрите Шественную залу", "afterNero", "Найдите выход на Террасы знати", Tile: "terraces"),
+            new(Siege, 64, "Enter the Noble Terraces", "Войдите на Террасы знати", "enterTerraces", "Войдите на Террасы знати", Tile: "terraces")],
         ["G5_15"] = [
+            new(Siege, 65, "Find the Sea Gate", "Найдите морские ворота", "findSeaGate", "Найдите морские ворота", Tile: "square"),
+            new(Siege, 66, "Witness Lumerius' Speech", "Послушайте речь Люмерия", "seaSpeech", "Послушайте речь Люмерия", Tile: "square"),
+            new(Siege, 67, "Defeat Magnus, Gavel of the Saviour", "Победите Магнуса – Молот Спасителя", "fightMagnus", "Победите Магнуса", "TwilightOrderTenderizer"),
             new(Siege, 68, "Open the Sea Gate", "Откройте морские ворота", "openSeaGate", "Откройте морские ворота рычагом", Tile: "square"),
             new(Siege, 69, "Enter the Square of the Saviour", "Войдите в Сквер Спасителя", "enterSquare",
                 "Пройдите на площадь Спасителя", Tile: "square", Advance: "sicarius")],
         ["G5_16"] = [
+            new(Siege, 70, "Speak to the Hooded One", "Поговорите со Скрытным", "squareMentor", "Поговорите со Скрытным", "HoodedMentorSquare"),
+            new(Siege, 71, "Reach the Beast", "Доберитесь до Зверя", "squareApproach", "Доберитесь до Зверя", Tile: "lumerius"),
+            new(Siege, 72, "Defeat Lumerius, the Saviour", "Победите Люмерия – Спасителя", "fightLumerius", "Победите Люмерия", "LumeriusBoss"),
             new(Siege, 73, "Witness Oriana and the Beast", "Наблюдайте за Орианой и Зверем", "witnessOriana",
                 "Дождитесь окончания сцены с Орианой и Зверем", Advance: "lumerius"),
             new(Siege, 74, "Quest Complete", "Задание выполнено", "siegeEnd", "Переход в акт VI", Advance: "lumerius")],
@@ -361,6 +410,12 @@ public sealed partial class CampaignGuide
                   MatchesPin(s.Key, objective))) continue;
             // Siege steps 6 and 8 have identical tracker text in both languages.
             if (s.Key == "reachHideaway" && (_step?.Key == "fightOdyg" || _passed.Contains("odyg"))) continue;
+            if (s.Key == "findPlaza" && _step?.Key == "vermin" || s.Key == "cradleExplore" && _step?.Key == "cradleCedrus") continue;
+            if (s.Key == "afterNero" && _step?.Key != "fightNero" && !_legs.Contains(Defeated)) continue;
+            if (_area == "G5_5" && (s.Quest == "Dear Veronica" && Known("G5_6") ||
+                s.Quest == Siege && _step?.Quest == "Dear Veronica" && !Known("G5_6"))) return true;
+            if (_area == "G5_3_1" && (s.Quest == Supply && _step?.Key is "vermin" or "plaza" ||
+                s.Key == "findPlaza" && _step?.Key is "nests" or "returnVial")) return true;
             if (s.Key is "toHalani" or "townRisu" && (Known("risuTalked") || Known("G2_2"))) return true;
             // The same Asala instruction occurs before and after the horn and Tor Gul.
             if (s.Key is "closedAsala" or "afterStormFight" or "afterHorn" or "beforeDreadnought")
@@ -447,6 +502,7 @@ public sealed partial class CampaignGuide
     }
 
     internal static bool StageInteraction(string name) =>
+        name.Contains("Lever", StringComparison.OrdinalIgnoreCase) ||
         NameMatches(name, "ClericArastas") || NameMatches(name, "TwilightOrderIsland") ||
         NameMatches(name, "TwilightOrderBarrierSegment") || NameMatches(name, "ChurchForceFieldDoor") ||
         NameMatches(name, "KaruiElderCage") ||
@@ -458,6 +514,11 @@ public sealed partial class CampaignGuide
     {
         if (MatikiIsland && NameMatches(metadata, "KaruiElderCage")) return true;
         if (_area == "G2_10_2" && (NameMatches(metadata, "RisuCage") || NameMatches(metadata, "Risu"))) return true;
+        if (_area == "G5_3_1" && NameMatches(metadata, "RatKing")) return true;
+        if (_area == "G5_6" && (NameMatches(metadata, "CyclopsBoss_") || NameMatches(metadata, "CyclopsBoss"))) return true;
+        if (_area == "G5_16" && NameMatches(metadata, "LumeriusBoss")) return true;
+        if (_area == "G5_11" && NameMatches(metadata,"GemlingBoss")) return true;
+        if (_area == "G5_15" && metadata.Contains("Lever",StringComparison.OrdinalIgnoreCase)) return true;
         if (_step == null) return false;
         foreach (var name in _step.Names)
             if (NameMatches(metadata, name)) return true;
@@ -477,6 +538,7 @@ public sealed partial class CampaignGuide
     {
         "townRisu" => _departure != "G2_2" && !Known("risuTalked") && !Known("G2_2"),
         "fightOdyg" => !_passed.Contains("odyg"),
+        "takeVeronica" => !Known("CyclopsBossDrop"),
         "takeRuby" => !Known("ruby"),
         "takeCore" or "reachCore" or "generators" or "zicoatl" => !Known("VaalSoulGem"),
         "takeIdol" => !Known("ZigguratDoorKey"),
@@ -517,6 +579,7 @@ public sealed partial class CampaignGuide
 
     private Goal? StageGoal(Step s, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
     {
+        if (_area.StartsWith("G5_", StringComparison.Ordinal) && OriathStage(s, player, marks, entities) is { } target) return target;
         if (s.Key is "fightOdyg" or "reachHideaway")
         {
             var bossRule = new Rule(_area, _area, TravelStage, [], s.Key, "entity", "HarbourGuardBoss", s.Hint);
@@ -597,12 +660,15 @@ public sealed partial class CampaignGuide
                 {
                     if (e.Grid == Vec.Zero || !NameMatches(e.Metadata, name)) continue;
                     if (s.Key == "placeBusts" && (e.Opened || e.IconComplete || e.CanTarget != true)) continue;
+                    if (s.Key == "nests" && (e.Opened || e.IconComplete || !e.IsAlive)) continue;
+                    if (s.Key is "vermin" or "fightNero" or "fightMagnus" or "fightSiro" or "fightLumerius" or "findThrax" or "thrax" && !e.IsAlive) continue;
                     if (best == null || Vec.DistanceSquared(player, e.Grid) < Vec.DistanceSquared(player, best.Value.Grid))
                         best = e;
                 }
                 if (best is { } actor) return Signal(actor, s.Key, s.Hint!);
             }
         }
+        if (_area.StartsWith("G5_", StringComparison.Ordinal) && OriathFallback(s, marks) is { } oriath) return oriath;
         if (s.Tile != null && _rules.FirstOrDefault(r => r.Key == s.Tile) is { } rule)
         {
             var candidates = marks.Where(m => TileMatches(rule, m)).Take(2).ToArray();

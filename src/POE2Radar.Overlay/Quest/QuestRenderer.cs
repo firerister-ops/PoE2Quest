@@ -106,12 +106,33 @@ public sealed partial class OverlayRenderer : IDisposable
                     if (!cedrus && mark.Name == "CedrusLedgeFeature_01" && objectiveKey != null) continue;
                     bool hideaway = mark.CuratedName == "Одиг" && objectiveKey is "afterOdyg" or "enterHideaway";
                     if (hideaway && actorTarget == null) continue;
-                    var position = mark.Name is "ArenaCombined_01" or "CedrusLedgeFeature_01" || mark.CuratedName == "Одиг"
+                    if (mark.Name == "DomesOverlook_Arena" && objectiveKey is "sicarius" or "magnusApproach" or "fight/magnus"
+                        or "fightMagnus" or "findSeaGate" or "seaGate" or "openSeaGate" or "enterSquare" or "square") continue;
+                    bool current = mark.Name switch
+                    {
+                        "Temples_Exit_01" => objectiveKey is "enterTombs" or "hallowed",
+                        "Crypt_Transition_01" => objectiveKey == "crypt",
+                        "GardenEntrance_01" => objectiveKey == "gardens",
+                        "EstatesEntrance_01" => objectiveKey == "estates",
+                        "EstatesDominusEntrance_01" => objectiveKey is "templar" or "enterEstate" or "estatesApproach",
+                        "DiningArena" => objectiveKey is "dining" or "meetDining" or "placeBusts" or "fightSiro" or "undercroft",
+                        "Tunnel_to_Den_Transition_01" => objectiveKey == "den",
+                        "Den_PleasureDaddy_02" => objectiveKey is "armando" or "armandoRoom",
+                        "Tunnels_CradleTransition_02" => objectiveKey == "cradle",
+                        "ThickWall_BossEntrance_01" => objectiveKey is "toProcession" or "procession",
+                        "AbyssWalkway_Boss_01" => objectiveKey is "nero" or "fight/nero" or "fightNero",
+                        "Procession_Exit_01" => objectiveKey is "terraces" or "afterNero" or "enterTerraces",
+                        "AltGT_DomesLookoutTower_01" => objectiveKey is "sicarius" or "magnusApproach" or "fight/magnus"
+                            or "fightMagnus" or "findSeaGate" or "seaGate" or "openSeaGate" or "enterSquare" or "square",
+                        "OriathSquare_Arena" => objectiveKey is "lumerius" or "squareApproach" or "fightLumerius",
+                        _ => false
+                    };
+                    var position = current || mark.Name is "ArenaCombined_01" or "CedrusLedgeFeature_01" || mark.CuratedName == "Одиг"
                         ? actorTarget ?? mark.Center : mark.Center;
                     var p = Project(position, player, center, scale);
                     if (p.X < -270 || p.Y < -16 || p.X > _window.Width+16 || p.Y > _window.Height+16) continue;
                     var name = hideaway ? "Укрытие Седруса" : mark.CuratedName ?? mark.Name;
-                    var key = hideaway ? objectiveKey : name == "Седрус" ? objectiveKey ?? "freeCedrus" : name == "Одиг" ? "odyg" : null;
+                    var key = hideaway || current ? objectiveKey : name == "Седрус" ? objectiveKey ?? "freeCedrus" : name == "Одиг" ? "odyg" : null;
                     _art.Icon(QuestIcons.Resolve(key, name), p, 16*size);
                     rt.DrawText(name, _font, new Rect(p.X+10*size,p.Y-9,250,20),
                         _text, DrawTextOptions.Clip);

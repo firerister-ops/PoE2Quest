@@ -59,11 +59,19 @@ public sealed partial class CampaignGuide
             "G4_8a" or "G4_8b" => ["ClericArastas", "TwilightOrderIsland", "ChurchFrontDoor", "ChurchBackDoor", "ChurchForceFieldDoor"],
             "G4_10" => ["PrecursorEntranceDoor", "HoodedMentorDigsite"],
             "G5_1" => ["Cedrus", "AreaTransition_Animate"],
-            "G5_town" => ["Waypoint", "MultiplexPortal"],
+            "G5_town" => ["Waypoint", "MultiplexPortal", "AreaTransition_Animate"],
+            "G5_2" or "G5_3_1" or "G5_5" or "G5_6" => ["AreaTransition_Animate"],
             "G6_town" => ["HoodedMentorAct6TownStart", "AreaTransition_Animate", "Waypoint", "MultiplexPortal"],
             "G6_6_2" => ["DoryaniEndgameTransition", "AreaTransitionEndgameTown"],
             _ => []
         };
+        if (_area.StartsWith("G5_", StringComparison.Ordinal))
+        {
+            if (_area == "G5_4") _travelNames = [.. _travelNames, "AreaTransition_Animate_Toggleable"];
+            if (_area == "G5_13") _travelNames = [.. _travelNames, "AreaTransition_Arena"];
+            foreach (var point in OriathPoints.Values)
+                if (point.Area == _area) _tileNames.Add(point.Tile);
+        }
         if (_rules.Any(r => DestinationTile(r.Key)) && !_travelNames.Contains("AreaTransition_Animate"))
             _travelNames = [.. _travelNames, "AreaTransition_Animate"];
         switch (_area)
@@ -564,6 +572,20 @@ public sealed partial class CampaignGuide
                 return Known("G4_4_3") ? Point(Find("BoatCaptainFemale"), "islandCaptain",
                     "Поговорите с Макору → " + IslandDestination().Name) : null;
 
+            case "G5_2" or "G5_3_1" or "G5_5" or "G5_6" when _step == null:
+            {
+                var stages = Stages[_area];
+                var initial = _area switch
+                {
+                    "G5_5" => Known("G5_6") ? "findPantheon" : "grandArena",
+                    "G5_3_1" => Known("vial") ? "findPlaza" : "nests",
+                    "G5_6" => "findThrax",
+                    _ => "findCistern"
+                };
+                return OriathFallback(stages.First(s => s.Key == initial),marks);
+            }
+            case "G5_4" when RewardObserved("armando") || Known("DwarvenPipeBossSkillBook"):
+                return OriathPoint("denReturn","Вернитесь в Подполье",marks);
             case "G5_4" when !RewardObserved("armando") && !Known("armando") && !Known("DwarvenPipeBossSkillBook") && !_legs.Contains("local/bossDown"):
                 return Mark("Den_PleasureDaddy_02", "armandoRoom", "Арена Армандо → книга +2");
             case "G5_8_2" when !Known("blight") && !Known("SpiritDraught3") && !_legs.Contains("local/bossDown"):

@@ -53,6 +53,7 @@ public sealed partial class CampaignGuide
         },
         ["G4_5_1"] = new() { ["PrisonKey"] = "ключ от часовни" },
         ["G5_8_2"] = new() { ["SpiritDraught3"] = "череп · +40 духа" },
+        ["G5_6"] = new() { ["CyclopsBossDrop"] = "Веронику" },
         ["G5_4"] = new() { ["DwarvenPipeBossSkillBook"] = "книгу Армандо · +2" }
     };
 

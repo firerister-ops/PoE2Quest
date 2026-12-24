@@ -94,6 +94,7 @@ internal sealed class RecordedScene(CampaignGuide guide, string area)
                 var name = Path.GetFileNameWithoutExtension(path);
                 Marks.Add(new(name, path, center, cluster.Count, label)
                 {
+                    Footprint = Poe2Live.TileFootprint.FromCells(cluster),
                     RiverTiles = area == "G1_1" && name == "EncampmentFront_01" ? cluster : null
                 });
             }

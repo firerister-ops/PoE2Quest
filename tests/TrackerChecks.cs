@@ -141,6 +141,80 @@ internal static class TrackerChecks
             check(harbourKill.Next(here,[odygArena],[odyg])=="e:54" &&
                 harbourKill.Next(here,[odygArena,lowerExit],[odyg with { HpCur=0 }])=="harbour/hideaway" &&
                 harbourKill.Next(here,[odygArena,lowerExit],[hideawayDoor])=="e:64","V Odyg death leads directly to hideaway");
+            var oriath = Load("oriath-route","G5_town");
+            var intro = Dot("CedrusTownIntro",29) with {Grid=new(379.5f,304.5f)};
+            var mentorIntro = Dot("HoodedMentorTownIntro",30) with {Grid=new(377.5f,285.5f)};
+            var upperTown = Tile("Town_GateHouse_Upper_Right_01") with { Footprint = new(322,207,414,552) };
+            oriath.ObserveQuestStep(siege,"Speak to Cedrus");
+            check(oriath.WantsEntity(intro.Metadata) && oriath.Next(here,[upperTown],[Dot("CedrusTown"),intro])=="e:29" &&
+                oriath.Next(here,[upperTown],[])=="e:29","V Oriath introduction selects the correct Cedrus");
+            oriath.ObserveQuestStep("Осада Ориата","Поговорите со Скрытным");
+            check(oriath.Next(here,[upperTown],[intro,mentorIntro])=="e:30","V Oriath mentor after Cedrus");
+            oriath.ObserveQuestStep(siege,"Enter the Slums of Theopolis");
+            check(oriath.Next(here,[upperTown],[])=="oriath/slums" && oriath.StaticTarget("oriath/slums")==new V(607.5f,591.5f) &&
+                oriath.Next(here,[upperTown],[hideawayDoor with {Grid=new(609,592)}])=="e:64","V Oriath slums gate before and after streaming");
+            oriath.Enter("G5_2",2);
+            oriath.ObserveQuestStep(siege,"Find the entrance to the Cisterns");
+            var cisternGate = Tile("Cistern_Transition_01") with {Footprint=new(100,300,230,230)};
+            var nextDoor = hideawayDoor with {Grid=new(200,460)};
+            check(oriath.WantsTile(cisternGate.Path) && oriath.Next(here,[cisternGate],[nextDoor,hideawayDoor with {Id=65}])=="e:64",
+                "V Oriath Cisterns ignores unrelated door");
+            oriath.Enter("G5_3_1",3);
+            oriath.ObserveQuestStep(siege,"Find the entrance to the Plaza of Patrons");
+            var rat = Dot("RatKing@54",71) with {HpCur=50,HpMax=100};
+            var plazaGate = cisternGate with {Name="Plaza_Exit",Path="Plaza_Exit.tdt"};
+            check(oriath.Next(here,[plazaGate],[rat,nextDoor])=="e:71" &&
+                oriath.Next(here,[plazaGate],[rat with {HpCur=0},nextDoor])=="e:64","V Oriath Vermin Lord before Plaza");
+            oriath.Enter("G5_5",4);
+            oriath.ObserveQuestStep("Дорогая Вероника","Найдите Великую арену");
+            oriath.ObserveQuestStep(siege,"Find the entrance to the Eternal Pantheon");
+            var arenaGate = cisternGate with {Name="Arena_Entrance",Path="Arena_Entrance.tdt"};
+            check(oriath.Next(here,[arenaGate],[nextDoor])=="e:64","V Oriath arena before Pantheon");
+            oriath.Enter("G5_6",5);
+            oriath.ObserveQuestStep("Dear Veronica","Defeat Thrax, Cyclops of Trarthus");
+            var thrax = rat with { Metadata="Metadata/Monsters/CyclopsMiniBoss/CyclopsBoss_@57" };
+            check(oriath.Next(here,[],[thrax])=="e:71" && oriath.Next(here,[],[thrax with {HpCur=0}])==null &&
+                oriath.ObjectiveKey=="takeVeronica","V Oriath Thrax to Veronica");
+            oriath.Enter("G5_7",6);
+            oriath.ObserveQuestStep(siege,"Enter the Hallowed Tombs");
+            var temples = Tile("Temples_Exit_01") with {Footprint=new(1794,2691,207,207)};
+            check(oriath.Next(here,[temples],[])=="oriath/enterTombs" &&
+                oriath.StaticTarget("oriath/enterTombs")==new V(1896.5f,2839.5f),"V Oriath Tombs use recorded exit offset");
+            oriath.Enter("G5_10",7);
+            oriath.ObserveQuestStep(siege,"Speak to Cedrus");
+            check(oriath.Next(here,[],[Dot("CedrusEstates",77)])=="e:77","V Oriath Estates conversation");
+            oriath.ObserveQuestStep(siege,"Enter the Estate of the High Templar");
+            var estatesGate = Tile("EstatesDominusEntrance_01") with {Footprint=new(1173,2346,345,345)};
+            check(oriath.Next(here,[estatesGate],[])=="oriath/enterEstate" &&
+                oriath.StaticTarget("oriath/enterEstate")==new V(1452.5f,2518.5f),"V Oriath Estate exit offset");
+            oriath.Enter("G5_11",8);
+            oriath.ObserveQuestStep(siege,"Defeat Siro, the Tortured Beast");
+            var siro = rat with {Metadata="Metadata/Monsters/GemlingBoss@54"};
+            var siroHall = Tile("DiningArena") with {Footprint=new(759,667,161,207)};
+            var under = nextDoor with {Grid=new(839,787)};
+            check(oriath.Next(here,[siroHall],[siro,under])=="e:71" && oriath.Next(here,[siroHall],[siro with {HpCur=0},under])=="e:64",
+                "V Oriath Siro then Undercroft");
+            oriath.Enter("G5_13",9);
+            oriath.ObserveQuestStep(siege,"Enter the Procession Hall");
+            check(oriath.Next(here,[],[nextDoor,Dot("AreaTransition_Arena",72)])=="e:64","V Oriath Procession Hall exit");
+            oriath.Enter("G5_14",10);
+            oriath.ObserveQuestStep(siege,"Defeat Nero, Pontifex of Utopia");
+            var neroActor = rat with {Metadata="Metadata/Monsters/TwilightOrderHighPriestBoss"};
+            var terraces = Tile("Procession_Exit_01") with {Footprint=new(3243,138,276,138)};
+            check(oriath.Next(here,[terraces],[neroActor])=="e:71" &&
+                oriath.Next(here,[terraces],[neroActor with {HpCur=0}])=="oriath/afterNero","V Oriath Nero then Terraces");
+            oriath.Enter("G5_15",11);
+            oriath.ObserveQuestStep(siege,"Find the Sea Gate");
+            var tower = Tile("AltGT_DomesLookoutTower_01") with {Footprint=new(2070,966,207,207)};
+            check(oriath.Next(here,[tower,Tile("DomesOverlook_Arena")],[])=="oriath/findSeaGate" &&
+                oriath.StaticTarget("oriath/findSeaGate")==new V(2202.5f,1035.5f),"V Oriath Magnus near lookout");
+            oriath.Enter("G5_16",12);
+            oriath.ObserveQuestStep(siege,"Speak to the Hooded One");
+            check(oriath.Next(here,[],[Dot("HoodedMentorSquare",81)])=="e:81","V Oriath Square mentor");
+            oriath.ObserveQuestStep(siege,"Defeat Lumerius, the Saviour");
+            var saviour = rat with {Metadata="Metadata/Monsters/LumeriusBoss@54"};
+            check(oriath.Next(here,[],[saviour])=="e:71" && oriath.Next(here,[],[saviour with {HpCur=0}])==null &&
+                oriath.ObjectiveKey=="witnessOriana","V Oriath Lumerius then scene");
             var passives = CampaignPassiveRewards.Collect(observed)!;
             var finTown = Load("fin-with-totem-flag","G4_town");
             var totemFlag = passives.ToDictionary(x=>x.Key,x=>x.Key==61963 || x.Value);

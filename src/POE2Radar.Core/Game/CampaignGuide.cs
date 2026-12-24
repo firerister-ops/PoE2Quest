@@ -154,7 +154,8 @@ public sealed partial class CampaignGuide
     }
 
     public void Suppress() => _suppressed = true;
-    public bool WantsTile(string path) => _tileNames.Contains(Path.GetFileNameWithoutExtension(path));
+    public bool WantsTile(string path) => _tileNames.Contains(Path.GetFileNameWithoutExtension(path)) ||
+        _area is "G5_2" or "G5_3_1" or "G5_5" or "G5_6" && OriathFeature(_area, Path.GetFileNameWithoutExtension(path)) != null;
 
     // Called with the live character identity before entering/advancing a zone.
     public bool SelectCharacter(string character, string league)
@@ -622,6 +623,7 @@ public sealed partial class CampaignGuide
             return exchange.Id;
         }
         if (_area == "G5_1") ObserveOdyg(entities);
+        if (_area.StartsWith("G5_", StringComparison.Ordinal)) ObserveOriathFight(entities);
         if (ActiveStage is { } stage && stage.Key != "generators")
         {
             _current = StageGoal(stage, player, marks, entities);
@@ -756,6 +758,15 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return passage.Id;
         }
+        if (_area == "G5_13" && combat == null && CradleApproach(player,marks) is { } cradle)
+        {
+            _current = cradle;
+            _nearby = null;
+            _pendingTransition = null;
+            ObjectiveText = cradle.Rule.Hint;
+            SaveProgress();
+            return cradle.Id;
+        }
         var result = NextGoal(player, marks, entities);
         string? unresolvedGate = null;
         if (_area == "G1_15" && !_passed.Contains("count") && (_current == null || _current.Rule.Key == "count"))
@@ -804,6 +815,12 @@ public sealed partial class CampaignGuide
                 Stage = TravelStage, Key = down ? "seaGate" : "magnusApproach",
                 Hint = down ? "Откройте морские ворота рычагом → площадь" : "Найдите Магнуса у морских ворот"
             }};
+        }
+        if (_area.StartsWith("G5_", StringComparison.Ordinal) && _current is { Rule.Selector: "tile" } selected &&
+            OriathPoint(selected.Rule.Key, selected.Rule.Hint, marks) is { } adjusted)
+        {
+            _current = adjusted;
+            result = adjusted.Id;
         }
         ObjectiveText = unresolvedGate ?? Describe(_nearby?.Rule ?? _current?.Rule);
         SaveProgress();
