@@ -14,6 +14,35 @@ public sealed partial class CampaignGuide
     private IReadOnlyList<Poe2Live.Landmark>? _floorMarks;
     private BitArray? _connectedFloor;
     private (Poe2Live.Landmark Tile, Vec Approach, string Key, string Hint)? _floorExit;
+    private Goal? _navaliRoom;
+
+    private Goal? NavaliGift(Vec player, IReadOnlyList<Poe2Live.Landmark> marks,
+        IReadOnlyList<Poe2Live.EntityDot> entities, Poe2Live.TerrainData? terrain)
+    {
+        // The returning ship and the surface share the island's area code.
+        if (Known("G4_4_3") && entities.Any(e => NameMatches(e.Metadata,"BoatCaptainFemale")
+            && e.Grid != Vec.Zero && Vec.Distance(player,e.Grid) < 184)) return null;
+        if (FloorGoal(player, marks, entities, terrain) is { } passage) return passage;
+        if (_rules.FirstOrDefault(r => r.Key == "navali") is not { } rule) return null;
+        foreach (var a in _anchors.Values)
+            if (a.Name == "NavaliCorpse")
+                return new(rule, "e:" + a.Id, a.Grid, a.Id);
+        if (_navaliRoom != null && ReferenceEquals(_floorTerrain, terrain) && ReferenceEquals(_floorMarks, marks))
+            return _navaliRoom;
+        foreach (var mark in marks)
+            if (mark.CuratedName == "Pay respects at end" || mark.Name == "SudokuArena_03")
+            {
+                var target = mark.Center;
+                if (terrain != null && ReferenceEquals(_floorTerrain, terrain) && _connectedFloor != null &&
+                    mark.Footprint is { } bounds)
+                {
+                    if (FloorApproach(terrain, _connectedFloor, bounds, target) is not { } reachable) continue;
+                    target = reachable;
+                }
+                return _navaliRoom = new(rule, "navali:" + mark.Key, target);
+            }
+        return null;
+    }
 
     private Goal? FloorGoal(Vec player, IReadOnlyList<Poe2Live.Landmark> marks,
         IReadOnlyList<Poe2Live.EntityDot> entities, Poe2Live.TerrainData? terrain)
@@ -32,6 +61,7 @@ public sealed partial class CampaignGuide
         {
             _floorTerrain = terrain;
             _floorMarks = marks;
+            _navaliRoom = null;
             _connectedFloor = ConnectedFloor(terrain, start);
             _floorExit = null;
             foreach (var mark in marks)

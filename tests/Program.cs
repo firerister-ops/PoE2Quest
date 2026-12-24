@@ -30,6 +30,13 @@ TrackerChecks.Run(Check);
         "Eye keeps observed passage during entity gap");
     Check(eye.Next(new(300,100),marksEye,[doorEye],landEye)=="t:"+hall.Key,
         "Eye ignores old passage after same-area crossing");
+    var giftRoom = Tile("SudokuArena_03",400,"Pay respects at end") with
+        { Center = new(400,96), Footprint = new(370,80,60,40) };
+    var eyeRooms = new[] {entry,hall,giftRoom};
+    Check(eye.Next(new(20,100),eyeRooms,[doorEye],landEye)=="e:53" &&
+        eye.Next(new(300,100),eyeRooms,[doorEye],landEye) is { } roomId &&
+        eye.StaticTarget(roomId)==new V(400,100) && eye.ObjectiveKey=="navali",
+        "Eye passage before Navali, reachable room approach instead of blocked center");
 }
 {
     var mine = new CampaignGuide();
@@ -498,7 +505,7 @@ static void ReplayRegressions()
     g.Next(start,[halls],[]);
     Check(g.Next(start,[halls],[Npc("NavaliCorpse",18,180)])=="e:18","IV: Navali interrupts Halls entrance");
     Check(g.Next(start,[halls],[])=="e:18" && g.StaticTarget("e:18")==new V(180,100),"IV: keep observed corpse during gap");
-    Check(g.Next(new(160,100),[halls],[])=="t:"+halls.Key,"IV: continue after approaching Navali");
+    Check(g.Next(new(160,100),[halls],[])=="e:18","IV: approaching Navali does not grant the mana passive");
     g.Enter("G5_7",9);
     var boss = Tile("Boss_room_01",500);
     var onward = Tile("Temples_Exit_01",1200);

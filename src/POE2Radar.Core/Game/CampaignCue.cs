@@ -102,7 +102,9 @@ public sealed partial class CampaignGuide
             var destination = CaravanDestination();
             return Map(destination.Code, destination.Name) with { Expedition = true };
         }
-        if (_step?.Key is "introMakoru" or "mapMakoru" or "talkRhodri") return null;
+        // Opening Rhodri's sailing map can leave "Speak to Rhodri" pinned.
+        // The dock objective stays on the captain while the map points to Ngakanu.
+        if (_step?.Key is "introMakoru" or "mapMakoru") return null;
         if (key is "captain" or "ship")
         {
             var island = IslandDestination();

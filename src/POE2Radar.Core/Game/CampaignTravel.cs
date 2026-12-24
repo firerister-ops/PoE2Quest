@@ -55,7 +55,7 @@ public sealed partial class CampaignGuide
             "G4_1_2" => ["GoblinGiantBoss"],
             "G4_4_3" => ["NavaliHallsOfTheDead"],
             "G4_4_2" => ["ArenaTotem", "AncestorPortal"],
-            "G4_4_1" => ["BoatCaptainFemale", "AreaTransition_Animate"],
+            "G4_4_1" => ["BoatCaptainFemale", "AreaTransition_Animate", "NavaliCorpse"],
             "G4_8a" or "G4_8b" => ["ClericArastas", "TwilightOrderIsland", "ChurchFrontDoor", "ChurchBackDoor", "ChurchForceFieldDoor"],
             "G4_10" => ["PrecursorEntranceDoor", "HoodedMentorDigsite"],
             "G5_town" => ["Waypoint", "MultiplexPortal"],
@@ -68,7 +68,7 @@ public sealed partial class CampaignGuide
         switch (_area)
         {
             case "G1_6": _tileNames.Add("IntroArea"); break;
-            case "G4_4_1": _tileNames.Add("Sinkhole_Surface_QuarterWalkable_01"); break;
+            case "G4_4_1": _tileNames.UnionWith(["Sinkhole_Surface_QuarterWalkable_01", "SudokuArena_03"]); break;
             case "G4_4_2": _tileNames.Add("Sinkhole_Quarter_BridgeDown_01"); break;
             case "G1_15": _tileNames.Add("ArenaBottom_01"); break;
             case "G2_3": _tileNames.UnionWith(["CliffBorderOuter_Transition", "GatesSubcanyonTracks_Long_1"]); break;
@@ -517,6 +517,7 @@ public sealed partial class CampaignGuide
                     : Find("LilyRothsCrewBrawnTownCaptain", ship.Center, 138) ?? Find("BoatCaptainFemale", ship.Center, 138);
                 var voyage = _step?.Key is "introMakoru" or "mapMakoru" ? "Поговорите с Макору"
                     : _step?.Key == "talkRhodri" ? "Поговорите с Родри"
+                    : _step?.Key == "toNgakanu" ? "Поговорите с Родри → Нгакану"
                     : "Поговорите с Макору → " + IslandDestination().Name;
                 return Point(captain, "captain", voyage)
                     ?? Mark("KalguurShip_Town_01_ghost", "ship", "К причалу · " + voyage);

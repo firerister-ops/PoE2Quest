@@ -94,6 +94,24 @@ internal static class TrackerChecks
                 (57906, "QuestFlagRewardPassiveLogbookQuestRune4Used__", false),
             ];
             var passives = CampaignPassiveRewards.Collect(observed)!;
+            var giftGuide = Load("navali-gift","G4_4_1");
+            var silentHall = Tile("SudokuArena_03",390) with { CuratedName="Pay respects at end" };
+            var hallExit = Tile("Hall of the dead",500);
+            giftGuide.ObserveCampaignRewards(passives);
+            check(giftGuide.WantsTile(silentHall.Path) &&
+                giftGuide.Next(here,[hallExit,silentHall],[]) is { } giftId &&
+                giftGuide.StaticTarget(giftId)==silentHall.Center && giftGuide.ObjectiveKey=="navali",
+                "IV Navali gift precedes Halls before corpse loads");
+            giftGuide.SetProgress("G4_4_3",true);
+            giftGuide.Enter("G4_4_1",2);
+            check(giftGuide.Next(here,[silentHall,hallExit],[Dot("NavaliCorpse",77,250)])=="e:77" &&
+                giftGuide.Next(new(250,100),[silentHall,hallExit],[])=="e:77" &&
+                !giftGuide.RewardObserved("navali"), "IV Navali return after tattoos waits for actual reward");
+            giftGuide.ObserveCampaignRewards(passives.ToDictionary(x=>x.Key,x=>x.Key==9654 || x.Value));
+            giftGuide = Load("navali-gift","G4_4_1",2);
+            check(giftGuide.RewardObserved("navali") &&
+                giftGuide.Next(here,[silentHall,hallExit],[Dot("NavaliCorpse",77,250)])!="e:77" &&
+                giftGuide.ObjectiveKey!="navali", "IV Navali mana reward persists independently of tattoos");
             check(passives.Count == 19 && passives.Count(x => x.Value) == 5 && !passives[48343],
                 "I-VI open and retained closed tree, five active plus fourteen hidden");
             check(CampaignPassiveRewards.Collect(observed.Skip(1)) == null &&
@@ -1377,6 +1395,19 @@ internal static class TrackerChecks
                 check(islands.TravelCue() is { Expedition:true } sailing && sailing.Area==next &&
                     islands.ObjectiveText?.Contains(name)==true, "IV recorded sailing and caption " + next);
             }
+            islands.ObserveQuestStep("The Search","Speak to Rhodri");
+            var rhodri = Dot("LilyRothsCrewBrawnTownCaptain",45,1010);
+            check(islands.Next(here,[port],[rhodri])=="e:45" && islands.ObjectiveText=="Поговорите с Родри" &&
+                islands.TravelCue() is { Area:"G4_11_1b", Expedition:true, Label:"Сюда · Нгакану" },
+                "IV Rhodri map opens while Speak to Rhodri is still pinned");
+            islands = Load("recorded-sailing","G4_town",2);
+            islands.Next(here,[port],[]);
+            check(islands.TravelCue() is {Area:"G4_11_1b", Expedition:true},
+                "IV restored Rhodri stage retains Ngakanu without captain in view");
+            islands.ObserveQuestStep("The Search","Speak to Rhodri to sail to Ngakanu");
+            islands.Next(here,[port],[rhodri]);
+            check(islands.ObjectiveText=="Поговорите с Родри → Нгакану" &&
+                islands.TravelCue() is {Area:"G4_11_1b", Expedition:true}, "IV Rhodri sailing caption and map agree");
             var eyeShip = Load("eye-voyage","G4_4_3");
             eyeShip.ObserveItems(["Tattoo4"]);
             eyeShip.ObserveItems([]);

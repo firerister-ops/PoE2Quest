@@ -430,6 +430,7 @@ public sealed partial class CampaignGuide
         _venomTerrain = null;
         _floorTerrain = null;
         _floorMarks = null;
+        _navaliRoom = null;
         _trialMarks = null;
         _trialDoors = [];
         _connectedFloor = null;
@@ -559,6 +560,16 @@ public sealed partial class CampaignGuide
         ObserveLocalWaypoint(player, entities);
         ObserveTravel(player, entities);
         ObserveCores(player, entities, marks);
+        if (_area == "G4_4_1" && !RewardObserved("navali") &&
+            NavaliGift(player, marks, entities, terrain) is { } gift)
+        {
+            _current = gift;
+            _nearby = null;
+            _pendingTransition = null;
+            ObjectiveText = gift.Rule.Hint;
+            SaveProgress();
+            return gift.Id;
+        }
         if (MatikiIsland)
             foreach (var cage in entities)
                 if (cage.CanTarget == true && !cage.Opened && cage.Grid != Vec.Zero && NameMatches(cage.Metadata, "KaruiElderCage"))
