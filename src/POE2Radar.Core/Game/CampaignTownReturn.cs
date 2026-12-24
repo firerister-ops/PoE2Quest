@@ -60,6 +60,7 @@ public sealed partial class CampaignGuide
     // campaign destinations, not a claim that the character unlocked them.
     private static string? ReturnWaypoint(string area) => area switch
     {
+        "G5_2" => "Трущобы Теополиса",
         "G5_3_1" => "The Cisterns",
         "G5_4" => "Den of Pleasure",
         "G5_5" => "Plaza of Patrons",

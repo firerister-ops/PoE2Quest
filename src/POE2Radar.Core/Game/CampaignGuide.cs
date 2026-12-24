@@ -622,6 +622,16 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return exchange.Id;
         }
+        if (_area == "G5_town" && _step?.Key == "slums" && _origin == "G5_2" &&
+            _legs.Contains("viaPortal") && Travel(player, marks, entities) is { Rule.Key: "returnPortal" } returnToSlums)
+        {
+            _current = returnToSlums;
+            _pendingTransition = null;
+            _nearby = null;
+            ObjectiveText = Describe(returnToSlums.Rule);
+            SaveProgress();
+            return returnToSlums.Id;
+        }
         if (_area == "G5_1") ObserveOdyg(entities);
         if (_area.StartsWith("G5_", StringComparison.Ordinal)) ObserveOriathFight(entities);
         if (ActiveStage is { } stage && stage.Key != "generators")
