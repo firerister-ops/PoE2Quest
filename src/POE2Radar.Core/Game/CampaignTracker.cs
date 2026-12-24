@@ -90,6 +90,9 @@ public sealed partial class CampaignGuide
         new(Search, 38, "Enter the Excavation", "Войдите на раскопки", "enterExcavation", Advance: "arastas")
     ];
 
+    private static readonly Step HarbourRescue = new(Siege, 4, "Free the Stranded Man",
+        "Освободите распятого мужчину", "freeCedrus", "Освободите Седруса", "Cedrus");
+
     private static readonly Dictionary<string, Step[]> Stages = new()
     {
         ["G4_8a"] = ArastasSteps,
@@ -236,8 +239,10 @@ public sealed partial class CampaignGuide
             new(Search, 55, "Return to Kingsmarch", "Вернитесь в Кингсмарш", "returnTribe",
                 "Вернитесь в Кингсмарш", Advance: "tribe", Home: "Кингсмарш")],
         ["G5_1"] = [
-            new(Siege, 4, "Free the Stranded Man", "Освободите распятого мужчину", "freeCedrus", "Освободите Седруса"),
-            new(Siege, 5, "Speak to Cedrus", "Поговорите с Седрусом", "talkCedrus", "Поговорите с Седрусом"),
+            HarbourRescue,
+            new(Siege, 5, "Speak to Cedrus", "Поговорите с Седрусом", "talkCedrus", "Поговорите с Седрусом", "Cedrus"),
+            new(Siege, 6, "Reach Cedrus' Hideaway", "Доберитесь до Укрытия Седруса", "reachHideaway",
+                "Доберитесь до укрытия Седруса", Tile: "odyg"),
             new(Siege, 7, "Defeat Odyg, the Watch Sergeant", "Убейте Одига – сержанта дозора", "fightOdyg", "Победите Одига", Tile: "odyg"),
             new(Siege, 9, "Enter the Hideaway", "Войдите в Укрытие", "enterHideaway", "Войдите в укрытие Седруса", Advance: "odyg")],
         ["G5_3_1"] = [
@@ -459,7 +464,8 @@ public sealed partial class CampaignGuide
     private static bool SealSwitch(string name) => NameMatches(name, "TitanValley_Switch")
         || NameMatches(name, "TitanValley_Switch2") || NameMatches(name, "TitanValley_Switch3");
 
-    private Step? ActiveStage => _step == null && _area == "G2_10_2" && _passed.Contains("rudja")
+    private Step? ActiveStage => _step == null && _area == "G5_1" && !Known("G5_town") && !_passed.Contains("odyg")
+        ? HarbourRescue : _step == null && _area == "G2_10_2" && _passed.Contains("rudja")
         && !Known("risuReady") && !Known("G2_2") ? RescueRisu : TrackedStageActive ? _step : null;
 
     private bool TrackedStageActive => _step is { Hint: not null } s &&
@@ -467,7 +473,7 @@ public sealed partial class CampaignGuide
         !(s.Quest == Blighted && s.Key != "cryptReturn" && RewardObserved("blight")) && s.Key switch
     {
         "townRisu" => _departure != "G2_2" && !Known("risuTalked") && !Known("G2_2"),
-        "fightOdyg" => !Known("odyg"),
+        "fightOdyg" => !_passed.Contains("odyg"),
         "takeRuby" => !Known("ruby"),
         "takeCore" or "reachCore" or "generators" or "zicoatl" => !Known("VaalSoulGem"),
         "takeIdol" => !Known("ZigguratDoorKey"),
@@ -482,6 +488,17 @@ public sealed partial class CampaignGuide
 
     private Goal? StageGoal(Step s, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
     {
+        if (s.Key is "freeCedrus" or "talkCedrus")
+        {
+            var cedrusRule = new Rule(_area, _area, TravelStage, [], s.Key, "entity", "Cedrus", s.Hint);
+            foreach (var actor in _anchors.Values)
+                if (actor.Name == "Cedrus") return new(cedrusRule, "e:" + actor.Id, actor.Grid, actor.Id);
+            if (UniqueTile(marks, "CedrusLedgeFeature_01") is not { } ledge) return null;
+            // Recorded harbour layout. Prefer the actual actor as soon as it streams in.
+            var point = ledge.Footprint is { Left:2484, Top:966, Width:138, Height:138 }
+                ? new Vec(2685.5f,908.5f) : ledge.Center;
+            return new(cedrusRule, "harbour/cedrus", point);
+        }
         if (s.Key is "takeCore" or "takeIdol" or "takeWater" or "takeSkull" or "fightOriana" or "findBeast" &&
             VisibleGoal(player, entities) is { } signal) return signal;
 

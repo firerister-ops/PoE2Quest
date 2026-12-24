@@ -172,6 +172,12 @@ internal sealed class QuestSession(string config) : IQuestSession
                         "G4_10" => DigsiteArena(marks, terrain, grid),
                         "G3_6_1" => marks.Where(m => !CampaignGuide.SearchTile(m)).ToArray(),
                         "G4_4_2" => marks.Where(m => m.Name != "Sinkhole_Quarter_BridgeDown_01").ToArray(),
+                        "G5_1" => marks.Select(m => m.Name switch
+                        {
+                            "Boss_Arena_01" => m with { CuratedName = "Одиг" },
+                            "CedrusLedgeFeature_01" => m with { CuratedName = "Седрус" },
+                            _ => m
+                        }).ToArray(),
                         _ => marks
                     };
                     choices = [Choice.Automatic, .. displayMarks.Select(m => new Choice("t:" + m.Key, m.CuratedName ?? m.Name))
@@ -320,7 +326,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                         camera, highlight, hint, objective, barTop, shortcut,
                         itemHint, automatic ? guide.SearchAreas : null,
                         settings.Navigation, settings.NavigationSize, shipReturn != null ? "ship" : automatic ? guide.ObjectiveKey : null, compassTarget,
-                        automatic && guide.ObjectiveKey == "tribe" ? compassGoal?.Grid : null);
+                        automatic && guide.ObjectiveKey is "tribe" or "freeCedrus" or "talkCedrus" ? compassGoal?.Grid : null);
                     var view = covered ? "screen" : map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";
                     log.Route(stateCode, view, routeGoal, points.Count, renderer.DrawnSegments, route.EndGap, route.NoPathReason, portal,

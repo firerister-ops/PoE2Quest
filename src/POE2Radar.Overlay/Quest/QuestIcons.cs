@@ -92,6 +92,8 @@ internal static class QuestIcons
             "islandWitness" or "searchEnd" or "witnessMentor" or "otherSupply" or "supplyEnd" or "ceremony"
                 or "transference" or "witnessOriana" or "beastWitness" => QuestIcon.Quest,
             "freeCedrus" => QuestIcon.Rescue,
+            "talkCedrus" => QuestIcon.Talk,
+            "reachHideaway" => QuestIcon.Exit,
             "nests" or "cryptSwarm" or "churchAmbush" => QuestIcon.Fight,
             "churchOutside" => QuestIcon.Exit,
             "churchField" => QuestIcon.Seal,

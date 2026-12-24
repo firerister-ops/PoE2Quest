@@ -112,6 +112,10 @@ internal static class QuestWindowChecks
             QuestIcons.Resolve("navaliTrial",null) == QuestIcon.Talk &&
             QuestIcons.Resolve("caravanMap",null) == QuestIcon.Map &&
             QuestIcons.Resolve("local/bust/23",null) == QuestIcon.Checkpoint, "dynamic travel action icons");
+        Check(QuestIcons.Resolve("freeCedrus",null)==QuestIcon.Rescue &&
+            QuestIcons.Resolve("talkCedrus",null)==QuestIcon.Talk &&
+            QuestIcons.Resolve("fightOdyg",null)==QuestIcon.Boss &&
+            QuestIcons.Resolve("enterHideaway",null)==QuestIcon.Exit, "Oriath Harbour rescue, talk, boss and entry icons");
         foreach (var mentorKey in new[] { "afterJamanra", "caravanShrine", "caravanMentor", "islandTalk",
             "excavatedSite", "finalMentor", "cradleMentor", "introMentor", "dreamMentor" })
             Check(QuestIcons.Resolve(mentorKey, null) == QuestIcon.Talk, "Hooded One dialogue " + mentorKey);

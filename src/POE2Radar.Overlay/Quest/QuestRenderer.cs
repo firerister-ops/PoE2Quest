@@ -63,7 +63,7 @@ public sealed partial class OverlayRenderer : IDisposable
         string? hint = null, string? objective = null, float? experienceBarTop = null,
         CheckpointShortcut? checkpoint = null, string? itemHint = null, IReadOnlyList<CampaignSearchArea>? searches = null,
         NavigationMode navigation = NavigationMode.Compass, int navigationSize = 100,
-        string? objectiveKey = null, Vec? compassTarget = null, Vec? tavakaiTarget = null)
+        string? objectiveKey = null, Vec? compassTarget = null, Vec? actorTarget = null)
     {
         DrawnSegments = 0;
         CornerSegments = 0;
@@ -101,11 +101,15 @@ public sealed partial class OverlayRenderer : IDisposable
                 }
                 foreach (var mark in marks)
                 {
-                    var position = mark.Name == "ArenaCombined_01" ? tavakaiTarget ?? mark.Center : mark.Center;
+                    bool cedrus = objectiveKey is "freeCedrus" or "talkCedrus";
+                    if (cedrus && mark.Name == "Boss_Arena_01") continue;
+                    if (!cedrus && mark.Name == "CedrusLedgeFeature_01" && objectiveKey != null) continue;
+                    var position = mark.Name is "ArenaCombined_01" or "CedrusLedgeFeature_01" ? actorTarget ?? mark.Center : mark.Center;
                     var p = Project(position, player, center, scale);
                     if (p.X < -270 || p.Y < -16 || p.X > _window.Width+16 || p.Y > _window.Height+16) continue;
                     var name = mark.CuratedName ?? mark.Name;
-                    _art.Icon(QuestIcons.Resolve(null, name), p, 16*size);
+                    var key = name == "Седрус" ? objectiveKey ?? "freeCedrus" : name == "Одиг" ? "odyg" : null;
+                    _art.Icon(QuestIcons.Resolve(key, name), p, 16*size);
                     rt.DrawText(name, _font, new Rect(p.X+10*size,p.Y-9,250,20),
                         _text, DrawTextOptions.Clip);
                 }

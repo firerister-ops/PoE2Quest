@@ -38,7 +38,9 @@ internal static class TrackerChecks
                 var g = Load(id, area);
                 var tile = Tile(old);
                 g.ObserveQuestStep("Unrelated", objective);
-                check(g.Next(here, [tile], []) == "t:" + tile.Key, id + " wrong title ignored");
+                var before = g.Next(here, [tile], []);
+                check(area == "G5_1" ? before == null && g.ObjectiveKey=="freeCedrus" : before == "t:" + tile.Key,
+                    id + " wrong title ignored");
                 g.ObserveQuestStep(quest, objective);
                 check(g.Next(here, [tile], []) == null && g.ObjectiveKey == key && g.ObjectiveText?.Length > 0,
                     id + " tracker retires arena without seeing death");
@@ -93,6 +95,32 @@ internal static class TrackerChecks
                 (7753, "QuestFlagRewardPassiveLogbookQuestRune3Used", false),
                 (57906, "QuestFlagRewardPassiveLogbookQuestRune4Used__", false),
             ];
+            var harbour = Load("harbour-landing","G5_1");
+            var ledge = Tile("CedrusLedgeFeature_01",2542) with { Footprint = new(2484,966,138,138) };
+            var odygArena = Tile("Boss_Arena_01",920) with { Center=new(920,2058.5f) };
+            var stranded = Dot("Cedrus@54",1489) with { Metadata="Metadata/Monsters/NPC/Cedrus/Cedrus@54", Grid=new(2685,908) };
+            check(harbour.UsesEntities && harbour.WantsEntity(stranded.Metadata) && harbour.WantsTile(ledge.Path) &&
+                harbour.Next(here,[odygArena,ledge],[]) is { } shore && harbour.StaticTarget(shore)==new V(2685.5f,908.5f) &&
+                harbour.ObjectiveText=="Освободите Седруса", "V harbour landing routes to Cedrus before Odyg");
+            harbour.ObserveQuestStep(siege,"Free the Stranded Man");
+            check(harbour.Next(here,[odygArena,ledge],[stranded])=="e:1489" &&
+                harbour.Next(stranded.Grid,[odygArena],[])=="e:1489" && harbour.ObjectiveKey=="freeCedrus",
+                "V Cedrus approach is not a rescue and survives missing frames");
+            harbour.ObserveQuestStep("Осада Ориата","Поговорите с Седрусом");
+            check(harbour.Next(here,[odygArena],[])=="e:1489" && harbour.ObjectiveText=="Поговорите с Седрусом",
+                "V talk to Cedrus after rescue");
+            harbour = Load("harbour-landing","G5_1",2);
+            check(harbour.Next(here,[odygArena,ledge],[stranded with {Id=567}])=="e:567" &&
+                harbour.ObjectiveKey=="talkCedrus","V Cedrus relog binds a fresh NPC");
+            harbour.ObserveQuestStep(siege,"Reach Cedrus' Hideaway");
+            check(harbour.Next(here,[odygArena,ledge],[stranded])=="t:"+odygArena.Key &&
+                harbour.ObjectiveKey=="reachHideaway","V approach hideaway only after Cedrus");
+            harbour.ObserveQuestStep(siege,"Defeat Odyg, the Watch Sergeant");
+            check(harbour.Next(here,[odygArena],[stranded])=="t:"+odygArena.Key &&
+                harbour.ObjectiveText=="Победите Одига","V Odyg has an action instead of a tile name");
+            harbour.ObserveQuestStep(siege,"Enter the Hideaway");
+            check(harbour.Next(here,[odygArena],[stranded])==null && harbour.ObjectiveKey=="enterHideaway",
+                "V hideaway supersedes Odyg and Cedrus");
             var passives = CampaignPassiveRewards.Collect(observed)!;
             var finTown = Load("fin-with-totem-flag","G4_town");
             var totemFlag = passives.ToDictionary(x=>x.Key,x=>x.Key==61963 || x.Value);

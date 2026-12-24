@@ -280,6 +280,7 @@ public sealed partial class CampaignGuide
         "G4_8a" => "Поговорите с Лорандисом",
         "G4_8b" => Known("arastas") ? "Отправляйтесь на Раскопки" : "Победите Торвиана",
         "G4_10" => _passed.Contains("benedictus") ? ForgeHint : "Победите Бенедиктуса",
+        "G5_1" when key == "odyg" => "Победите Одига",
         "G5_town" => Hideaway(),
         "G5_2" => "Пройти трущобы к цистернам",
         "G5_3_1" when !RewardObserved("vial") => "Уничтожить гнёзда на колесе → Elwynian · +5% HP",

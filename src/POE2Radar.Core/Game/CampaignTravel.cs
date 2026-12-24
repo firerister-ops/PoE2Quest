@@ -58,6 +58,7 @@ public sealed partial class CampaignGuide
             "G4_4_1" => ["BoatCaptainFemale", "AreaTransition_Animate", "NavaliCorpse"],
             "G4_8a" or "G4_8b" => ["ClericArastas", "TwilightOrderIsland", "ChurchFrontDoor", "ChurchBackDoor", "ChurchForceFieldDoor"],
             "G4_10" => ["PrecursorEntranceDoor", "HoodedMentorDigsite"],
+            "G5_1" => ["Cedrus"],
             "G5_town" => ["Waypoint", "MultiplexPortal"],
             "G6_town" => ["HoodedMentorAct6TownStart", "AreaTransition_Animate", "Waypoint", "MultiplexPortal"],
             "G6_6_2" => ["DoryaniEndgameTransition", "AreaTransitionEndgameTown"],
@@ -68,6 +69,7 @@ public sealed partial class CampaignGuide
         switch (_area)
         {
             case "G1_6": _tileNames.Add("IntroArea"); break;
+            case "G5_1": _tileNames.Add("CedrusLedgeFeature_01"); break;
             case "G4_4_1": _tileNames.UnionWith(["Sinkhole_Surface_QuarterWalkable_01", "SudokuArena_03"]); break;
             case "G4_4_2": _tileNames.Add("Sinkhole_Quarter_BridgeDown_01"); break;
             case "G1_15": _tileNames.Add("ArenaBottom_01"); break;
