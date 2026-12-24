@@ -154,8 +154,7 @@ public sealed partial class OverlayRenderer : IDisposable
                         rt.DrawTextLayout(p - new Vec(label.Metrics.Width / 2, label.Metrics.Height / 2), label, _gold);
                     }
                 DrawPaths(rt, ctx, player, center, scale);
-                if (highlight == null && checkpoint is { } warp &&
-                    Vec.DistanceSquared(player, new(warp.From.X, warp.From.Y)) <= 23 * 23)
+                if (highlight == null && checkpoint is { } warp)
                     highlight = CheckpointHighlight(warp.To, player, center, scale, _window.Width, _window.Height);
             }
             else

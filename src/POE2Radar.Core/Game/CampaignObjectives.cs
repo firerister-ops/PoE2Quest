@@ -289,6 +289,7 @@ public sealed partial class CampaignGuide
         "G5_6" => "Тракс → забрать Веронику для Cedrus",
         "G5_8_2" when !RewardObserved("blight") => "Сердце → босс → разбить череп +40 духа",
         "G5_4" when !RewardObserved("armando") => "Армандо → использовать книгу +2",
+        "G5_9" when key == "estates" => "Войдите в Павшие усадьбы",
         "G5_11" when key == "dining" => "Установить четыре бюста → Сиро",
         "G5_11" when key == null => "Найти бюсты · осталось " + Enumerable.Range(1,4).Count(i => !Known("bust" + i)),
         "G6_town" when Known("G6_6_1") => "Вернуться к Зверю через портал или путевую точку",
