@@ -958,11 +958,12 @@ internal static class TrackerChecks
             check(crypt.ObjectiveKey=="useSkull" && crypt.TravelCue()==null,"V restart before skull consumption");
             crypt.ObserveItems([]);
             crypt.ObserveQuestStep("Заражённые","Поговорите с Эльвиниен");
-            check(crypt.Next(here,[],[])==null && crypt.ObjectiveKey=="cryptReturn" &&
-                crypt.TravelCue() is {Area:null},"V late Elwynian dialogue allows portal");
+            var returnCryptEntrance = Tile("CryptEntrance_01") with { Footprint = new(2116,1495,276,207) };
+            check(crypt.Next(here,[returnCryptEntrance],[])=="oriath/cryptReturn" && crypt.ObjectiveKey=="cryptReturn" &&
+                crypt.TravelCue()==null,"V crypt returns to local entrance without a town portal");
             crypt=Load("skull","G5_8_2",4);
             crypt.Next(here,[],[]);
-            check(crypt.ObjectiveKey=="cryptReturn" && crypt.TravelCue() is {Area:null},
+            check(crypt.ObjectiveKey=="cryptReturn" && crypt.TravelCue()==null,
                 "V restart after late Elwynian dialogue");
             var legacyCryptDir=Directory.CreateDirectory(Path.Combine(folder.FullName,"oldCrypt"));
             var oldCrypt=new CampaignGuide(legacyCryptDir.FullName);

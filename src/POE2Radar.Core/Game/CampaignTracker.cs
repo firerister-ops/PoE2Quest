@@ -296,7 +296,7 @@ public sealed partial class CampaignGuide
             new(Blighted, 8, "Defeat the Blighted Revulsion", "Победите Раздутое омерзение", "cryptBoss"),
             new(Blighted, 10, "Pick up the Gemcrust Skull", "Подберите Череп с кристальной коркой", "takeSkull", "Подберите череп"),
             new(Blighted, 11, "Consume the Gemcrust Skull", "Поглотите Череп с кристальной коркой", "useSkull", "Разбейте череп · +40 духа"),
-            new(Blighted, 12, "Speak to Elwynian", "Поговорите с Эльвиниен", "cryptReturn", "Вернитесь к Эльвиниен", Advance: "blight", Home: "Эльвиниен")],
+            new(Blighted, 12, "Speak to Elwynian", "Поговорите с Эльвиниен", "cryptReturn", "Вернитесь на Освящённый погост", Advance: "blight")],
         ["G5_10"] = [
             new(Siege, 31, "Reach the Gate", "Доберитесь до ворот", "estatesGate", "Доберитесь до ворот", "SummonAlly"),
             new(Siege, 32, "Summon Cedrus and Elwynian", "Позовите Седруса", "estatesSummon", "Позовите Седруса и Эльвиниен", "SummonAlly"),

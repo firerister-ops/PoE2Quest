@@ -27,7 +27,7 @@ public sealed partial class CampaignGuide
                 "WaterLevelLever_FinalLever"],
             "G5_7" => ["CedrusPantheon", "InnocenceTemple"],
             "G5_4" => ["DwarvenPipeBoss"],
-            "G5_8_2" => ["PrimordialBlightBoss"],
+            "G5_8_2" => ["PrimordialBlightBoss", "AreaTransition_Animate"],
             "G5_11" => ["AreaTransition_Animate", "Checkpoint_DominusBusts", "KeyBustDispenser1", "KeyBustDispenser2",
                 "KeyBustDispenser3", "KeyBustDispenser4"],
             "G5_12" => ["AreaTransition_Animate", "AreaTransition_Animate_Toggleable"],

@@ -19,6 +19,7 @@ public sealed partial class CampaignGuide
         ["hallowed"] = new("G5_7","Temples_Exit_01",207,207,102,148,AnimatedGate),
         ["crypt"] = new("G5_8_1","Crypt_Transition_01",276,276,85,103,AnimatedGate),
         ["gardens"] = new("G5_8_1","GardenEntrance_01",276,276,122,137,AnimatedGate),
+        ["cryptReturn"] = new("G5_8_2","CryptEntrance_01",276,207,245,101,AnimatedGate),
         ["cryptTalk"] = new("G5_8_2","CryptEntrance_01",276,207,-7,113),
         ["blightCore"] = new("G5_8_2","BlightCore01",115,46,52,22),
         ["estates"] = new("G5_9","EstatesEntrance_01",207,138,103,112,AnimatedGate),
