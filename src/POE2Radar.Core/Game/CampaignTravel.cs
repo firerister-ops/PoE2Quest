@@ -56,7 +56,7 @@ public sealed partial class CampaignGuide
             "G4_4_3" => ["NavaliHallsOfTheDead"],
             "G4_4_2" => ["ArenaTotem", "AncestorPortal"],
             "G4_4_1" => ["BoatCaptainFemale", "AreaTransition_Animate"],
-            "G4_8a" => ["ClericArastas", "ChurchFrontDoor"],
+            "G4_8a" or "G4_8b" => ["ClericArastas", "TwilightOrderIsland", "ChurchFrontDoor", "ChurchBackDoor", "ChurchForceFieldDoor"],
             "G5_town" => ["Waypoint", "MultiplexPortal"],
             "G6_town" => ["HoodedMentorAct6TownStart", "AreaTransition_Animate", "Waypoint", "MultiplexPortal"],
             "G6_6_2" => ["DoryaniEndgameTransition", "AreaTransitionEndgameTown"],
@@ -549,9 +549,6 @@ public sealed partial class CampaignGuide
             case "G4_4_1":
                 return Known("G4_4_3") ? Point(Find("BoatCaptainFemale"), "islandCaptain",
                     "Поговорите с Макору → " + IslandDestination().Name) : null;
-            case "G4_8a":
-                return Point(Find("ClericArastas"), "arastasCleric", "Служитель Арастаса · проверить три компонента", 23)
-                    ?? Point(Find("ChurchFrontDoor"), "churchDoor", "Передняя дверь Арастаса");
 
             case "G5_4" when !RewardObserved("armando") && !Known("armando") && !Known("DwarvenPipeBossSkillBook") && !_legs.Contains("local/bossDown"):
                 return Mark("Den_PleasureDaddy_02", "armandoRoom", "Арена Армандо → книга +2");

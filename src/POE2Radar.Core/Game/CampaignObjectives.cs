@@ -275,7 +275,8 @@ public sealed partial class CampaignGuide
         "G4_5_1" when !RewardObserved("chapel") && _legs.Contains("local/unlocked") && !_legs.Contains("local/statue") =>
             "Проверить статую Богини правосудия · +30%",
         "G4_5_1" or "G4_5_2" when !Known("PrisonKey") && !Known("chapel") => "Ключ от часовни → Богиня правосудия +30%",
-        "G4_8a" => "Три компонента → открыть проход Арастас",
+        "G4_8a" => "Поговорите с Лорандисом",
+        "G4_8b" => Known("arastas") ? "Отправляйтесь на Раскопки" : "Победите Торвиана",
         "G5_town" => Hideaway(),
         "G5_2" => "Пройти трущобы к цистернам",
         "G5_3_1" when !RewardObserved("vial") => "Уничтожить гнёзда на колесе → Elwynian · +5% HP",

@@ -883,11 +883,58 @@ static class CampaignPersistenceChecks
             check(trialEnd.Next(new V(200,100), [], [arrival]) == null && trialEnd.ObjectiveKey != "returnPortal",
                 "town: finished ascension does not send the player back to the trial");
             var church = Forest("G4_8a", 12, "Church");
-            church.Next(here, [], [Dot("ClericArastas", 44, 99), Dot("ChurchFrontDoor", 46, 140)]);
+            var lorandis = Dot("ClericArastas", 44, 99);
+            var frontDoor = Dot("ChurchFrontDoor", 46, 140);
+            var rearDoor = Dot("ChurchBackDoor", 47, 374) with { Grid = new(374,1045) };
+            check(church.Next(here,[],[rearDoor])=="church:approach" &&
+                church.StaticTarget("church:approach")==new V(370,863),"Arastas: recorded approach from the ship");
+            church.ObserveQuestStep("The Search","Ask someone about the Weapon");
+            check(church.Next(here,[],[lorandis,frontDoor])=="e:44" &&
+                church.Next(here,[],[frontDoor])=="e:44" && church.ObjectiveKey=="arastasCleric",
+                "Arastas: reaching the cleric cannot skip his dialogue");
+            church.ObserveQuestStep("Поиски","Следуйте за проповедником");
+            check(church.Next(here,[],[lorandis,frontDoor])=="e:46" && church.ObjectiveKey=="churchDoor",
+                "Arastas: church after dialogue");
             var afterChurch = Forest("G4_town", 13, "Church");
             afterChurch.Next(here, [], [arrival]);
             check(afterChurch.Next(new V(200,100), [], [arrival]) == null && afterChurch.ObjectiveKey != "returnPortal",
                 "town: Arastas keeps its onward leg when restarted before town entry");
+            var churchBattle = Forest("G4_8b",14,"Church");
+            var arenaTorvian = Tile("TwilightArena",500) with { CuratedName="Boss" };
+            var arastasMarks = new[]{arenaTorvian,Tile("TwilightExit_03",700)};
+            var fieldDoor = Dot("ChurchForceFieldDoor",48,155);
+            var segment = Dot("TwilightOrderBarrierSegment@52",49,180) with { CanTarget=true };
+            var attacker = Dot("TwilightOrderOfficer_ChurchAmbush@52",50,185) with { HpCur=25,HpMax=30 };
+            check(churchBattle.WantsEntity(segment.Metadata) && churchBattle.WantsEntity(attacker.Metadata) &&
+                churchBattle.Next(here,arastasMarks,[Dot("TwilightOrderIsland",51,240),frontDoor])=="e:51",
+                "Arastas: follow preacher before arena after town");
+            churchBattle.ObserveQuestStep("The Search","Investigate the commotion outside the church.");
+            check(churchBattle.Next(here,arastasMarks,[frontDoor,fieldDoor])=="e:48" && churchBattle.ObjectiveKey=="churchOutside",
+                "Arastas: investigate outside");
+            churchBattle.ObserveQuestStep("Поиски","Уничтожьте силовое поле");
+            check(churchBattle.Next(here,arastasMarks,[attacker,segment])=="e:49" && churchBattle.ObjectiveKey=="churchField",
+                "Arastas: break the barrier before ambush");
+            churchBattle.ObserveQuestStep("The Search","Survive the ambush");
+            churchBattle = Forest("G4_8b",14,"Church");
+            check(churchBattle.Next(here,arastasMarks,[attacker,segment])=="e:50" &&
+                churchBattle.Next(here,arastasMarks,[])==null && churchBattle.ObjectiveText=="Отбейте засаду",
+                "Arastas: restart and blank frame keep ambush");
+            churchBattle.ObserveQuestStep("Поиски","Найдите способ перековать Оружие");
+            check(churchBattle.Next(here,arastasMarks,[])=="t:"+arenaTorvian.Key &&
+                churchBattle.Next(arenaTorvian.Center,arastasMarks,[])=="t:"+arenaTorvian.Key,
+                "Arastas: reaching Torvian does not prove death");
+            churchBattle.ObserveQuestStep("The Search","Enter the Excavation");
+            check(churchBattle.Next(here,arastasMarks,[])=="t:"+arastasMarks[1].Key,"Arastas: exit after Torvian");
+            var noTracker = Forest("G4_8b",15,"NoChurchTracker");
+            check(noTracker.Next(here,arastasMarks,[segment,attacker])=="e:49" &&
+                noTracker.Next(here,arastasMarks,[attacker])=="e:50" &&
+                noTracker.Next(here,arastasMarks,[])==null &&
+                noTracker.Next(here,arastasMarks,[attacker with {HpCur=0}])=="t:"+arenaTorvian.Key &&
+                noTracker.Next(here,arastasMarks,[attacker])=="e:50","Arastas: without tracker another wave resumes combat");
+            var torvian = Dot("TwilightOrderGuardBoss@52",52,120) with {HpCur=50,HpMax=100};
+            check(noTracker.Next(here,arastasMarks,[torvian])=="e:52" &&
+                noTracker.Next(here,arastasMarks,[torvian with {HpCur=0}])=="t:"+arastasMarks[1].Key,
+                "Arastas: Torvian death exposes excavation without tracker");
             var town = new CampaignGuide(temporary);
             town.SelectCharacter("Town", "League");
             town.Enter("G1_5", 1);

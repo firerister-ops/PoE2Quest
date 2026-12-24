@@ -77,8 +77,22 @@ public sealed partial class CampaignGuide
             Home: portal ? stop : null);
     }
 
+    private static readonly Step[] ArastasSteps =
+    [
+        new(Search, 31, "Ask someone about the Weapon", "Спросите кого-нибудь об Оружии", "arastasCleric"),
+        new(Search, 32, "Follow the Preacher", "Следуйте за проповедником", "followPreacher"),
+        new(Search, 33, "Investigate the commotion", "Выйдите на шум", "churchOutside"),
+        new(Search, 34, "Destroy the forcefield", "Уничтожьте силовое поле", "churchField"),
+        new(Search, 35, "Survive the ambush", "Переживите засаду", "churchAmbush"),
+        new(Search, 36, "Search for a way to reforge the Weapon", "Найдите способ перековать Оружие", "reforge"),
+        new(Search, 37, "Defeat Torvian, Hand of the Saviour", "Победите Торвиана Длань Спасителя", "fightTorvian"),
+        new(Search, 38, "Enter the Excavation", "Войдите на раскопки", "enterExcavation", Advance: "arastas")
+    ];
+
     private static readonly Dictionary<string, Step[]> Stages = new()
     {
+        ["G4_8a"] = ArastasSteps,
+        ["G4_8b"] = ArastasSteps,
         ["G1_7"] = [
             new("The Mysterious Shade", 10, "Bring Count Lachlann's Ring to Una", "Отнесите Уне кольцо графа Лакланна",
                 "returnRing", Advance: "lachlann")],
@@ -319,6 +333,15 @@ public sealed partial class CampaignGuide
     private bool ObserveStage(string title, string objective)
     {
         if (!Stages.TryGetValue(_area, out var choices)) return false;
+        if (choices == ArastasSteps)
+            objective = objective.TrimEnd('.') switch
+            {
+                "Speak to Missionary Lorandis" => ArastasSteps[0].En,
+                "Investigate the commotion outside the church" or "Посмотрите, что за шум снаружи церкви" => ArastasSteps[2].En,
+                "Attack and destroy the forcefield" or "Атакуйте и уничтожьте силовое поле" => ArastasSteps[3].En,
+                "Победите Торвиана, Длань Спасителя" => ArastasSteps[6].En,
+                var text => text
+            };
         // The reference and the live English tracker describe the same step differently.
         if (_area == "G2_10_2" && objective.Equals("Talk to the Defector", StringComparison.OrdinalIgnoreCase))
             objective = RescueRisu.En;
@@ -370,6 +393,13 @@ public sealed partial class CampaignGuide
             }
             _step = s;
             RememberStage(s);
+            if (choices == ArastasSteps && s.Order >= 32) _passed.Add("followPreacher");
+            if (choices == ArastasSteps && s.Order >= 36) _passed.Add("churchCleared");
+            if (s.Key == "enterExcavation")
+            {
+                _legs.Remove(Fighting);
+                _legs.Add(Defeated);
+            }
             if (s.Advance != null) _passed.Add(s.Advance);
             if (s.Key is "returnRisu" or "toHalani" or "townRisu" or "townAsala" or "toTraitor" or "exitTraitor")
                 _passed.UnionWith(["rudja", "risuReady"]);
@@ -407,6 +437,7 @@ public sealed partial class CampaignGuide
     }
 
     internal static bool StageInteraction(string name) =>
+        NameMatches(name, "TwilightOrderBarrierSegment") || NameMatches(name, "ChurchForceFieldDoor") ||
         NameMatches(name, "KaruiElderCage") ||
         NameMatches(name, "WaterLevelLever_FinalLever") ||
         SealSwitch(name) || NameMatches(name, "Risu") || NameMatches(name, "RisuCage") || NameMatches(name, "KeySocket1") ||

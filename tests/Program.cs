@@ -217,7 +217,9 @@ fourth.Enter("G4_8b",1);
 var arastas=Tile("arastas",500,"Boss");
 var excavation=Tile("TwilightExit_03",100);
 Check(fourth.Next(here,[arastas,excavation],[])=="t:"+arastas.Key,"act IV keeps arena before excavation exit");
-Check(fourth.Next(arastas.Center,[arastas,excavation],[])=="t:"+excavation.Key,"act IV arena traversal exposes excavation exit");
+Check(fourth.Next(arastas.Center,[arastas,excavation],[])=="t:"+arastas.Key,"act IV arena traversal cannot defeat Torvian");
+fourth.ObserveQuestStep("The Search","Enter the Excavation");
+Check(fourth.Next(arastas.Center,[arastas,excavation],[])=="t:"+excavation.Key,"act IV quest progression exposes excavation exit");
 
 var fifth = new CampaignGuide();
 fifth.Enter("G5_11",1);

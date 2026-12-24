@@ -131,6 +131,7 @@ public sealed partial class CampaignGuide
     public bool WantsEntity(string metadata)
     {
         if (InTrial) return false;
+        if (_area is "G4_8a" or "G4_8b" && (Ambusher(metadata) || NameMatches(metadata, "TwilightOrderBarrierSegment"))) return true;
         if (IslandComplete && NameMatches(metadata, "BoatCaptainFemale")) return true;
         if (_area == "G4_5_2" && NameMatches(metadata, "PrisonBossDoor")) return true;
         if (CanUseCheckpoints && CheckpointKind(metadata, out _)) return true;
@@ -395,7 +396,7 @@ public sealed partial class CampaignGuide
         {
             _origin = _area;
             bool atTower = _legs.Contains("atTower");
-            bool atChurch = _legs.Contains("arastasCleric");
+            bool atChurch = _passed.Contains("followPreacher");
             var caravanStep = area == "G2_town" && _origin is "G2_10_2" or "G2_3a"
                 ? RisuCaravanSteps.FirstOrDefault(s => _legs.Contains(StagePrefix + s.Key)) : null;
             // Only the storm story step carries a Zarka conversation into town.
@@ -625,6 +626,15 @@ public sealed partial class CampaignGuide
             ObjectiveText = combat?.Rule.Hint ?? _encounter!.Hint;
             SaveProgress();
             return combat?.Id;
+        }
+        if (_area is "G4_8a" or "G4_8b" && ChurchGoal(player, entities, out var church, out var churchHint))
+        {
+            _current = church;
+            _nearby = null;
+            _pendingTransition = null;
+            ObjectiveText = churchHint;
+            SaveProgress();
+            return church?.Id;
         }
         if (Rescue is { } rescue && entities.Any(e => NameMatches(e.Metadata, rescue)
                 && Vec.DistanceSquared(e.Grid, player) <= Near * Near))
@@ -879,7 +889,7 @@ public sealed partial class CampaignGuide
                 // until both items leave, even across repeated inventory polls.
                 return current.Id;
             }
-            else if (current.Rule.Key is "drain" or "crowbell" or "torgul" or "jamanra" or "fractured" or "ruby")
+            else if (current.Rule.Key is "drain" or "crowbell" or "torgul" or "jamanra" or "fractured" or "ruby" or "arastas")
             {
                 // Reaching the tile does not complete the encounter or operate the lever.
                 return current.Id;
