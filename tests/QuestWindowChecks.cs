@@ -401,6 +401,25 @@ internal static class QuestWindowChecks
         var tile = new Poe2Live.Landmark("Arena","Area/Arena.tdt",new Vec(52,42),1,"Arena");
         var objective = QuestSession.Resolve("t:"+tile.Key, [tile], []);
         Check(objective?.Grid == tile.Center && QuestSession.Resolve("t:stale",[tile],[]) is null, "zone-local landmark identity");
+        var lighthouse = new Poe2Live.Landmark("TwilightLighthouse","TwilightLighthouse.tdt",new(1500,1600),25,"Bell - Currency")
+            { Footprint = new(1449,1541,138,138) };
+        var rewardsBell = new Poe2Live.Landmark("bell_feature_01","bell_feature_01.tdt",new(850,1550),9,"Bell (Rewards)");
+        Poe2Live.Landmark[] bells = [rewardsBell,lighthouse];
+        var currency = new LighthouseBell();
+        currency.Reset("G4_8b",bells);
+        var bellId = "t:" + lighthouse.Key;
+        const string bellPath = "Metadata/Terrain/Gallows/Act4/4_8b/Objects/Bell";
+        var regal = new Poe2Live.EntityDot(51,0,new(862,1552),default,default,bellPath+"Regal",0,0,true,0,default,false);
+        var exalted = regal with { Id=52, Grid=new(1541,1610), Metadata=bellPath+"Exalted" };
+        Check(currency.NeedsScan(false,bellId,0) && ReferenceEquals(currency.Refine(bells,[regal]),bells)
+            && !currency.NeedsScan(true,null,499) && currency.NeedsScan(true,null,500),"currency bell ignores other rewards");
+        var corrected = currency.Refine(bells,[regal,exalted]);
+        var selectedBell = QuestSession.Resolve(bellId,bells,[]);
+        Check(corrected[0]==rewardsBell && corrected[1].Center==exalted.Grid && bells[1]==lighthouse &&
+            currency.Refine(selectedBell)?.Grid==exalted.Grid && !currency.NeedsScan(true,null,1500),
+            "currency bell marker and manual endpoint use the same observed position");
+        currency.Reset("G4_8b",bells);
+        Check(currency.Refine(selectedBell)?.Grid==lighthouse.Center,"currency bell coordinates reset between visits");
         using var route = new QuestRoute();
         var grid = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,64*64).ToArray(),64,64);
         PlannerRegressionChecks.Run(Check);

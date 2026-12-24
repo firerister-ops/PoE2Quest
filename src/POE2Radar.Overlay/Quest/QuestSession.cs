@@ -89,6 +89,8 @@ internal sealed class QuestSession(string config) : IQuestSession
         Poe2Live.TerrainData? terrain = null;
         IReadOnlyList<Poe2Live.Landmark>? previousMarks = null;
         IReadOnlyList<Poe2Live.Landmark> displayMarks = [];
+        var bell = new LighthouseBell();
+        bool IncludeBell(string path) => LighthouseBell.Matches(path) || guide.WantsEntity(path);
         Choice[] choices = [Choice.Automatic];
         QuestView? previous = null;
         void Publish(QuestView view)
@@ -167,10 +169,15 @@ internal sealed class QuestSession(string config) : IQuestSession
                     };
                     choices = [Choice.Automatic, .. displayMarks.Select(m => new Choice("t:" + m.Key, m.CuratedName ?? m.Name))
                         .OrderBy(c => c.Label)];
+                    bell.Reset(code, displayMarks);
                 }
                 var manual = _manual;
-                IReadOnlyList<Poe2Live.EntityDot> entities = settings.Quests && manual is null && guide.UsesEntities
-                    ? live.Entities(area, player, guide.WantsEntity, grid) : [];
+                bool scan = settings.Quests && manual is null && guide.UsesEntities;
+                bool locate = bell.NeedsScan(settings.Tiles, manual, Environment.TickCount64);
+                IReadOnlyList<Poe2Live.EntityDot> entities = scan
+                    ? live.Entities(area, player, locate ? IncludeBell : guide.WantsEntity, grid)
+                    : locate ? live.Entities(area, player, LighthouseBell.Matches, grid) : [];
+                if (locate) displayMarks = bell.Refine(displayMarks, entities);
                 bool automatic = manual is null && settings.Quests && identified && !guide.InTrial;
                 if (changed || !automatic || !guide.IsCampaign) grants.Reset(guide);
                 if (automatic && guide.IsCampaign)
@@ -197,7 +204,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     terrain = live.Terrain(area);
                     route.BeginVisit();
                 }
-                var goal = Resolve(id, marks, entities);
+                var goal = bell.Refine(Resolve(id, marks, entities));
                 if (code == "G4_5_2" && goal?.Tile?.Name == "PrisonerArena01")
                 {
                     goal = PrisonApproach(goal, grid, entities);
@@ -344,6 +351,58 @@ internal struct RouteHotkey
         _armed = focused && !down;
         return pressed;
     }
+}
+
+internal sealed class LighthouseBell
+{
+    private int _index;
+    private string? _id;
+    private Vec? _position;
+    private long _nextScan;
+
+    internal static bool Matches(string path) =>
+        path.StartsWith("Metadata/Terrain/Gallows/Act4/4_8b/Objects/Bell", StringComparison.OrdinalIgnoreCase);
+
+    internal void Reset(string area, IReadOnlyList<Poe2Live.Landmark> marks)
+    {
+        _id = null;
+        _position = null;
+        _nextScan = 0;
+        if (area != "G4_8b") return;
+        for (int i = 0; i < marks.Count; ++i)
+            if (marks[i] is { CuratedName: "Bell - Currency", Footprint: not null })
+            {
+                _index = i;
+                _id = "t:" + marks[i].Key;
+                return;
+            }
+    }
+
+    internal bool NeedsScan(bool tiles, string? manual, long now)
+    {
+        if (_id == null || _position != null || (!tiles && manual != _id) || now < _nextScan) return false;
+        _nextScan = now + 500;
+        return true;
+    }
+
+    internal IReadOnlyList<Poe2Live.Landmark> Refine(IReadOnlyList<Poe2Live.Landmark> marks,
+        IReadOnlyList<Poe2Live.EntityDot> entities)
+    {
+        if (_id == null || marks[_index].Footprint is not { } bounds) return marks;
+        foreach (var e in entities)
+        {
+            if (e.Grid == Vec.Zero || !bounds.Contains(e.Grid) || !Matches(e.Metadata)) continue;
+            _position = e.Grid;
+            // Only the display copy moves. The original tile key owns manual selection.
+            var display = marks.ToArray();
+            display[_index] = display[_index] with { Center = e.Grid };
+            return display;
+        }
+        return marks;
+    }
+
+    internal Objective? Refine(Objective? goal) => goal != null && goal.Id == _id && _position is { } p
+        ? goal with { Grid = p } : goal;
 }
 
 internal sealed record Objective(string Id, string Label, Vec Grid, Poe2Live.Landmark? Tile = null);
