@@ -118,9 +118,29 @@ internal static class TrackerChecks
             harbour.ObserveQuestStep(siege,"Defeat Odyg, the Watch Sergeant");
             check(harbour.Next(here,[odygArena],[stranded])=="t:"+odygArena.Key &&
                 harbour.ObjectiveText=="Победите Одига","V Odyg has an action instead of a tile name");
+            var odyg = Dot("HarbourGuardBoss@54",54) with { HpMax=256998, HpCur=800, Grid=new(851.5f,2019.5f) };
+            var lowerExit = Tile("Town_Exit_Lower_02") with { Footprint = new(966,2277,276,414) };
+            var hideawayDoor = Dot("AreaTransition_Animate",64) with { Grid=new(1007,2525), CanTarget=true };
+            check(harbour.WantsEntity(odyg.Metadata) && harbour.WantsTile(lowerExit.Path) &&
+                harbour.Next(here,[odygArena,lowerExit],[odyg,hideawayDoor])=="e:54" &&
+                harbour.Next(here,[odygArena],[odyg with {Grid=new(833,1999)}])=="e:54" &&
+                harbour.Next(here,[odygArena],[])=="e:54" && harbour.StaticTarget("e:54")==new V(833,1999),
+                "V follow moving Odyg across missing frames before the exit");
+            harbour.ObserveQuestStep("Осада Ориата","Доберитесь до Укрытия Седруса");
+            check(harbour.Next(here,[odygArena,lowerExit],[])=="e:64" && harbour.ObjectiveKey=="afterOdyg",
+                "V repeated hideaway tracker after Odyg resumes navigation");
+            harbour = Load("harbour-landing","G5_1",3);
+            check(harbour.Next(here,[odygArena,lowerExit],[])=="harbour/hideaway" &&
+                harbour.StaticTarget("harbour/hideaway")==new V(1006.5f,2525.5f),"V hideaway approach on relog");
             harbour.ObserveQuestStep(siege,"Enter the Hideaway");
             check(harbour.Next(here,[odygArena],[stranded])==null && harbour.ObjectiveKey=="enterHideaway",
                 "V hideaway supersedes Odyg and Cedrus");
+            check(harbour.Next(here,[odygArena],[hideawayDoor])=="e:64","V actual hideaway transition on entry step");
+            var harbourKill = Load("harbour-kill","G5_1");
+            harbourKill.ObserveQuestStep(siege,"Reach Cedrus' Hideaway");
+            check(harbourKill.Next(here,[odygArena],[odyg])=="e:54" &&
+                harbourKill.Next(here,[odygArena,lowerExit],[odyg with { HpCur=0 }])=="harbour/hideaway" &&
+                harbourKill.Next(here,[odygArena,lowerExit],[hideawayDoor])=="e:64","V Odyg death leads directly to hideaway");
             var passives = CampaignPassiveRewards.Collect(observed)!;
             var finTown = Load("fin-with-totem-flag","G4_town");
             var totemFlag = passives.ToDictionary(x=>x.Key,x=>x.Key==61963 || x.Value);

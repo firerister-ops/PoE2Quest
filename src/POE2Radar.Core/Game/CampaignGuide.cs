@@ -130,6 +130,7 @@ public sealed partial class CampaignGuide
     public bool WantsEntity(string metadata)
     {
         if (InTrial) return false;
+        if (_area == "G5_1" && NameMatches(metadata, "HarbourGuardBoss")) return true;
         if (_area == "G4_11_2" && TavakaiPhase(metadata) != 0) return true;
         if (_area is "G4_8a" or "G4_8b" && (Ambusher(metadata) || NameMatches(metadata, "TwilightOrderBarrierSegment"))) return true;
         if (IslandComplete && NameMatches(metadata, "BoatCaptainFemale")) return true;
@@ -620,6 +621,7 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return exchange.Id;
         }
+        if (_area == "G5_1") ObserveOdyg(entities);
         if (ActiveStage is { } stage && stage.Key != "generators")
         {
             _current = StageGoal(stage, player, marks, entities);

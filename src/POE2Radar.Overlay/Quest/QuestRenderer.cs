@@ -104,11 +104,14 @@ public sealed partial class OverlayRenderer : IDisposable
                     bool cedrus = objectiveKey is "freeCedrus" or "talkCedrus";
                     if (cedrus && mark.Name == "Boss_Arena_01") continue;
                     if (!cedrus && mark.Name == "CedrusLedgeFeature_01" && objectiveKey != null) continue;
-                    var position = mark.Name is "ArenaCombined_01" or "CedrusLedgeFeature_01" ? actorTarget ?? mark.Center : mark.Center;
+                    bool hideaway = mark.CuratedName == "Одиг" && objectiveKey is "afterOdyg" or "enterHideaway";
+                    if (hideaway && actorTarget == null) continue;
+                    var position = mark.Name is "ArenaCombined_01" or "CedrusLedgeFeature_01" || mark.CuratedName == "Одиг"
+                        ? actorTarget ?? mark.Center : mark.Center;
                     var p = Project(position, player, center, scale);
                     if (p.X < -270 || p.Y < -16 || p.X > _window.Width+16 || p.Y > _window.Height+16) continue;
-                    var name = mark.CuratedName ?? mark.Name;
-                    var key = name == "Седрус" ? objectiveKey ?? "freeCedrus" : name == "Одиг" ? "odyg" : null;
+                    var name = hideaway ? "Укрытие Седруса" : mark.CuratedName ?? mark.Name;
+                    var key = hideaway ? objectiveKey : name == "Седрус" ? objectiveKey ?? "freeCedrus" : name == "Одиг" ? "odyg" : null;
                     _art.Icon(QuestIcons.Resolve(key, name), p, 16*size);
                     rt.DrawText(name, _font, new Rect(p.X+10*size,p.Y-9,250,20),
                         _text, DrawTextOptions.Clip);

@@ -115,6 +115,8 @@ internal static class QuestWindowChecks
         Check(QuestIcons.Resolve("freeCedrus",null)==QuestIcon.Rescue &&
             QuestIcons.Resolve("talkCedrus",null)==QuestIcon.Talk &&
             QuestIcons.Resolve("fightOdyg",null)==QuestIcon.Boss &&
+            QuestIcons.Resolve("reachHideaway",null)==QuestIcon.Boss &&
+            QuestIcons.Resolve("afterOdyg",null)==QuestIcon.Exit &&
             QuestIcons.Resolve("enterHideaway",null)==QuestIcon.Exit, "Oriath Harbour rescue, talk, boss and entry icons");
         foreach (var mentorKey in new[] { "afterJamanra", "caravanShrine", "caravanMentor", "islandTalk",
             "excavatedSite", "finalMentor", "cradleMentor", "introMentor", "dreamMentor" })

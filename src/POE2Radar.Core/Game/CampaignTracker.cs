@@ -242,8 +242,9 @@ public sealed partial class CampaignGuide
             HarbourRescue,
             new(Siege, 5, "Speak to Cedrus", "Поговорите с Седрусом", "talkCedrus", "Поговорите с Седрусом", "Cedrus"),
             new(Siege, 6, "Reach Cedrus' Hideaway", "Доберитесь до Укрытия Седруса", "reachHideaway",
-                "Доберитесь до укрытия Седруса", Tile: "odyg"),
+                "Победите Одига", Tile: "odyg"),
             new(Siege, 7, "Defeat Odyg, the Watch Sergeant", "Убейте Одига – сержанта дозора", "fightOdyg", "Победите Одига", Tile: "odyg"),
+            new(Siege, 8, "Reach Cedrus' Hideaway", "Доберитесь до Укрытия Седруса", "afterOdyg", "Доберитесь до укрытия Седруса", Advance: "odyg"),
             new(Siege, 9, "Enter the Hideaway", "Войдите в Укрытие", "enterHideaway", "Войдите в укрытие Седруса", Advance: "odyg")],
         ["G5_3_1"] = [
             new(Supply, 6, "Destroy the Roach Nests", "Уничтожьте тараканьи гнёзда", "nests", "Уничтожьте гнёзда на колесе"),
@@ -358,6 +359,8 @@ public sealed partial class CampaignGuide
                 !(string.Equals(objective, s.En, StringComparison.OrdinalIgnoreCase) ||
                   string.Equals(objective, s.Ru, StringComparison.OrdinalIgnoreCase) ||
                   MatchesPin(s.Key, objective))) continue;
+            // Siege steps 6 and 8 have identical tracker text in both languages.
+            if (s.Key == "reachHideaway" && (_step?.Key == "fightOdyg" || _passed.Contains("odyg"))) continue;
             if (s.Key is "toHalani" or "townRisu" && (Known("risuTalked") || Known("G2_2"))) return true;
             // The same Asala instruction occurs before and after the horn and Tor Gul.
             if (s.Key is "closedAsala" or "afterStormFight" or "afterHorn" or "beforeDreadnought")
@@ -486,8 +489,57 @@ public sealed partial class CampaignGuide
         _ => true
     };
 
+    private void ObserveOdyg(IReadOnlyList<Dot> entities)
+    {
+        if (_step?.Key is "freeCedrus" or "talkCedrus" || Known("G5_town")) return;
+        bool dead = false;
+        foreach (var e in entities)
+        {
+            if (!NameMatches(e.Metadata, "HarbourGuardBoss") || !e.HasLife) continue;
+            if (!e.IsAlive) { dead = true; continue; }
+            if (_step?.Key != "fightOdyg")
+            {
+                if (_step != null) _legs.Remove(StagePrefix + _step.Key);
+                _passed.Remove("odyg");
+                _step = Stages[_area].First(s => s.Key == "fightOdyg");
+                RememberStage(_step);
+            }
+            return;
+        }
+        if (dead && !_passed.Contains("odyg"))
+        {
+            if (_step != null) _legs.Remove(StagePrefix + _step.Key);
+            _step = Stages[_area].First(s => s.Key == "afterOdyg");
+            RememberStage(_step);
+            _passed.Add("odyg");
+        }
+    }
+
     private Goal? StageGoal(Step s, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
     {
+        if (s.Key is "fightOdyg" or "reachHideaway")
+        {
+            var bossRule = new Rule(_area, _area, TravelStage, [], s.Key, "entity", "HarbourGuardBoss", s.Hint);
+            foreach (var e in entities)
+                if (e.IsAlive && e.Grid != Vec.Zero && NameMatches(e.Metadata, "HarbourGuardBoss"))
+                    return new(bossRule, "e:" + e.Id, e.Grid, e.Id);
+            if (_current is { Rule.Key: "fightOdyg" or "reachHideaway", EntityId: > 0 } last)
+                return last with { Rule = bossRule };
+            if (UniqueTile(marks, "Boss_Arena_01")?.Footprint is { Left:621, Top:1863, Width:621, Height:414 })
+                return new(bossRule, "harbour/odyg", new(851.5f,2019.5f));
+        }
+        if (s.Key is "afterOdyg" or "enterHideaway")
+        {
+            var exitRule = new Rule(_area, _area, TravelStage, [], s.Key, "entity", "AreaTransition_Animate", s.Hint);
+            var tile = UniqueTile(marks, "Town_Exit_Lower_02");
+            // Recorded transition on the lower half of the harbour exit, close to the seam.
+            Vec? approach = tile?.Footprint is { Width:276, Height:414 } b
+                ? new Vec(b.Left + 40.5f, b.Top + 248.5f) : tile?.Center;
+            foreach (var a in _anchors.Values)
+                if (a.Name == "AreaTransition_Animate" && (approach == null || Vec.Distance(a.Grid, approach.Value) < 160))
+                    return new(exitRule, "e:" + a.Id, a.Grid, a.Id);
+            return approach is Vec p ? new(exitRule, "harbour/hideaway", p) : null;
+        }
         if (s.Key is "freeCedrus" or "talkCedrus")
         {
             var cedrusRule = new Rule(_area, _area, TravelStage, [], s.Key, "entity", "Cedrus", s.Hint);
