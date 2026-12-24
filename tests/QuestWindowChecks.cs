@@ -403,6 +403,36 @@ internal static class QuestWindowChecks
         Check(objective?.Grid == tile.Center && QuestSession.Resolve("t:stale",[tile],[]) is null, "zone-local landmark identity");
         var lighthouse = new Poe2Live.Landmark("TwilightLighthouse","TwilightLighthouse.tdt",new(1500,1600),25,"Bell - Currency")
             { Footprint = new(1449,1541,138,138) };
+        var forgeRoom = new Poe2Live.Landmark("BossArena_Forge_PCR_01","forge.tdt",new(1575.5f,2507),540,"Boss")
+            { Footprint = new(1173,2346,828,345) };
+        var fightRoom = QuestSession.DigsiteArena([forgeRoom],null,new(720,410))[0];
+        Check(fightRoom.Center==new Vec(1320,2518.5f) && fightRoom.ForgeRoom==new Vec(1863,2518.5f) &&
+            QuestSession.Resolve("t:"+fightRoom.Key,[fightRoom],[])?.Grid==fightRoom.Center,
+            "Digsite: recorded arena between entrance and forge door");
+        foreach (bool vertical in new[]{true,false})
+        foreach (bool reverse in new[]{true,false})
+        {
+            int w = vertical ? 345 : 828, h = vertical ? 828 : 345;
+            var mask = new Poe2Live.TerrainData(new byte[(w+2)*(h+2)],w+2,h+2);
+            for(int i=0;i<2;++i)
+            {
+                int along = reverse ? 829-i : i;
+                mask.Walkable[vertical ? along*mask.Width+173 : 173*mask.Width+along]=1;
+            }
+            var rotated = forgeRoom with {Footprint=new(1,1,w,h)};
+            var approach = QuestSession.DigsiteArena([rotated],mask,reverse ? new(2,2) : new(w,h))[0];
+            Check((vertical ? approach.Center.Y : approach.Center.X)==(reverse ? 682 : 148) &&
+                approach.ForgeRoom is { } farRoom && (vertical ? farRoom.Y : farRoom.X)==(reverse ? 139 : 691),
+                $"Digsite: connected entrance wins over player side {vertical} {reverse}");
+        }
+        var bridgeMask = new Poe2Live.TerrainData(new byte[128*25],128,25);
+        Array.Fill(bridgeMask.Walkable,(byte)1,12*128+99,28);
+        for(int n=1;n<=3;n++)
+        {
+            Array.Fill(bridgeMask.Walkable,(byte)1,12*128,33*n);
+            var end = QuestSession.BridgeEnd(bridgeMask,new(1,12),new(120,12),new(2,12));
+            Check(n==3 ? end==null : end==new Vec(n*33-1,12),"Digsite bridge segment "+n);
+        }
         var rewardsBell = new Poe2Live.Landmark("bell_feature_01","bell_feature_01.tdt",new(850,1550),9,"Bell (Rewards)");
         Poe2Live.Landmark[] bells = [rewardsBell,lighthouse];
         var currency = new LighthouseBell();

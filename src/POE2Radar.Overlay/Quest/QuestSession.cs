@@ -80,6 +80,8 @@ internal sealed class QuestSession(string config) : IQuestSession
         RiverbankApproach? river = null;
         string? prisonLeg = null;
         string? excavationLeg = null;
+        long bridgeRefreshAt = 0;
+        Poe2Live.Landmark? forge = null;
         long prisonRefreshAt = 0;
         var hotkey = new RouteHotkey();
         var flaskHotkey = new RouteHotkey();
@@ -144,6 +146,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                     river = null;
                     prisonLeg = null;
                     excavationLeg = null;
+                    bridgeRefreshAt = 0;
+                    forge = null;
                     _manual = null;
                     previousMarks = null;
                     live.InvalidateLandmarks();
@@ -165,6 +169,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     previousMarks = marks;
                     displayMarks = code switch
                     {
+                        "G4_10" => DigsiteArena(marks, terrain, grid),
                         "G3_6_1" => marks.Where(m => !CampaignGuide.SearchTile(m)).ToArray(),
                         "G4_4_2" => marks.Where(m => m.Name != "Sinkhole_Quarter_BridgeDown_01").ToArray(),
                         _ => marks
@@ -172,7 +177,9 @@ internal sealed class QuestSession(string config) : IQuestSession
                     choices = [Choice.Automatic, .. displayMarks.Select(m => new Choice("t:" + m.Key, m.CuratedName ?? m.Name))
                         .OrderBy(c => c.Label)];
                     bell.Reset(code, displayMarks);
+                    if (code == "G4_10") forge = displayMarks.FirstOrDefault(m => m.ForgeRoom != null);
                 }
+                if (code == "G4_10") marks = displayMarks;
                 var manual = _manual;
                 bool scan = settings.Quests && manual is null && guide.UsesEntities;
                 bool locate = bell.NeedsScan(settings.Tiles, manual, Environment.TickCount64);
@@ -236,6 +243,28 @@ internal sealed class QuestSession(string config) : IQuestSession
                     terrain = live.Terrain(area) ?? terrain;
                     route.BeginVisit();
                 }
+                var compassGoal = goal;
+                if (automatic && settings.Route && bridgeRefreshAt != long.MaxValue && guide.ObjectiveKey == "excavatedSite" &&
+                    goal != null && forge is { ForgeRoom: { } room } arena && terrain != null)
+                {
+                    // Rejoining in the far room can put the player on the opposite
+                    // side when both outer edges are sealed. Trust the observed NPC.
+                    if (Vec.DistanceSquared(goal.Grid,arena.Center) < Vec.DistanceSquared(goal.Grid,room))
+                        (room,arena) = (arena.Center,arena with { Center = room });
+                    if (Environment.TickCount64 >= bridgeRefreshAt)
+                    {
+                        var strip = new Poe2Live.TileFootprint((int)Math.Min(arena.Center.X,room.X)-23,
+                            (int)Math.Min(arena.Center.Y,room.Y)-23,(int)Math.Abs(room.X-arena.Center.X)+47,
+                            (int)Math.Abs(room.Y-arena.Center.Y)+47);
+                        var fresh = live.RefreshBridge(area,terrain,strip);
+                        if (!ReferenceEquals(fresh,terrain)) route.Reset();
+                        terrain = fresh;
+                        bridgeRefreshAt = Environment.TickCount64 + 750;
+                    }
+                    var end = BridgeEnd(terrain, arena.Center, room, grid);
+                    if (end != null) goal = goal with { Grid = end.Value };
+                    else bridgeRefreshAt = long.MaxValue;
+                }
                 log.Goal(manual != null ? "manual" : automatic ? guide.ObjectiveKey : null);
                 var points = route.Advance(grid, settings.Route ? goal : null, terrain,
                     automatic ? guide.Checkpoints : null);
@@ -266,7 +295,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     if (!covered && !map.IsVisible && points.Count != 0)
                         map = map with { Corner = live.ReadCornerMap(window.Width, window.Height) };
                     var compassTarget = settings.Route && settings.Navigation == NavigationMode.Compass && grid != Vec.Zero
-                        ? goal?.Grid : null;
+                        ? compassGoal?.Grid : null;
                     var world = !covered && !map.IsVisible && (points.Count != 0 || compassTarget != null);
                     var cue = automatic && settings.Route ? guide.TravelCue() : null;
                     var highlight = automatic && settings.Route && guide.IsCampaign
@@ -311,6 +340,75 @@ internal sealed class QuestSession(string config) : IQuestSession
     {
         if (cue is not { Area: null } home) return (null, null);
         return highlight == null ? (home.Label, "caption") : (null, "button");
+    }
+
+    internal static Vec? BridgeEnd(Poe2Live.TerrainData terrain, Vec arena, Vec room, Vec player)
+    {
+        var axis = Vec.Normalize(room-arena);
+        var side = new Vec(-axis.Y,axis.X);
+        int start = Math.Max(0,(int)Vec.Dot(player-arena,axis));
+        int length = (int)Vec.Distance(arena,room);
+        Vec? last = null;
+        // A straight strip through the bridge. A gap must not be skipped
+        // merely because the destination chamber already has walkable cells.
+        for (int n=start; n<length; n++)
+        {
+            var p = arena+axis*n;
+            bool open = false;
+            for (int i=0; i<=20; i++)
+            {
+                var cell = p+side*((i+1)/2*(i%2 == 0 ? 1 : -1));
+                int x = (int)cell.X, y = (int)cell.Y;
+                if ((uint)x >= terrain.Width || (uint)y >= terrain.Height || terrain.Walkable[y*terrain.Width+x]==0) continue;
+                open = true;
+                last = cell;
+                break;
+            }
+            if (!open) return last ?? p;
+        }
+        return null;
+    }
+
+    internal static IReadOnlyList<Poe2Live.Landmark> DigsiteArena(IReadOnlyList<Poe2Live.Landmark> marks,
+        Poe2Live.TerrainData? terrain, Vec player)
+    {
+        for (int i = 0; i < marks.Count; ++i)
+        {
+            if (marks[i] is not { Name: "BossArena_Forge_PCR_01", Footprint: { } b }) continue;
+            // The 36 x 15 feature contains both the fight and the forge beyond it.
+            // In the recorded fight the arena gates are 67 and 227 cells from
+            // the entrance edge. Determine that edge before the boss streams in.
+            bool horizontal = b.Width > b.Height;
+            int length = Math.Max(b.Width,b.Height), width = Math.Min(b.Width,b.Height);
+            if (length != 36*23 || width != 15*23) continue;
+            int CrossingCount(int edge, int outside)
+            {
+                if (terrain == null) return 0;
+                bool Open(int along, int across)
+                {
+                    int x = b.Left + (horizontal ? along : across);
+                    int y = b.Top + (horizontal ? across : along);
+                    return (uint)x < terrain.Width && (uint)y < terrain.Height && terrain.Walkable[y*terrain.Width+x] != 0;
+                }
+                int count = 0;
+                for (int n=0; n<width; ++n)
+                    if (Open(edge,n) && Open(outside,n)) count++;
+                return count;
+            }
+            int low = CrossingCount(0,-1), high = CrossingCount(length-1,length);
+            bool reverse = high > low || high == low &&
+                (horizontal ? player.X > b.Left + length/2 : player.Y > b.Top + length/2);
+            int middle = reverse ? length-147 : 147;
+            var center = new Vec(b.Left,b.Top) + (horizontal ? new Vec(middle,width/2f) : new Vec(width/2f,middle));
+            var result = marks.ToArray();
+            // Recorded mentor position is six tiles from the far edge.
+            int far = reverse ? 138 : length-138;
+            var room = new Vec(b.Left,b.Top) + (horizontal ? new Vec(far,width/2f) : new Vec(width/2f,far));
+            result[i] = marks[i] with { Center = center, ForgeRoom = room,
+                Footprint = new((int)center.X-80,(int)center.Y-80,160,160) };
+            return result;
+        }
+        return marks;
     }
 
     internal static Objective PrisonApproach(Objective goal, Vec player, IReadOnlyList<Poe2Live.EntityDot> entities)

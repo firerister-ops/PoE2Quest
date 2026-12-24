@@ -22,6 +22,7 @@ public sealed partial class CampaignGuide
         ["G3_6_1"] = new("BlackJaw", "fight/blackjaw", "Победите Blackjaw", "blackjaw", "SoulCoreConsumable"),
         ["G3_14"] = new("ViperNapuatzi", "fight/viper", "Победите Вайпер"),
         ["G4_8b"] = new("TwilightOrderGuardBoss", "fight/torvian", "Победите Торвиана", "arastas"),
+        ["G4_10"] = new("TwilightOrderOverlord", "fight/benedictus", "Победите Бенедиктуса", "benedictus"),
         ["G5_13"] = new("EssiePaulius_Paulius", "fight/paulius", "Победите Паулиуса"),
         ["G5_14"] = new("TwilightOrderHighPriestBoss", "fight/nero", "Победите Нерона", "nero"),
         ["G5_15"] = new("TwilightOrderTenderizer", "fight/magnus", "Победите Магнуса", "sicarius"),
@@ -109,7 +110,7 @@ public sealed partial class CampaignGuide
             goal = new(new(_area, _area, TravelStage, [], fight.Key, "entity", fight.Name, fight.Hint),
                 "e:" + boss.Id, boss.Grid, boss.Id);
             if (!started && boss.HpCur == boss.HpMax && Vec.DistanceSquared(player, boss.Grid) > 184 * 184)
-                return false;
+                return _area == "G4_10"; // Approach the actual spawn without locking combat from afar.
             BeginFight();
             return true;
         }
@@ -120,6 +121,7 @@ public sealed partial class CampaignGuide
             _legs.Add(Defeated);
             // All three Rathbreaker bodies share life. A live one wins above.
             if (_area == "G2_1" && dead) _passed.Add(RathDown);
+            if (_area == "G4_10" && dead) _passed.Add("benedictus");
             if (fight.Arena != null) _reached.Add(fight.Arena);
             return false;
         }

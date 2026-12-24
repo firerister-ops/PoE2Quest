@@ -57,6 +57,7 @@ public sealed partial class CampaignGuide
             "G4_4_2" => ["ArenaTotem", "AncestorPortal"],
             "G4_4_1" => ["BoatCaptainFemale", "AreaTransition_Animate"],
             "G4_8a" or "G4_8b" => ["ClericArastas", "TwilightOrderIsland", "ChurchFrontDoor", "ChurchBackDoor", "ChurchForceFieldDoor"],
+            "G4_10" => ["PrecursorEntranceDoor", "HoodedMentorDigsite"],
             "G5_town" => ["Waypoint", "MultiplexPortal"],
             "G6_town" => ["HoodedMentorAct6TownStart", "AreaTransition_Animate", "Waypoint", "MultiplexPortal"],
             "G6_6_2" => ["DoryaniEndgameTransition", "AreaTransitionEndgameTown"],
@@ -548,6 +549,14 @@ public sealed partial class CampaignGuide
                 return Known("GoblinGiantBoss") ? null : Mark("GoblinCaveArena_01", "goblinArena", "Победите Крутога");
             case "G4_4_3":
                 return Point(Find("NavaliHallsOfTheDead"), "navaliTrial", "Навали → применить татуировку +2");
+            case "G4_10":
+                if (!_passed.Contains("benedictus")) return null;
+                if (Find("HoodedMentorDigsite") is { } mentorDig)
+                    return Point(mentorDig, "excavatedSite", ForgeHint);
+                if (Tile("BossArena_Forge_PCR_01")?.ForgeRoom is { } room)
+                    return new(new(_area, _area, TravelStage, [], "excavatedSite", "entity", "", ForgeHint),
+                        "forge:room", room);
+                return Point(Find("PrecursorEntranceDoor"), "excavatedSite", ForgeHint);
             case "G4_4_1":
                 return Known("G4_4_3") ? Point(Find("BoatCaptainFemale"), "islandCaptain",
                     "Поговорите с Макору → " + IslandDestination().Name) : null;

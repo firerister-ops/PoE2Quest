@@ -96,6 +96,7 @@ public sealed partial class Poe2Live
     {
         public IReadOnlyList<(int X, int Y)>? RiverTiles { get; init; }
         public TileFootprint? Footprint { get; init; }
+        public System.Numerics.Vector2? ForgeRoom { get; init; }
 
         /// <summary>Stable per-CLUSTER identity for nav selection. A tile path can now yield several
         /// landmarks (one per spatial cluster — e.g. each stair-up section of a multi-level dungeon),
@@ -968,6 +969,39 @@ public sealed partial class Poe2Live
     }
 
     /// <summary>Read the packed walkable grid (one nibble per cell, 2 cells/byte) into a flat 0/1 array.</summary>
+    // The bridge is built in sections. Read only the affected rows and never
+    // mutate a terrain snapshot that the background route planner may be using.
+    public TerrainData RefreshBridge(nint areaInstance, TerrainData current, TileFootprint strip)
+    {
+        var terrain = areaInstance + ResolveTerrainOffset(areaInstance);
+        var first = Ptr(terrain + Poe2.Terrain.GridWalkableData);
+        if (first == 0 || !_reader.TryReadStruct<int>(terrain + Poe2.Terrain.BytesPerRow, out var stride) ||
+            stride != current.Width / 2 || Ptr(terrain + Poe2.Terrain.GridWalkableData + 8) - first != (long)stride * current.Height)
+            return current;
+        int left = Math.Max(0,strip.Left), top = Math.Max(0,strip.Top);
+        int right = Math.Min(current.Width,strip.Left+strip.Width), bottom = Math.Min(current.Height,strip.Top+strip.Height);
+        if (left >= right || top >= bottom) return current;
+        int size = (bottom-top)*stride;
+        var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(size);
+        try
+        {
+            if (_reader.TryReadBytes(first+top*stride,buffer.AsSpan(0,size)) != size) return current;
+            byte[]? updated = null;
+            for (int y=top; y<bottom; y++)
+            for (int x=left; x<right; x++)
+            {
+                byte packed = buffer[(y-top)*stride+(x>>1)];
+                byte open = (byte)(((packed >> (4*(x&1))) & 15) == 0 ? 0 : 1);
+                int index = y*current.Width+x;
+                if (current.Walkable[index] == open) continue;
+                updated ??= (byte[])current.Walkable.Clone();
+                updated[index] = open;
+            }
+            return updated == null ? current : current with { Walkable = updated };
+        }
+        finally { System.Buffers.ArrayPool<byte>.Shared.Return(buffer); }
+    }
+
     public TerrainData? Terrain(nint areaInstance)
     {
         var terrain = areaInstance + ResolveTerrainOffset(areaInstance);

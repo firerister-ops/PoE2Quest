@@ -443,6 +443,8 @@ public sealed partial class CampaignGuide
             _freythornCompleted.Clear();
         }
         // A retry after death can start outside a previously reached arena.
+        // Older versions wrote this key simply for walking into the forge tile.
+        if (area == "G4_10") _reached.Remove("benedictus");
         if (area is "G4_3_2" or "G2_10_2" && Boss is { } retry)
             _reached.Remove(retry.Key);
         _rules = returning ?? [];
@@ -894,7 +896,7 @@ public sealed partial class CampaignGuide
                 // until both items leave, even across repeated inventory polls.
                 return current.Id;
             }
-            else if (current.Rule.Key is "drain" or "crowbell" or "torgul" or "jamanra" or "fractured" or "ruby" or "arastas")
+            else if (current.Rule.Key is "drain" or "crowbell" or "torgul" or "jamanra" or "fractured" or "ruby" or "arastas" or "benedictus")
             {
                 // Reaching the tile does not complete the encounter or operate the lever.
                 return current.Id;

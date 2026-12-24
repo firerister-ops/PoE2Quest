@@ -55,6 +55,34 @@ static class CampaignPersistenceChecks
                 check(fresh.ObjectiveText != hint && fresh.Next(here, [], [later]) == "e:601",
                     "combat: new instance does not inherit the previous fight " + enemy);
             }
+            var forgeGuide = Forest("G4_10", 75, "DigsiteFight");
+            var forgeMark = new Poe2Live.Landmark("BossArena_Forge_PCR_01","forge.tdt",new(1320,2518),540,"Boss")
+                { ForgeRoom = new(1863,2518) };
+            var herald = Dot("TwilightOrderOverlord@52",453,1368) with {Grid=new(1368,2518), HpCur=181540,HpMax=181540};
+            var forgeDoor = Dot("PrecursorEntranceDoor",457,1441) with {Grid=new(1441,2517)};
+            var digStart = new V(1058,2476);
+            check(forgeGuide.WantsEntity(herald.Metadata) && forgeGuide.WantsEntity(forgeDoor.Metadata) &&
+                forgeGuide.Next(digStart,[forgeMark],[forgeDoor])=="t:"+forgeMark.Key &&
+                forgeGuide.Next(forgeMark.Center,[forgeMark],[forgeDoor])=="t:"+forgeMark.Key,
+                "Digsite: neither the arena centre nor a preloaded door completes Benedictus");
+            check(forgeGuide.Next(digStart,[forgeMark],[forgeDoor,herald])=="e:453" &&
+                forgeGuide.Next(forgeMark.Center,[forgeMark],[herald,forgeDoor])=="e:453" &&
+                forgeGuide.ObjectiveKey=="fight/benedictus" &&
+                forgeGuide.Next(forgeMark.Center,[forgeMark],[forgeDoor])=="last/fight/benedictus",
+                "Digsite: live herald replaces the approach and survives a missing frame");
+            check(forgeGuide.Next(forgeMark.Center,[forgeMark],[herald with {HpCur=0}])=="forge:room" &&
+                forgeGuide.ObjectiveKey=="excavatedSite" &&
+                forgeGuide.StaticTarget("forge:room")==forgeMark.ForgeRoom &&
+                Forest("G4_10",75,"DigsiteFight").Next(forgeMark.Center,[forgeMark],[forgeDoor])=="forge:room",
+                "Digsite: after death and restart the goal is beyond the door");
+            var digMentor = Dot("HoodedMentorDigsite",487,1863) with {Grid=new(1863,2518)};
+            forgeGuide.ObserveQuestStep("The Search","Enter the Excavated Site");
+            check(forgeGuide.Next(forgeDoor.Grid,[forgeMark],[])=="forge:room" &&
+                forgeGuide.Next(new V(1637,2517),[forgeMark],[digMentor,forgeDoor])=="e:487" &&
+                forgeGuide.Next(digMentor.Grid,[forgeMark],[])=="e:487","Digsite: track mentor after streaming past door");
+            forgeGuide.ObserveQuestStep("The Search","Return to Kingsmarch");
+            check(forgeGuide.Next(digMentor.Grid,[forgeMark],[digMentor])==null && forgeGuide.ObjectiveKey=="leaveSite",
+                "Digsite: leave after the room");
             // Vastiri recording: three Rathbreaker bodies, then the portal
             // lands in G2_1, beside Zarka and the initially locked caravan.
             var outskirts = Forest("G2_1", 71, "Vastiri");

@@ -77,6 +77,7 @@ public sealed partial class CampaignGuide
             Home: portal ? stop : null);
     }
 
+    private const string ForgeHint = "Пройдите по мосту в дальнюю комнату";
     private static readonly Step[] ArastasSteps =
     [
         new(Search, 31, "Ask someone about the Weapon", "Спросите кого-нибудь об Оружии", "arastasCleric"),
@@ -226,7 +227,7 @@ public sealed partial class CampaignGuide
             new(Search, 58, "Quest Complete", "Задание выполнено", "searchEnd", Advance: "tribe")],
         ["G4_10"] = [
             new(Search, 42, "Enter the Excavated Site", "Войдите на участок раскопок", "excavatedSite",
-                "Войдите на участок раскопок", "PrecursorEntranceDoor", Advance: "benedictus"),
+                ForgeHint, "HoodedMentorDigsite|PrecursorEntranceDoor", Advance: "benedictus"),
             new(Search, 43, "Return to Kingsmarch", "Вернитесь в Кингсмарш", "leaveSite",
                 "Вернитесь в Кингсмарш", Advance: "benedictus", Home: "Кингсмарш")],
         ["G4_11_2"] = [
@@ -396,7 +397,7 @@ public sealed partial class CampaignGuide
             RememberStage(s);
             if (choices == ArastasSteps && s.Order >= 32) _passed.Add("followPreacher");
             if (choices == ArastasSteps && s.Order >= 36) _passed.Add("churchCleared");
-            if (s.Key == "enterExcavation")
+            if (s.Key is "enterExcavation" or "excavatedSite" or "leaveSite")
             {
                 _legs.Remove(Fighting);
                 _legs.Add(Defeated);
@@ -485,7 +486,7 @@ public sealed partial class CampaignGuide
             VisibleGoal(player, entities) is { } signal) return signal;
 
         // The return transition at the gates may have left entity range.
-        if (_area == "G2_3a" || s.Key is "sandstorm" or "useHorn" or "caravanShrine" or "caravanRamp" or "leaveCaravan"
+        if (_area == "G2_3a" || s.Key is "excavatedSite" or "sandstorm" or "useHorn" or "caravanShrine" or "caravanRamp" or "leaveCaravan"
             or "openKopec" or "enterKopec")
             return Travel(player, marks, entities);
 
