@@ -281,8 +281,12 @@ internal sealed class QuestSession(string config) : IQuestSession
                 var routeGoal = shortcut is { } warp
                     ? new Objective("checkpoint:" + warp.From.Id, "Чекпоинт", new(warp.From.ApproachX, warp.From.ApproachY))
                     : goal;
+                var checkpointHint = shortcut is { } warpStep
+                    ? (Vec.DistanceSquared(grid, new(warpStep.From.X, warpStep.From.Y)) <= 23 * 23
+                        ? "Откройте чекпоинт · " : "Через чекпоинт · ")
+                    : null;
                 Publish(new QuestView(character.Length == 0 ? "—" : character, live.AreaName(area),
-                    shipReturn?.Label ?? (automatic ? guide.ObjectiveText : null) ?? goal?.Label ?? "—", choices));
+                    checkpointHint + (shipReturn?.Label ?? (automatic ? guide.ObjectiveText : null) ?? goal?.Label ?? "—"), choices));
                 var stateCode = !settings.Route ? "line-disabled" :
                     manual == null && !settings.Quests ? "quests-disabled" :
                     manual == null && !identified ? "identity-unavailable" :
@@ -304,7 +308,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                     if (!covered && !map.IsVisible && points.Count != 0)
                         map = map with { Corner = live.ReadCornerMap(window.Width, window.Height) };
                     var compassTarget = settings.Route && settings.Navigation == NavigationMode.Compass && grid != Vec.Zero
-                        ? compassGoal?.Grid : null;
+                        ? shortcut is { } jump ? new Vec(jump.From.X, jump.From.Y) : compassGoal?.Grid
+                        : null;
                     var world = !covered && !map.IsVisible && (points.Count != 0 || compassTarget != null);
                     var cue = automatic && settings.Route ? guide.TravelCue() : null;
                     var highlight = automatic && settings.Route && guide.IsCampaign
@@ -317,9 +322,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     var (caption, portal) = PortalCaption(cue, highlight);
                     var camera = world ? live.CameraMatrix(state) : null;
                     var objective = shipReturn?.Label ?? (automatic ? guide.ObjectiveText ?? cue?.Label ?? goal?.Label ?? "—" : goal?.Label);
-                    if (shortcut is { } warpStep && objective != null)
-                        objective = (Vec.DistanceSquared(grid, new(warpStep.From.X, warpStep.From.Y)) <= 23 * 23
-                            ? "Откройте чекпоинт · " : "Через чекпоинт · ") + objective;
+                    if (objective != null) objective = checkpointHint + objective;
                     var hint = caption ?? (automatic && settings.Route ? guide.SearchHint : null);
                     var itemHint = automatic ? guide.ItemHint : null;
                     var barTop = (objective ?? hint ?? itemHint) == null ? (float?)null :
