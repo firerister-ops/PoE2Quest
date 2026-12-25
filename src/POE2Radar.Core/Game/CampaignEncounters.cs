@@ -104,6 +104,36 @@ public sealed partial class CampaignGuide
         }
         return null;
     }
+    private const string DreamArenaEntrance = "TavakaisDream_BossTransition_01";
+    private const string DreamDeckLadder = "TavakaisDream_ThickWall_StLadderUp_02";
+
+    private Goal? TavakaiDreamApproach(Vec player, IReadOnlyList<Poe2Live.Landmark> marks,
+        Poe2Live.TerrainData terrain)
+    {
+        int start = Cell(player, terrain.Width, terrain.Height);
+        if (start < 0 || terrain.Walkable[start] == 0) return null;
+        if (!ReferenceEquals(_floorTerrain, terrain) || _connectedFloor == null || !_connectedFloor[start])
+        {
+            _floorTerrain = terrain;
+            _connectedFloor = ConnectedFloor(terrain, start);
+        }
+
+        if (UniqueTile(marks, DreamArenaEntrance) is { Footprint: { } arenaBounds } arena &&
+            FloorApproach(terrain, _connectedFloor, arenaBounds, arena.Center) is { } arenaApproach)
+        {
+            var rule = new Rule(_area, _area, TravelStage, [], "chieftain", "entity", DreamArenaEntrance, "Найдите Тавакая");
+            return new(rule, "dream/arena:" + arena.Key, arenaApproach);
+        }
+
+        if (UniqueTile(marks, DreamDeckLadder) is not { Footprint: { } deckBounds } ladder ||
+            FloorApproach(terrain, _connectedFloor, deckBounds, ladder.Center) is not { } ladderApproach)
+            return null;
+
+        var deck = new Rule(_area, _area, TravelStage, [], "tavakaiDeck", "entity", DreamDeckLadder,
+            "Поднимитесь на палубу в сне Тавакая");
+        return new(deck, "dream/deck:" + ladder.Key, ladderApproach);
+    }
+
     private const string Fighting = "local/fighting", Defeated = "local/defeated";
     private Encounter? _encounter;
     private const string LeitisNpc = "ExecutionerFemaleNPC";

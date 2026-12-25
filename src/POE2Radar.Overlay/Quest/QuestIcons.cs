@@ -35,7 +35,7 @@ internal static class QuestIcons
             "ruinsWaypoint" or "resumeWaypoint" or "grelwoodWaypoint" or "tangleWaypoint" or "veronicaWaypoint"
                 or "arenaOnwardWaypoint" or "afterVeronicaWaypoint" => QuestIcon.Waypoint,
             "journeyPortal" => QuestIcon.Portal,
-            "arenaExitLift" => QuestIcon.Up,
+            "arenaExitLift" or "tavakaiDeck" => QuestIcon.Up,
             "arenaOnwardExit" => QuestIcon.Exit,
             "grelwood" or "hunting" or "backKeth" or "canalWaypoint" => QuestIcon.Waypoint,
             "journeyWaypoint" or "tombsWaypoint" or "beastWaypoint" or "matlanWaypoint" => QuestIcon.Waypoint,

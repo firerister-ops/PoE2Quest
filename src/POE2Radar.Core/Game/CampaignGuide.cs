@@ -682,6 +682,16 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return combat?.Id;
         }
+        if (_area == "G6_4" && _step?.Key == "findDreamer" && !_legs.Contains(Defeated) &&
+            terrain != null && TavakaiDreamApproach(player, marks, terrain) is { } deck)
+        {
+            _current = deck;
+            _nearby = null;
+            _pendingTransition = null;
+            ObjectiveText = deck.Rule.Hint;
+            SaveProgress();
+            return deck.Id;
+        }
         if (_area is "G4_8a" or "G4_8b" && ChurchGoal(player, entities, out var church, out var churchHint))
         {
             _current = church;
