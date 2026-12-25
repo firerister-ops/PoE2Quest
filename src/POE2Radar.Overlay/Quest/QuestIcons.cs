@@ -80,7 +80,7 @@ internal static class QuestIcons
                 or "enterGrotto" or "afterTorGul" or "matlanCity" or "drownedCity"
                 or "openKopec" or "toUtzaal" or "leaveSite" or "returnTribe"
                 or "enterHideaway" or "enterTombs" or "undercroft" or "toProcession" or "enterSquare"
-                or "siegeEnd" or "enterExpanse" or "rescued" or "enterDomain" or "enterNexus" or "beastExit" => QuestIcon.Exit,
+                or "siegeEnd" or "enterExpanse" or "rescued" or "returnTavakai" or "enterDomain" or "enterNexus" or "beastExit" => QuestIcon.Exit,
             "rust" or "block" or "keth" or "ruby" or "fractured" or "tower" or "doryani" or "core"
                 or "arastas" or "benedictus" or "tribe" or "odyg" or "phanos" or "nero" or "sicarius"
                 or "lumerius" or "sekhema" or "dream" or "chieftain" or "beast" or "mausoleum" or "tomb"

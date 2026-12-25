@@ -1162,7 +1162,9 @@ internal static class TrackerChecks
                 var actor=Dot(npc);
                 rescue.Next(actor.Grid,[],[actor]);
                 rescue=Load(npc,area,2);
-                check(rescue.Next(actor.Grid,[],[actor])=="e:31","VI proximity does not override rescue tracker "+area);
+                var rescueTarget = rescue.Next(actor.Grid,[],[actor]);
+                check(area == "G6_4" ? rescueTarget == null && rescue.ObjectiveKey == "returnTavakai" :
+                    rescueTarget == "e:31", "VI resume the correct rescue stage after restart " + area);
                 rescue.ObserveQuestStep(title,"Quest Complete");
                 check(rescue.Next(actor.Grid,[],[actor])==null && rescue.ObjectiveKey=="rescued","VI rescue confirmed "+area);
                 var room = Tile(area switch { "G6_2" => "MeatChamber_01", "G6_3" => "Area_End_Transition", _ => "TavakaisDream_MeatChamber_01" })
@@ -1171,6 +1173,19 @@ internal static class TrackerChecks
                 check(rescue.Next(here,[room],[actor,dreamExit])=="e:72",
                     "VI project the return route onto the actual exit after the rescue " + area);
             }
+            var tavakaiReturn = Load("G6TavakaiReturn","G6_4");
+            tavakaiReturn.ObserveQuestStep("Saving the Chieftain","Open the Cocoon");
+            tavakaiReturn.ObserveQuestStep("Saving the Chieftain","Speak to Tavakai");
+            var tavakaiRoom = Tile("TavakaisDream_MeatChamber_01") with { Footprint = new(200,20,280,160) };
+            var expanseGate = Dot("AreaTransition_Animate",75) with { Grid = new(410,130) };
+            check(tavakaiReturn.Next(here,[tavakaiRoom],[expanseGate])=="e:75" && tavakaiReturn.TravelCue()?.Area=="G6_1",
+                "VI Tavakai's opened cocoon points to the Expanse without a conversation");
+            tavakaiReturn.Enter("G6_1",2);
+            tavakaiReturn.ObserveQuestStep(edge,"Speak to the Hooded One");
+            var completedDream = Tile("Transition_FromJadePalace_01",100);
+            var nextDream = Tile("Transition_FromRedRealm_01",400);
+            check(tavakaiReturn.Next(here,[completedDream,nextDream],[])=="t:" + nextDream.Key,
+                "VI route to an unfinished dream on return despite the stale initial dialogue");
             var domain = Load("Q151","G6_6_1");
             domain.ObserveQuestStep(edge,"Enter the Nexus of Nightmare");
             domain = Load("Q151","G6_6_1",2);

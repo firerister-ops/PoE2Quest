@@ -49,7 +49,9 @@ public sealed partial class CampaignGuide
         new(title, 3, "Speak to the Hooded One", "Поговорите со Скрытным", "dreamMentor", "Поговорите со Скрытным", "HoodedMentorCocoon"),
         new(title, 4, "Find a way to free " + name, null, "findDreamer"),
         new(title, 7, "Open the Cocoon", "Вскройте кокон", "openCocoon", "Вскройте кокон", Tile: cocoon, Advance: arena),
-        new(title, 8, "Speak to " + name, ru, "talkRescue", ru, npc, cocoon, arena),
+        branch == "tavakai"
+            ? new(title, 8, "Speak to " + name, ru, "returnTavakai", "Вернитесь в Искажённые просторы", Tile: cocoon)
+            : new(title, 8, "Speak to " + name, ru, "talkRescue", ru, npc, cocoon, arena),
         new(title, 9, "Quest Complete", "Задание выполнено", "rescued", "Вернитесь в Искажённые просторы", Tile: cocoon, Advance: branch)
     ];
 
@@ -391,6 +393,8 @@ public sealed partial class CampaignGuide
     private void RememberStage(Step s)
     {
         _legs.Add(StagePrefix + s.Key);
+        if (_area == "G6_4" && s.Key is "returnTavakai" or "rescued")
+            _passed.UnionWith(["chieftain", "cocoon3", "tavakai"]);
         if (s.Key is "firstMap" or "toMawdun" or "exitMawdun" or "toHalani" or "townAsala" or "toTraitor" or "exitTraitor" or "toDreadnought" or "toDeshar")
             _legs.UnionWith(["asalaCamp", "zarka"]);
         if (s.Key is "townAsala" or "toTraitor" or "exitTraitor") _passed.Add("risuTalked");
@@ -398,6 +402,8 @@ public sealed partial class CampaignGuide
 
     private void RestoreStage()
     {
+        if (_area == "G6_4" && _legs.Remove(StagePrefix + "talkRescue"))
+            _legs.Add(StagePrefix + "returnTavakai");
         _step = Stages.GetValueOrDefault(_area)?.FirstOrDefault(s => _legs.Contains(StagePrefix + s.Key));
         if (_step != null) RememberStage(_step);
     }
@@ -433,6 +439,9 @@ public sealed partial class CampaignGuide
         // The reference and the live English tracker describe the same step differently.
         if (_area == "G2_10_2" && objective.Equals("Talk to the Defector", StringComparison.OrdinalIgnoreCase))
             objective = RescueRisu.En;
+        if (_area == "G6_4" && title == "Saving the Chieftain" &&
+            objective is "Travel to Corrupted Expanse" or "Return to the Corrupted Expanse")
+            objective = "Speak to Tavakai";
         if (Rescue != null && choices[0].Quest.Equals(title, StringComparison.OrdinalIgnoreCase) &&
             (objective.StartsWith("Defeat ", StringComparison.OrdinalIgnoreCase) ||
              objective.StartsWith("Найдите способ освободить ", StringComparison.OrdinalIgnoreCase)))
@@ -612,6 +621,7 @@ public sealed partial class CampaignGuide
         "takeIdol" => !Known("ZigguratDoorKey"),
         "findOriana" or "speakOriana" or "fightOriana" or "findBeast" or "listenOriana" => !_passed.Contains("fractured"),
         "fightBeast" => !_passed.Contains("beast"),
+        "expanseExplore" or "expanseTalk" => !Known("G6_2") && !Known("G6_3") && !Known("G6_4"),
         "takeWater" or "waitWater" or "talkWater" or "freeWater" => !Known("EssenceOfTheWaterGod"),
         "cryptTalk" or "summonElwynian" => !Known("SpiritDraught3") && !_legs.Contains("local/bossDown"),
         "takeSkull" => !Known("SpiritDraught3"),
@@ -753,8 +763,12 @@ public sealed partial class CampaignGuide
             if (candidates is [var m])
             {
                 var goal = new Goal(rule with { Key = s.Key, Hint = s.Hint, Stage = TravelStage }, "t:" + m.Key, m.Center);
-                return s.Key is "rescued" or "enterOriana" or "enterDomain" or "enterNexus"
-                    ? TileExit(goal, marks) ?? goal : goal;
+                return s.Key switch
+                {
+                    "returnTavakai" => TileExit(goal, marks) ?? RefineExit(player, goal) ?? goal,
+                    "rescued" or "enterOriana" or "enterDomain" or "enterNexus" => TileExit(goal, marks) ?? goal,
+                    _ => goal
+                };
             }
         }
         return null;
