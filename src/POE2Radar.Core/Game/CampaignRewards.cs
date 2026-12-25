@@ -83,6 +83,7 @@ public sealed partial class CampaignGuide
         "G1_11" => ("crowbell", "CrowbellSkillBook"),
         "G1_town" => ("una", "Lute"),
         "G2_4_1" => ("kabala", "SerpentClanCasterBossDrop"),
+        "G2_town" => ("shambrin", "FinalLetterSkillBook"),
         "G3_3" => ("silver", "QuadrillaSkillBook"),
         "G3_16" when Known("SacrificialHeart") => ("sacrifice", "AggoratDagger"),
         "G4_town" => ("tujen", "BlindBeastSkillBook"),

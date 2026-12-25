@@ -1234,6 +1234,16 @@ internal static class TrackerChecks
             domain.ObserveQuestStep(edge,"Enter the Nexus of Nightmare");
             domain = Load("Q151","G6_6_1",2);
             check(domain.Next(here,[],[])==null && domain.ObjectiveKey=="enterNexus","Q151 no premature epilogue");
+            var splitNexus = Load("G6NexusPassages","G6_6_2");
+            var nexusTerrain = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,320*160).ToArray(),320,160);
+            for (int y=0;y<nexusTerrain.Height;y++) nexusTerrain.Walkable[y*320+140]=0;
+            var firstDrop = Tile("Nexus_ThickWall_CcTransitionDown_New_01",125) with { Footprint=new(110,80,30,40) };
+            var beastArena = Tile("Nexus_BeastArena_01",260) with { Footprint=new(240,80,40,40) };
+            splitNexus.ObserveQuestStep(edge,"Locate the Beast");
+            check(splitNexus.Next(here,[firstDrop,beastArena],[],nexusTerrain)=="nexus/approach:"+firstDrop.Key &&
+                splitNexus.ObjectiveKey=="nexusPassage","VI Nexus uses the departure on the reachable layer");
+            check(splitNexus.Next(new V(180,100),[firstDrop,beastArena],[],nexusTerrain)=="nexus/approach:"+beastArena.Key &&
+                splitNexus.ObjectiveKey=="fightBeast","VI Nexus retargets the arena after crossing layers");
             var nexus = Load("G6Refuge","G6_6_2");
             nexus.ObserveQuestStep(edge,"Travel to the Ziggurat Refuge");
             check(nexus.TravelCue()?.Area=="G_Endgame_Town","VI final quest highlights the Ziggurat Refuge on the world map");

@@ -100,6 +100,7 @@ public sealed partial class CampaignGuide
             case "G6_town": _tileNames.Add("G6_Town_Main_01"); break;
             case "G6_4": _tileNames.Add(DreamDeckLadder); break;
             case "G6_5": _tileNames.Add(OrianaTreeRoom); break;
+            case "G6_6_2": _tileNames.UnionWith(NexusApproaches.Select(p => p.Tile)); break;
             case "G1_town": _tileNames.Add("Encampment_01"); break;
             case "G2_town": _tileNames.UnionWith(["caravan_front_01", "GarukhanShrine"]); break;
             case "G3_town":

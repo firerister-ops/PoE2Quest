@@ -92,7 +92,8 @@ internal static class QuestIcons
                 or "islandTalk" or "caravanShrine" or "excavatedSite" or "finalMentor"
                 or "cradleMentor" or "introMentor" or "expanseExplore" or "expanseTalk" or "expanseReturn"
                 or "expanseOriana" or "talkRescue" or "speakOriana" => QuestIcon.Talk,
-            "findOriana" or "fightBeast" => QuestIcon.Boss,
+            "findOriana" or "locateNexusBeast" or "beastApproach" or "fightBeast" => QuestIcon.Boss,
+            "nexusPassage" => QuestIcon.Exit,
             "relics" or "sisters" or "justice" => QuestIcon.Altar,
             "prison" => QuestIcon.Down,
             "chapel" or "chapelDoor" => QuestIcon.ChapelKey,

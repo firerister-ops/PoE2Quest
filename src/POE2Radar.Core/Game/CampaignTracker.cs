@@ -376,6 +376,7 @@ public sealed partial class CampaignGuide
         ["G6_6_1"] = [
             new(Edge, 20, "Enter the Nexus of Nightmare", "Войдите в Средоточие кошмара", "enterNexus", "Войдите в Нексус", Tile: "nexus")],
         ["G6_6_2"] = [
+            new(Edge, 21, "Locate the Beast", "Найдите Зверя", "locateNexusBeast", "Найдите Зверя", Tile: "beast"),
             new(Edge, 22, "Defeat the Beast", "Победите Зверя", "fightBeast", "Победите Зверя", Tile: "beast"),
             new(Edge, 23, "Witness the Hooded One", "Наблюдайте за Скрытным", "beastWitness",
                 "Дождитесь окончания сцены со Скрытным", Advance: "beast"),
@@ -621,7 +622,7 @@ public sealed partial class CampaignGuide
         "takeCore" or "reachCore" or "generators" or "zicoatl" => !Known("VaalSoulGem"),
         "takeIdol" => !Known("ZigguratDoorKey"),
         "findOriana" or "speakOriana" or "fightOriana" or "findBeast" or "listenOriana" => !_passed.Contains("fractured"),
-        "fightBeast" => !_passed.Contains("beast"),
+        "locateNexusBeast" or "fightBeast" => !_passed.Contains("beast"),
         "expanseExplore" or "expanseTalk" => !Known("G6_2") && !Known("G6_3") && !Known("G6_4"),
         "takeWater" or "waitWater" or "talkWater" or "freeWater" => !Known("EssenceOfTheWaterGod"),
         "cryptTalk" or "summonElwynian" => !Known("SpiritDraught3") && !_legs.Contains("local/bossDown"),
@@ -680,6 +681,8 @@ public sealed partial class CampaignGuide
         Poe2Live.TerrainData? terrain)
     {
         if (ReadyDreamExit(s, player, marks, entities) is { } dreamExit) return dreamExit;
+        if (s.Key is "locateNexusBeast" or "fightBeast" && terrain != null && NexusApproach(player, marks, terrain) is { } nexus)
+            return nexus;
         if (s.Key is "expanseExplore" or "expanseTalk" or "expanseReturn" or "expanseOriana")
         {
             var mentor = entities.Where(e => e.Grid != Vec.Zero && ExpanseMentor(e.Metadata))

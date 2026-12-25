@@ -656,7 +656,7 @@ public sealed partial class CampaignGuide
             _pendingTransition = null;
             _nearby = null;
             ObjectiveText = stage.Key is "freeRisu" or "grandArena" or "returnVeronica"
-                or "cradleArena" or "ceremony" or "reachSarcophagus" or "essie" or "talkRescue"
+                or "cradleArena" or "ceremony" or "reachSarcophagus" or "essie" or "talkRescue" or "locateNexusBeast" or "fightBeast"
                 ? _current?.Rule.Hint ?? stage.Hint : stage.Hint;
             if (stage.Key == "returnVeronica" && _legs.Contains(ArenaTownTransfer) && ArenaOnwardWaypoint() is { } onward)
                 ObjectiveText = ArenaPortalHint(onward);
@@ -725,6 +725,15 @@ public sealed partial class CampaignGuide
             ObjectiveText = Describe(signal.Rule);
             SaveProgress();
             return signal.Id;
+        }
+        if (_area == "G6_6_2" && !Known("beast") && terrain != null && NexusApproach(player, marks, terrain) is { } nexus)
+        {
+            _current = nexus;
+            _nearby = null;
+            _pendingTransition = null;
+            ObjectiveText = nexus.Rule.Hint;
+            SaveProgress();
+            return nexus.Id;
         }
         // The ground item may appear after the death frame. Keep the pickup
         // reminder until the bag confirms it, without inventing a position.
