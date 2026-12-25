@@ -64,6 +64,7 @@ public sealed partial class CampaignGuide
             "G5_6" => ["AreaTransition_Animate", "Waypoint", "AreaTransitionNoLift_Bottom"],
             "G5_2" or "G5_3_1" => ["AreaTransition_Animate"],
             "G6_town" => ["HoodedMentorAct6TownStart", "AreaTransition_Animate", "Waypoint", "MultiplexPortal"],
+            "G6_2" or "G6_3" or "G6_4" or "G6_5" or "G6_6_1" => ["AreaTransition_Animate"],
             "G6_6_2" => ["DoryaniEndgameTransition", "AreaTransitionEndgameTown"],
             _ => []
         };
@@ -659,15 +660,19 @@ public sealed partial class CampaignGuide
                     return _origin == "G6_6_1" && _legs.Contains("viaPortal")
                         ? Portal("владения Зверя") : Point(Find("Waypoint"), "beastWaypoint");
                 var mentor = Find("HoodedMentorAct6TownStart");
-                var expanse = Point(mentor, "dreamMentor", "Незнакомец → Corrupted Expanse", 17)
-                    ?? Point(Find("AreaTransition_Animate"), "expanse");
-                if (expanse != null || !_legs.Contains("dreamMentor") || mentor == null ||
-                    Tile("G6_Town_Main_01") is not { } center) return expanse;
-                if (Vec.Dot(center.Center - player, center.Center - mentor.Value.Grid) <= 0 ||
-                    Vec.Distance(center.Center, player) <= Near)
-                    _legs.Add("local/townCenter");
-                return _legs.Contains("local/townCenter") ? null
-                    : Mark("G6_Town_Main_01", "townCenter", "Через центр к выходу в Corrupted Expanse");
+                if (Point(mentor, "dreamMentor", "Поговорите со Скрытным", 17) is { } introduction)
+                    return introduction;
+                const string expanseHint = "Войдите в Искажённые просторы";
+                if (Tile("G6_Town_Main_01") is not { } town)
+                    return Point(Find("AreaTransition_Animate"), "expanse", expanseHint);
+                // The gate streams in after the town centre. The recorded town
+                // template puts its approach below this landmark.
+                var approach = town.Center + new Vec(12.5f, 307.5f);
+                return Point(Find("AreaTransition_Animate", approach, 69), "expanse", expanseHint)
+                    ?? (_legs.Contains("dreamMentor")
+                        ? new Goal(new(_area, "G6_1", TravelStage, [], "expanse", "entity", "AreaTransition_Animate", expanseHint),
+                            "expanse:" + town.Key, approach)
+                        : null);
             case "G6_6_2" when _passed.Contains("beast"):
                 return Point(Find("DoryaniEndgameTransition"), "epilogueDoryani", "Дориани → убежище Зиккурата", 17)
                     ?? Point(Find("AreaTransitionEndgameTown"), "epilogueExit", "Убежище Зиккурата → книга +2");

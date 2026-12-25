@@ -546,7 +546,7 @@ public sealed partial class CampaignGuide
             {
                 if (!e.HasLife || !NameMatches(e.Metadata, boss.Name)) continue;
                 _fighting = e.IsAlive;
-                if (!_fighting)
+                if (!_fighting && !(_area == "G6_5" && _step?.Key is "fightOriana" or "listenOriana"))
                 {
                     _passed.Add(boss.Key);
                     if (boss.Key == "draven") _reached.Add("mausoleum");

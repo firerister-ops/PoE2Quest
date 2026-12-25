@@ -801,8 +801,8 @@ static void RecordedRouteChecks()
 
     g.Enter("G6_town",19);
     var center = Tile("G6_Town_Main_01",150);
-    Check(g.Next(start,[center],[Npc("HoodedMentorAct6TownStart",21,50)])=="t:"+center.Key
-        && g.Next(new(200,100),[center],[])==null, "VI: use town center once, never point back");
+    Check(g.Next(start,[center],[Npc("HoodedMentorAct6TownStart",21,50)])=="expanse:"+center.Key
+        && g.Next(new(200,100),[center],[])=="expanse:"+center.Key, "VI: advance past the town centre until the gate loads");
     g.Enter("G6_1",20);
     var asala = Tile("Transition_FromTrailOfWorship_01",700);
     var tavakai = Tile("Transition_FromRedRealm_01",110);

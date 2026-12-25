@@ -45,9 +45,12 @@ public sealed partial class CampaignGuide
 
     private static Step[] Dream(string title, string name, string ru, string arena, string cocoon, string npc, string branch) =>
     [
+        new(title, 2, "Explore " + name + "'s Dream", "Исследуйте сон", "exploreDream", "Найдите Скрытного", "HoodedMentorCocoon"),
+        new(title, 3, "Speak to the Hooded One", "Поговорите со Скрытным", "dreamMentor", "Поговорите со Скрытным", "HoodedMentorCocoon"),
+        new(title, 4, "Find a way to free " + name, null, "findDreamer"),
         new(title, 7, "Open the Cocoon", "Вскройте кокон", "openCocoon", "Вскройте кокон", Tile: cocoon, Advance: arena),
         new(title, 8, "Speak to " + name, ru, "talkRescue", ru, npc, cocoon, arena),
-        new(title, 9, "Quest Complete", "Задание выполнено", "rescued", "Вернитесь в Искажённые просторы", Advance: branch)
+        new(title, 9, "Quest Complete", "Задание выполнено", "rescued", "Вернитесь в Искажённые просторы", Tile: cocoon, Advance: branch)
     ];
 
     // A kill is enough to look for the prisoner, never to send the player home.
@@ -350,18 +353,28 @@ public sealed partial class CampaignGuide
             new(Edge, 1, "Speak to the Hooded One", "Поговорите со Скрытным", "introMentor",
                 "Поговорите со Скрытным", "HoodedMentorAct6TownStart"),
             new(Edge, 2, "Enter the Corrupted Expanse", null, "enterExpanse")],
+        ["G6_1"] = [
+            new(Edge, 3, "Explore the Corrupted Expanse", "Исследуйте Искажённые просторы", "expanseExplore", "Найдите Скрытного в Искажённых просторах"),
+            new(Edge, 4, "Speak to the Hooded One", "Поговорите со Скрытным", "expanseTalk", "Поговорите со Скрытным"),
+            new(Edge, 5, "Find a way to access Oriana's Dream", null, "expanseDreams"),
+            new(Edge, 11, "Return to the Hooded One", "Вернитесь к Скрытному", "expanseReturn", "Вернитесь к Скрытному"),
+            new(Edge, 12, "Speak to the Hooded One", "Поговорите со Скрытным", "expanseOriana", "Поговорите со Скрытным"),
+            new(Edge, 13, "Enter Oriana's Dream", "Войдите в сон Орианы", "enterOriana", "Войдите в сон Орианы", Tile: "oriana")],
         ["G6_2"] = Dream("Saving the Sekhema", "Asala", "Поговорите с Асалой", "sekhema", "cocoon1", "AsalaDreamRescue", "asala"),
         ["G6_3"] = Dream("Saving the Thaumaturge", "Doryani", "Поговорите с Дориани", "dream", "cocoon2", "DoryaniDreamRescue", "thaumaturge"),
         ["G6_4"] = Dream("Saving the Chieftain", "Tavakai", "Поговорите с Тавакаи", "chieftain", "cocoon3", "TavakaiDreamRescue", "tavakai"),
         ["G6_5"] = [
+            new(Edge, 14, "Find Oriana", "Найдите Ориану", "findOriana", "Найдите Ориану", Tile: "fractured"),
+            new(Edge, 15, "Speak to Oriana", "Поговорите с Орианой", "speakOriana", "Поговорите с Орианой", Tile: "fractured"),
             new(Edge, 16, "Listen to Oriana", "Выслушайте Ориану", "listenOriana", "Выслушайте Ориану", Tile: "fractured"),
-            new(Edge, 17, "Defeat Oriana, the Fractured", null, "fightOriana", "Победите Ориану", Tile: "fractured"),
+            new(Edge, 17, "Defeat Oriana, the Fractured", null, "fightOriana", "Победите Ориану", "CountessDreamBoss", "fractured"),
             new(Edge, 17, "Locate the Beast", "Найдите Зверя", "findBeast", "Найдите Зверя в этом сне", Tile: "fractured"),
             new(Edge, 18, "Enter the Domain of the Beast", "Войдите на Территорию Зверя", "enterDomain",
                 "Войдите во Владения Зверя · проверьте книгу +2", Tile: "domain", Advance: "fractured")],
         ["G6_6_1"] = [
             new(Edge, 20, "Enter the Nexus of Nightmare", "Войдите в Средоточие кошмара", "enterNexus", "Войдите в Нексус", Tile: "nexus")],
         ["G6_6_2"] = [
+            new(Edge, 22, "Defeat the Beast", "Победите Зверя", "fightBeast", "Победите Зверя", Tile: "beast"),
             new(Edge, 23, "Witness the Hooded One", "Наблюдайте за Скрытным", "beastWitness",
                 "Дождитесь окончания сцены со Скрытным", Advance: "beast"),
             new(Edge, 24, "Speak to Doryani", "Поговорите с Дориани", "beastDoryani",
@@ -392,6 +405,8 @@ public sealed partial class CampaignGuide
     private bool ObserveStage(string title, string objective)
     {
         if (!Stages.TryGetValue(_area, out var choices)) return false;
+        if (_area == "G6_town" && title == Edge && objective == "Travel to Corrupted Expanse")
+            objective = "Enter the Corrupted Expanse";
         if (_area == "G5_town" && title == Siege && objective is "Travel to Slums of Theopolis" or "Travel to the Slums of Theopolis" or "Отправляйтесь в Трущобы Теополиса")
             objective = "Enter the Slums of Theopolis";
         if (_area == "G5_3_1" && title == Supply)
@@ -418,6 +433,10 @@ public sealed partial class CampaignGuide
         // The reference and the live English tracker describe the same step differently.
         if (_area == "G2_10_2" && objective.Equals("Talk to the Defector", StringComparison.OrdinalIgnoreCase))
             objective = RescueRisu.En;
+        if (Rescue != null && choices[0].Quest.Equals(title, StringComparison.OrdinalIgnoreCase) &&
+            (objective.StartsWith("Defeat ", StringComparison.OrdinalIgnoreCase) ||
+             objective.StartsWith("Найдите способ освободить ", StringComparison.OrdinalIgnoreCase)))
+            objective = choices.First(s => s.Key == "findDreamer").En;
         foreach (var s in choices)
         {
             if (!string.Equals(title, s.Quest, StringComparison.OrdinalIgnoreCase) ||
@@ -475,6 +494,11 @@ public sealed partial class CampaignGuide
             if (s.Key is "toOriath" or "finalMentor" && !Known("tribe")) return true;
             if (s.Key == "toZarka" && CanBoard) return true;
             if (s.Key is "introMentor" or "enterExpanse" && Known("G6_1")) return true;
+            if (s.Key is "expanseTalk" or "expanseOriana")
+            {
+                bool rescuesComplete = Known("asala") && Known("thaumaturge") && Known("tavakai");
+                if ((s.Key == "expanseOriana") != rescuesComplete) continue;
+            }
             if (s.Key == "nextIsland" && _step?.Key is not ("islandTalk" or "islandWitness")) return true;
             // The final fragment changes the tracker directly from the mentor to Makoru.
             // A global Kingsmarch instruction cannot clear an unrelated island.
@@ -482,7 +506,8 @@ public sealed partial class CampaignGuide
             if (_step is { } prior)
             {
                 if (s.Key == "cradleTalk" && prior.Key == "cradleMentor") continue;
-                if (prior.Quest == s.Quest && prior.Order >= s.Order) return true;
+                bool orianaInterlude = prior.Key == "fightOriana" && s.Key == "listenOriana";
+                if (prior.Quest == s.Quest && prior.Order >= s.Order && !orianaInterlude) return true;
                 _legs.Remove(StagePrefix + prior.Key);
             }
             _step = s;
@@ -499,6 +524,8 @@ public sealed partial class CampaignGuide
                 _passed.UnionWith(["rudja", "risuReady"]);
             if (s.Key == "toDeshar") _passed.Add("desharOpen");
             if (s.Key == "enterExpanse") _legs.Add("dreamMentor");
+            if (s.Key is "listenOriana" or "fightOriana" && !Known("G6_6_1") && _passed.Remove("fractured"))
+                _reached.Remove("fractured");
             if (s.Key == "enterGrotto") _passed.UnionWith(["seal1", "seal2", "seal3"]);
             if (s.Key == "returnCore") _passed.UnionWith(["sanctum", "barrens"]);
             if (s.Key == "stormReturn") _legs.Remove("atTower");
@@ -542,8 +569,13 @@ public sealed partial class CampaignGuide
         SealSwitch(name) || NameMatches(name, "Risu") || NameMatches(name, "RisuCage") || NameMatches(name, "KeySocket1") ||
         NameMatches(name, "KeySocket2") || NameMatches(name, "KeySocket3") || NameMatches(name, "KeySocket4");
 
+    private static bool ExpanseMentor(string metadata) =>
+        metadata.StartsWith("Metadata/NPC/Four_Act6/", StringComparison.OrdinalIgnoreCase) &&
+        Path.GetFileName(metadata).StartsWith("HoodedMentor", StringComparison.OrdinalIgnoreCase);
+
     private bool WantsStage(string metadata)
     {
+        if (_area == "G6_1" && ExpanseMentor(metadata)) return true;
         if (MatikiIsland && NameMatches(metadata, "KaruiElderCage")) return true;
         if (_area == "G2_10_2" && (NameMatches(metadata, "RisuCage") || NameMatches(metadata, "Risu"))) return true;
         if (_area == "G5_3_1" && NameMatches(metadata, "RatKing")) return true;
@@ -578,7 +610,8 @@ public sealed partial class CampaignGuide
         "takeRuby" => !Known("ruby"),
         "takeCore" or "reachCore" or "generators" or "zicoatl" => !Known("VaalSoulGem"),
         "takeIdol" => !Known("ZigguratDoorKey"),
-        "fightOriana" or "findBeast" or "listenOriana" => !_passed.Contains("fractured"),
+        "findOriana" or "speakOriana" or "fightOriana" or "findBeast" or "listenOriana" => !_passed.Contains("fractured"),
+        "fightBeast" => !_passed.Contains("beast"),
         "takeWater" or "waitWater" or "talkWater" or "freeWater" => !Known("EssenceOfTheWaterGod"),
         "cryptTalk" or "summonElwynian" => !Known("SpiritDraught3") && !_legs.Contains("local/bossDown"),
         "takeSkull" => !Known("SpiritDraught3"),
@@ -615,6 +648,15 @@ public sealed partial class CampaignGuide
 
     private Goal? StageGoal(Step s, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
     {
+        if (s.Key is "expanseExplore" or "expanseTalk" or "expanseReturn" or "expanseOriana")
+        {
+            var mentor = entities.Where(e => e.Grid != Vec.Zero && ExpanseMentor(e.Metadata))
+                .OrderBy(e => Vec.DistanceSquared(e.Grid, _localWaypoint?.Grid ?? player)).FirstOrDefault();
+            if (mentor.Grid != Vec.Zero) return Signal(mentor, s.Key, s.Hint!);
+            if (_localWaypoint is { } waypoint)
+                return new(new(_area, _area, TravelStage, [], s.Key, "entity", waypoint.Name, s.Hint),
+                    "e:" + waypoint.Id, waypoint.Grid, waypoint.Id);
+        }
         if (_area.StartsWith("G5_", StringComparison.Ordinal) && OriathStage(s, player, marks, entities) is { } target) return target;
         if (s.Key is "fightOdyg" or "reachHideaway")
         {
@@ -650,7 +692,7 @@ public sealed partial class CampaignGuide
                 ? new Vec(2685.5f,908.5f) : ledge.Center;
             return new(cedrusRule, "harbour/cedrus", point);
         }
-        if (s.Key is "takeCore" or "takeIdol" or "takeWater" or "takeSkull" or "fightOriana" or "findBeast" &&
+        if (s.Key is "takeCore" or "takeIdol" or "takeWater" or "takeSkull" or "findBeast" &&
             VisibleGoal(player, entities) is { } signal) return signal;
 
         // The return transition at the gates may have left entity range.
@@ -697,7 +739,7 @@ public sealed partial class CampaignGuide
                     if (e.Grid == Vec.Zero || !NameMatches(e.Metadata, name)) continue;
                     if (s.Key == "placeBusts" && (e.Opened || e.IconComplete || e.CanTarget != true)) continue;
                     if (s.Key == "nests" && (e.Opened || e.IconComplete || !e.IsAlive)) continue;
-                    if (s.Key is "vermin" or "fightNero" or "fightMagnus" or "fightSiro" or "fightLumerius" or "findThrax" or "thrax" && !e.IsAlive) continue;
+                    if (s.Key is "vermin" or "fightNero" or "fightMagnus" or "fightSiro" or "fightLumerius" or "findThrax" or "thrax" or "fightOriana" && !e.IsAlive) continue;
                     if (best == null || Vec.DistanceSquared(player, e.Grid) < Vec.DistanceSquared(player, best.Value.Grid))
                         best = e;
                 }
@@ -709,7 +751,11 @@ public sealed partial class CampaignGuide
         {
             var candidates = marks.Where(m => TileMatches(rule, m)).Take(2).ToArray();
             if (candidates is [var m])
-                return new(rule with { Key = s.Key, Hint = s.Hint, Stage = TravelStage }, "t:" + m.Key, m.Center);
+            {
+                var goal = new Goal(rule with { Key = s.Key, Hint = s.Hint, Stage = TravelStage }, "t:" + m.Key, m.Center);
+                return s.Key is "rescued" or "enterOriana" or "enterDomain" or "enterNexus"
+                    ? TileExit(goal, marks) ?? goal : goal;
+            }
         }
         return null;
     }

@@ -43,7 +43,7 @@ internal static class QuestIcons
             "speakLeitis" or "spikeSmith" or "spikeUna" or "vastiriZarka" => QuestIcon.Talk,
             "caravanMentor" or "actThree" or "zarka" or "asalaCamp" => QuestIcon.Talk,
             "hornZarka" or "caravanRisu" or "pastDoryani" or "presentDoryani" => QuestIcon.Talk,
-            "navaliTrial" or "arastasCleric" or "dreamMentor" or "epilogueDoryani" => QuestIcon.Talk,
+            "navaliTrial" or "arastasCleric" or "dreamMentor" or "exploreDream" or "epilogueDoryani" => QuestIcon.Talk,
             "rustBoss" or "zalmarath" or "miller" or "chimeraApproach" => QuestIcon.Boss,
             "navali" => QuestIcon.Quest,
             "introCedrus" or "followCedrus" or "introHooded" or "templeSummon" or "templeFollow" or "estatesSummon"
@@ -90,7 +90,9 @@ internal static class QuestIcons
                 or "returnWater" or "afterJamanra" or "leaveCaravan" or "rogCharter" or "introMakoru"
                 or "returnVial" or "collectVial" or "summonElwynian" or "cryptReturn" or "listenOriana"
                 or "islandTalk" or "caravanShrine" or "excavatedSite" or "finalMentor"
-                or "cradleMentor" or "introMentor" => QuestIcon.Talk,
+                or "cradleMentor" or "introMentor" or "expanseExplore" or "expanseTalk" or "expanseReturn"
+                or "expanseOriana" or "talkRescue" or "speakOriana" => QuestIcon.Talk,
+            "findOriana" or "fightBeast" => QuestIcon.Boss,
             "relics" or "sisters" or "justice" => QuestIcon.Altar,
             "prison" => QuestIcon.Down,
             "chapel" or "chapelDoor" => QuestIcon.ChapelKey,

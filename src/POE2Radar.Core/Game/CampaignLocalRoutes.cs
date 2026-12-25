@@ -11,7 +11,8 @@ public sealed partial class CampaignGuide
         or "mine" or "gates" or "pits" or "lost" or "shrines" or "grotto" or "mourning" or "spires"
         or "ziggurat" or "barrens" or "waterways" or "wetlands" or "machine" or "sanctum" or "apex"
         or "aggorat" or "chambers" or "caverns" or "prison" or "excavation" or "heart" or "hallowed"
-        or "gardens" or "estates" or "procession" or "terraces" or "domain" or "nexus";
+        or "gardens" or "estates" or "procession" or "terraces" or "domain" or "nexus"
+        or "asala" or "thaumaturge" or "tavakai" or "oriana";
 
     private Goal? TileExit(Goal selected, IReadOnlyList<Poe2Live.Landmark> marks)
     {
@@ -67,7 +68,7 @@ public sealed partial class CampaignGuide
                 best = new(rule, "t:" + m.Key, m.Center);
             }
         }
-        return best;
+        return best == null ? null : TileExit(best, marks) ?? best;
     }
 
     private bool OnwardEvidence(Vec player, Poe2Live.Landmark exit, IReadOnlyList<Poe2Live.Landmark> marks)

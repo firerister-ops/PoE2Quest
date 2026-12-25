@@ -1105,22 +1105,58 @@ internal static class TrackerChecks
             dream.ObserveQuestStep(edge, "Defeat Oriana, the Fractured");
             for (int i=0; i<2; ++i)
                 check(dream.Next(here, [arena,door], []) == "t:" + arena.Key, "Q150 no domain on approach");
+            var orianaEntity = Dot("CountessDreamBoss", 70) with { HpMax = 100, HpCur = 0 };
+            dream.ObserveQuestStep(edge, "Listen to Oriana");
+            check(dream.Next(here,[arena,door],[orianaEntity]) == "t:" + arena.Key && dream.ObjectiveKey=="listenOriana",
+                "VI Oriana's interlude follows the first fight and does not unlock the exit");
+            dream.ObserveQuestStep(edge, "Defeat Oriana, the Fractured");
+            check(dream.Next(here,[arena,door],[orianaEntity with { HpCur=45 }]) == "e:70" && dream.ObjectiveKey=="fightOriana",
+                "VI the resumed Oriana fight follows the active boss");
             dream = Load("Q150", "G6_5", 2);
             dream.ObserveQuestStep(edge, "Enter the Domain of the Beast");
             dream.ObserveQuestStep(edge, "Listen to Oriana");
             check(dream.Next(here, [arena,door], []) == "t:" + door.Key, "Q150 explicit domain, ignore older text");
 
             var arrival = Load("Q145","G6_town");
-            arrival.ObserveQuestStep(edge,"Enter the Corrupted Expanse");
+            arrival.ObserveQuestStep(edge,"Travel to Corrupted Expanse");
             arrival = Load("Q145","G6_town",2);
             check(arrival.Next(here,[],[Dot("HoodedMentorAct6TownStart"), Dot("AreaTransition_Animate",32)])=="e:32",
                 "Q145 no repeated introduction");
+            var exitWalk = Load("G6TownExit", "G6_town");
+            var town = Tile("G6_Town_Main_01") with { Center=new(322,552) };
+            exitWalk.ObserveQuestStep(edge,"Travel to Corrupted Expanse");
+            check(exitWalk.Next(town.Center,[town],[])=="expanse:" + town.Key &&
+                exitWalk.StaticTarget("expanse:" + town.Key)==new V(334.5f,859.5f),
+                "VI the exit approach continues past the town centre before the transition streams in");
+            var expanse = Load("G6ExpanseMentor","G6_1");
+            var expanseMentor = Dot("HoodedMentorCocoon", 73) with { Metadata = "Metadata/NPC/Four_Act6/HoodedMentorCocoon" };
+            expanse.ObserveQuestStep(edge,"Speak to the Hooded One");
+            check(expanse.Next(here,[],[])==null && expanse.ObjectiveKey=="expanseTalk" && expanse.WantsEntity(expanseMentor.Metadata),
+                "VI Expanse retains the dialogue objective until the local actor is loaded");
+            check(expanse.Next(here,[],[expanseMentor])=="e:73","VI Expanse introduction targets the Hooded One");
+            expanse.ObserveQuestStep(edge,"Find a way to access Oriana's Dream");
+            expanse.Next(here,[],[expanseMentor]);
+            check(expanse.ObjectiveKey!="expanseTalk","VI completed Expanse dialogue releases the dream routes");
+            expanse.SetProgress("asala",true);
+            expanse.SetProgress("thaumaturge",true);
+            expanse.SetProgress("tavakai",true);
+            expanse.ObserveQuestStep(edge,"Return to the Hooded One");
+            expanse.ObserveQuestStep(edge,"Speak to the Hooded One");
+            check(expanse.Next(here,[],[expanseMentor])=="e:73" && expanse.ObjectiveKey=="expanseOriana",
+                "VI returning after three rescues targets the second dialogue");
             foreach (var (area,title,npc,who) in new[] {
                 ("G6_2","Saving the Sekhema","AsalaDreamRescue","Asala"),
                 ("G6_3","Saving the Thaumaturge","DoryaniDreamRescue","Doryani"),
                 ("G6_4","Saving the Chieftain","TavakaiDreamRescue","Tavakai") })
             {
                 var rescue = Load(npc,area);
+                var dreamMentor = Dot("HoodedMentorCocoon", 71);
+                rescue.ObserveQuestStep(title,"Speak to the Hooded One");
+                check(rescue.Next(here,[],[dreamMentor])=="e:71" && rescue.ObjectiveKey=="dreamMentor",
+                    "VI talk to the local Hooded One before routing to the arena " + area);
+                rescue.ObserveQuestStep(title,"Find a way to free " + who);
+                rescue.Next(here,[],[dreamMentor]);
+                check(rescue.ObjectiveKey!="dreamMentor","VI completed introduction releases the arena route " + area);
                 rescue.ObserveQuestStep(title,"Open the Cocoon");
                 rescue.ObserveQuestStep(title,"Speak to " + who);
                 var actor=Dot(npc);
@@ -1129,11 +1165,19 @@ internal static class TrackerChecks
                 check(rescue.Next(actor.Grid,[],[actor])=="e:31","VI proximity does not override rescue tracker "+area);
                 rescue.ObserveQuestStep(title,"Quest Complete");
                 check(rescue.Next(actor.Grid,[],[actor])==null && rescue.ObjectiveKey=="rescued","VI rescue confirmed "+area);
+                var room = Tile(area switch { "G6_2" => "MeatChamber_01", "G6_3" => "Area_End_Transition", _ => "TavakaisDream_MeatChamber_01" })
+                    with { Footprint = new(0,0,320,320) };
+                var dreamExit = Dot("AreaTransition_Animate",72) with { Grid = new(150,160) };
+                check(rescue.Next(here,[room],[actor,dreamExit])=="e:72",
+                    "VI project the return route onto the actual exit after the rescue " + area);
             }
             var domain = Load("Q151","G6_6_1");
             domain.ObserveQuestStep(edge,"Enter the Nexus of Nightmare");
             domain = Load("Q151","G6_6_1",2);
             check(domain.Next(here,[],[])==null && domain.ObjectiveKey=="enterNexus","Q151 no premature epilogue");
+            var nexus = Load("G6Refuge","G6_6_2");
+            nexus.ObserveQuestStep(edge,"Travel to the Ziggurat Refuge");
+            check(nexus.TravelCue()?.Area=="G_Endgame_Town","VI final quest highlights the Ziggurat Refuge on the world map");
             var temple = Load("Q099","G3_town");
             temple.ObserveQuestStep(vaal,"Open the door to the Temple of Kopec");
             check(temple.Next(here,[],[Dot("LowerDoorTransition")])=="e:31","Q099 key step directs to door");
