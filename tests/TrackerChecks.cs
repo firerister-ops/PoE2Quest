@@ -177,6 +177,11 @@ internal static class TrackerChecks
                 !oriath.OriathAuxiliary(arenaGate.Name) && oriath.LandmarkLabel(arenaGate).Contains("Вероника"),
                 "V Oriath arena before Pantheon and readable map entry");
             oriath.Enter("G5_6",5);
+            oriath.ObserveQuestStep("Dear Veronica","Locate Thrax, Cyclops of Trarthus");
+            var thraxPit = Tile("ArenaArena_01") with { Footprint = new(1127,460,207,345) };
+            check(oriath.Next(here,[thraxPit,Tile("ArenaLobby_02"),Tile("ArenaWall_Cnr_02")],[])=="oriath/findThrax" &&
+                oriath.StaticTarget("oriath/findThrax")==new V(1196.5f,632.5f),
+                "V Grand Arena selects the Thrax arena amid similarly named tiles");
             oriath.ObserveQuestStep("Dear Veronica","Defeat Thrax, Cyclops of Trarthus");
             var thrax = rat with { Metadata="Metadata/Monsters/CyclopsMiniBoss/CyclopsBoss_@57" };
             check(oriath.Next(here,[],[thrax])=="e:71" && oriath.Next(here,[],[thrax with {HpCur=0}])==null &&
@@ -184,6 +189,14 @@ internal static class TrackerChecks
             oriath.Enter("G5_5",12);
             oriath.Next(here,[],[]);
             check(oriath.ObjectiveKey=="grandArena","V an arena visit without Veronica does not skip the quest");
+            var arenaReward = Load("veronica-way-back","G5_6");
+            var arenaWaypoint = Dot("Waypoint",84) with { Grid = new(321.5f,682.5f) };
+            arenaReward.ObserveQuestStep("Dear Veronica","Pick up Veronica");
+            check(arenaReward.Next(here,[],[arenaWaypoint])==null && arenaReward.ObjectiveKey=="takeVeronica",
+                "V Thrax pickup stays active until the dagger is in the inventory");
+            arenaReward.ObserveItems(["CyclopsBossDrop"]);
+            check(arenaReward.Next(here,[],[arenaWaypoint])=="e:84" && arenaReward.TravelCue()?.Area=="G5_town",
+                "V Veronica in the bag routes through the actual Arena waypoint to the Hideaway");
             oriath.ObserveItems(["CyclopsBossDrop"]);
             oriath.Next(here,[],[]);
             check(oriath.ObjectiveKey=="findPantheon","V picking up Veronica restores the route to the Pantheon");

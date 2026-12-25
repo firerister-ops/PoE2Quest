@@ -32,7 +32,8 @@ internal static class QuestIcons
             "ardura" or "caravanReturn" or "warrens" or "warrensDoor" => QuestIcon.Exit,
             "churchDoor" or "expanse" or "townCenter" or "epilogueExit" => QuestIcon.Exit,
             "towerExit" or "venomExit" or "chaosReturn" or "chaosDetour" => QuestIcon.Exit,
-            "ruinsWaypoint" or "resumeWaypoint" or "grelwoodWaypoint" or "tangleWaypoint" or "veronicaWaypoint" => QuestIcon.Waypoint,
+            "ruinsWaypoint" or "resumeWaypoint" or "grelwoodWaypoint" or "tangleWaypoint" or "veronicaWaypoint"
+                or "returnVeronica" or "afterVeronicaWaypoint" => QuestIcon.Waypoint,
             "grelwood" or "hunting" or "backKeth" or "canalWaypoint" => QuestIcon.Waypoint,
             "journeyWaypoint" or "tombsWaypoint" or "beastWaypoint" or "matlanWaypoint" => QuestIcon.Waypoint,
             "chaosWaypoint" => QuestIcon.Waypoint,
@@ -50,7 +51,7 @@ internal static class QuestIcons
                 or "cradleArena" or "enterTerraces" or "afterNero" or "findSeaGate" or "denReturn" => QuestIcon.Exit,
             "takeVeronica" or "seaSpeech" => QuestIcon.Quest,
             "grandArena" or "enterGrandArena" => QuestIcon.Exit,
-            "plazaSummon" or "plazaCedrus" or "returnVeronica" => QuestIcon.Talk,
+            "plazaSummon" or "plazaCedrus" => QuestIcon.Talk,
             "rustChest" => QuestIcon.Chest,
             "freeLeitis" or "finalLever" or "waterLever" => QuestIcon.Lever,
             "sandstorm" or "caravanMap" => QuestIcon.Map,

@@ -91,6 +91,8 @@ public sealed partial class CampaignGuide
     private static readonly Dictionary<string, OriathPin> OriathPoints = new()
     {
         ["slums"] = new("G5_town","Town_GateHouse_Upper_Right_01",414,552,285,384,AnimatedGate),
+        ["thrax"] = new("G5_6","ArenaArena_01",207,345,69,172),
+        ["returnVeronica"] = new("G5_6","ArenaLobby_03",552,483,252,291,"Waypoint"),
         ["templeApproach"] = new("G5_7","Temple_of_Innocence",345,759,181,194),
         ["innocence"] = new("G5_7","Temple_of_Innocence",345,759,172,706),
         ["hallowed"] = new("G5_7","Temples_Exit_01",207,207,102,148,AnimatedGate),
@@ -129,6 +131,7 @@ public sealed partial class CampaignGuide
     {
         var pin = key switch
         {
+            "findThrax" => "thrax",
             "templeSummon" => "templeApproach", "templeFollow" => "innocence",
             "estatesSummon" or "estatesCedrus" => "estatesGate",
             "enterTombs" => "hallowed", "summonElwynian" => "cryptTalk",
@@ -152,7 +155,7 @@ public sealed partial class CampaignGuide
             {
                 if (a.Name != p.Door) continue;
                 if (tile?.Footprint is { } room && !room.Contains(a.Grid)) continue;
-                if (tile == null && key is not ("slums" or "denReturn" or "cradleArena" or "toProcession")) continue;
+                if (tile == null && key is not ("slums" or "denReturn" or "cradleArena" or "toProcession" or "returnVeronica")) continue;
                 if (tile is { Footprint:null } m && Vec.Distance(m.Center, a.Grid) > 138) continue;
                 if (gate != null) { gate = null; break; }
                 gate = a;
@@ -164,7 +167,7 @@ public sealed partial class CampaignGuide
 
     public bool OriathAuxiliary(string name) => name is "Town_GateHouse_Upper_Right_01" or "Temple_of_Innocence"
         or "CryptEntrance_01" or "metatile_03" or "Den_to_Tunnels_Exit_03" or "Cradle_Entrance_01"
-        or "Cradle_boss_upper_01" or "Cradle_boss_lower_01" || OriathFeature(_area,name) is not (null or "grandArena");
+        or "Cradle_boss_upper_01" or "Cradle_boss_lower_01" || OriathFeature(_area,name) is not (null or "grandArena" or "thrax");
 
     private static string? OriathFeature(string area, string name)
     {
@@ -178,7 +181,7 @@ public sealed partial class CampaignGuide
             "G5_3_1" when exit && (Has("Plaza") || Has("Exit")) => "plaza",
             "G5_5" when exit && Has("Arena") => "grandArena",
             "G5_5" when exit && (Has("Pantheon") || Has("Temple")) => "pantheon",
-            "G5_6" when Has("Boss") || Has("Cyclops") || Has("Arena") && !exit => "thrax",
+            "G5_6" when name.Equals("ArenaArena_01", StringComparison.OrdinalIgnoreCase) => "thrax",
             _ => null
         };
     }
