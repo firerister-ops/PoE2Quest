@@ -531,6 +531,7 @@ public sealed partial class CampaignGuide
 
     internal static bool StageInteraction(string name) =>
         name.Contains("Lever", StringComparison.OrdinalIgnoreCase) ||
+        NameMatches(name, "GemlingBoss") ||
         NameMatches(name, "ClericArastas") || NameMatches(name, "TwilightOrderIsland") ||
         NameMatches(name, "TwilightOrderBarrierSegment") || NameMatches(name, "ChurchForceFieldDoor") ||
         NameMatches(name, "KaruiElderCage") ||

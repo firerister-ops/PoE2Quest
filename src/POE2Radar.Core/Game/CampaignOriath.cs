@@ -234,22 +234,28 @@ public sealed partial class CampaignGuide
             _ => default
         };
         if (fight.Item1 == null) return;
-        bool dead = false;
+        bool dead = false, living = false;
         foreach (var e in entities)
         {
             if (!e.HasLife || !(NameMatches(e.Metadata,fight.Item1) || _area == "G5_6" && NameMatches(e.Metadata,"CyclopsBoss"))) continue;
             if (e.IsAlive)
             {
-                if (_step?.Key != fight.Item2 && (e.HpCur < e.HpMax || _step?.Key is "findThrax" or "findPlaza" or "seaSpeech" or "squareApproach"))
+                living = true;
+                bool siroReady = fight.Item2 == "fightSiro" && e.CanTarget == true && e.Grid != Vec.Zero;
+                if (_step?.Key != fight.Item2 && (siroReady || e.HpCur < e.HpMax ||
+                    _step?.Key is "findThrax" or "findPlaza" or "seaSpeech" or "squareApproach"))
                 {
                     var active = Stages[_area].First(s => s.Key == fight.Item2);
                     ObserveStage(active.Quest,active.En);
+                    return;
                 }
-                return;
+                if (fight.Item2 != "fightSiro") return;
+                continue;
             }
             dead = true;
         }
-        if (!dead || _step?.Key != fight.Item2) return;
+        if (living || !dead || (_step?.Key != fight.Item2 && !(fight.Item2 == "fightSiro" && _step?.Key == "placeBusts")))
+            return;
         var next = Stages[_area].First(s => s.Key == fight.Item3);
         ObserveStage(next.Quest,next.En);
     }

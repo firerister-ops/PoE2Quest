@@ -188,12 +188,20 @@ internal static class TrackerChecks
             check(oriath.Next(here,[estatesGate],[])=="oriath/enterEstate" &&
                 oriath.StaticTarget("oriath/enterEstate")==new V(1452.5f,2518.5f),"V Oriath Estate exit offset");
             oriath.Enter("G5_11",8);
-            oriath.ObserveQuestStep(siege,"Defeat Siro, the Tortured Beast");
-            var siro = rat with {Metadata="Metadata/Monsters/GemlingBoss@54"};
+            oriath.ObserveQuestStep(siege,"Place the Busts on the Plinths");
+            var siro = rat with
+            {
+                Metadata="Metadata/Monsters/GemlingPetMiniboss/GemlingBoss@58",
+                Grid=new(838.5f,724.5f), HpCur=100, CanTarget=true
+            };
             var siroHall = Tile("DiningArena") with {Footprint=new(759,667,161,207)};
             var under = nextDoor with {Grid=new(839,787)};
-            check(oriath.Next(here,[siroHall],[siro,under])=="e:71" && oriath.Next(here,[siroHall],[siro with {HpCur=0},under])=="e:64",
-                "V Oriath Siro then Undercroft");
+            var dormantSiro = siro with { CanTarget=false };
+            check(oriath.Next(here,[siroHall],[dormantSiro,Dot("KeySocket4",73) with {CanTarget=true}])=="e:73" &&
+                oriath.ObjectiveKey=="placeBusts","V dormant Siro keeps the plinth objective");
+            check(oriath.Next(here,[siroHall],[dormantSiro,siro,under])=="e:71" && oriath.ObjectiveKey=="fightSiro" &&
+                oriath.Next(here,[siroHall],[siro with {HpCur=0},under])=="e:64",
+                "V targetable Siro at full life starts the fight objective before damage, then leads to Undercroft");
             oriath.Enter("G5_13",9);
             oriath.ObserveQuestStep(siege,"Enter the Procession Hall");
             check(oriath.Next(here,[],[nextDoor,Dot("AreaTransition_Arena",72)])=="e:64","V Oriath Procession Hall exit");
