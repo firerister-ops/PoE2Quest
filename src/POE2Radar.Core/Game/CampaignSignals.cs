@@ -53,6 +53,7 @@ public sealed partial class CampaignGuide
         },
         ["G4_5_1"] = new() { ["PrisonKey"] = "ключ от часовни" },
         ["G5_8_2"] = new() { ["SpiritDraught3"] = "череп · +40 духа" },
+        ["G5_11"] = new() { ["DominusBust1"] = "бюст", ["DominusBust2"] = "бюст", ["DominusBust3"] = "бюст", ["DominusBust4"] = "бюст" },
         ["G5_6"] = new() { ["CyclopsBossDrop"] = "Веронику" },
         ["G5_4"] = new() { ["DwarvenPipeBossSkillBook"] = "книгу Армандо · +2" }
     };
@@ -64,17 +65,20 @@ public sealed partial class CampaignGuide
 
     // Re-evaluate visible drops and moving bosses on every frame. In particular,
     // a ground item's position must never enter the fixed-object cache.
-    private Goal? VisibleGoal(Vec player, IReadOnlyList<Dot> entities)
+    private Goal? VisibleGoal(Vec player, IReadOnlyList<Dot> entities, IReadOnlyList<Mark>? marks = null)
     {
         if (_drops != null)
         {
             Goal? drop = null;
             float best = float.PositiveInfinity;
+            var estateStairs = _area == "G5_11" && marks != null ? EstateStairs(marks) : null;
             foreach (var e in entities)
             {
                 if (e.Grid == Vec.Zero || !IsCampaignItem(e.Metadata)) continue;
                 var item = Path.GetFileName(e.Metadata);
                 if (!_drops.TryGetValue(item, out var label) || _held.Contains(item) || CoveredByPassive(item)) continue;
+                if (estateStairs is { } stairs && OnUpperEstateFloor(player, stairs) != OnUpperEstateFloor(e.Grid, stairs))
+                    continue;
                 // Spare cores must never displace a socket, boss, exit or reward.
                 if (item.StartsWith("VaalKeyGem", StringComparison.Ordinal)) continue;
                 if (item is "QuadrillaSkillBook" or "SpiritDraught2" && Known(item)) continue;

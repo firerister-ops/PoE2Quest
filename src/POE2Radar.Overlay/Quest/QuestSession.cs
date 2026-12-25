@@ -172,6 +172,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                         "G4_10" => DigsiteArena(marks, terrain, grid),
                         "G3_6_1" => marks.Where(m => !CampaignGuide.SearchTile(m)).ToArray(),
                         "G4_4_2" => marks.Where(m => m.Name != "Sinkhole_Quarter_BridgeDown_01").ToArray(),
+                        "G5_11" => marks.Where(m => !CampaignGuide.EstateSearchTile(m.Name)).ToArray(),
                         "G5_1" => marks.Where(m => m.Name != "Town_Exit_Lower_02").Select(m => m.Name switch
                         {
                             "Boss_Arena_01" => m with { CuratedName = "Одиг" },

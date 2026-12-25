@@ -11,10 +11,58 @@ public sealed partial class CampaignGuide
     private sealed record OriathPin(string Area, string Tile, int W, int H, int X, int Y, string? Door = null);
     private const string AnimatedGate = "AreaTransition_Animate";
     private const string ToggleGate = "AreaTransition_Animate_Toggleable";
-    private static readonly (string Key, string Actor, Vec Grid)[] UpperEstateBusts =
-        [("bust1", "KeyBustDispenser1", new(360, 1829)), ("bust2", "KeyBustDispenser2", new(1355, 1599))];
-    private static readonly (string Key, string Actor, Vec Grid)[] LowerEstateBusts =
-        [("bust3", "KeyBustDispenser3", new(394, 793)), ("bust4", "KeyBustDispenser4", new(1309, 486))];
+    private static readonly string[] EstateSearchTiles =
+    [
+        "ThinWall_Door_01", "ThinWall_Door_02", "ThinWall_Door_Empty_01", "UnderBalcony_St_02",
+        "ThickWall_StAltar_01", "ThickWall_StShrine_01", "ThickWall_StBookshelf_01"
+    ];
+
+    public static bool EstateSearchTile(string name) => EstateSearchTiles.Contains(name);
+
+    private static (Mark Lower, Mark Upper)? EstateStairs(IReadOnlyList<Mark> marks) =>
+        UniqueTile(marks, "GrandStaircase_Lower_01") is { } lower &&
+        UniqueTile(marks, "GrandStaircase_Upper_01") is { } upper &&
+        Vec.DistanceSquared(lower.Center, upper.Center) > 92 * 92 ? (lower, upper) : null;
+
+    private static bool OnUpperEstateFloor(Vec point, (Mark Lower, Mark Upper) stairs) =>
+        Vec.Dot(point - (stairs.Lower.Center + stairs.Upper.Center) / 2, stairs.Upper.Center - stairs.Lower.Center) > 0;
+
+    private CampaignSearchArea[] EstateBustSearch(Vec player, IReadOnlyList<Mark> marks)
+    {
+        const string label = "Ищите бюст";
+        const float padding = 4 * 23;
+        var checkpoints = _anchors.Values.Where(a => a.Name == "Checkpoint_DominusBusts" &&
+            !_rules.Any(r => r.Match.StartsWith("KeyBustDispenser", StringComparison.Ordinal) && Known(r.Key) &&
+                _anchors.Values.Any(b => b.Name == r.Match && Vec.DistanceSquared(a.Grid, b.Grid) <= 46 * 46)))
+            .Select(a => a.Grid).Distinct().ToArray();
+        if (EstateStairs(marks) is not { } stairs)
+            return checkpoints.Select(p => new CampaignSearchArea(p, padding, label)).ToArray();
+
+        var (lower, upper) = stairs;
+        var axis = Vec.Normalize(upper.Center - lower.Center);
+        var side = new Vec(-axis.Y, axis.X);
+        bool upperFloor = OnUpperEstateFloor(player, stairs);
+        var floor = upperFloor ? upper.Center : lower.Center;
+        bool OnFloor(Vec p) => OnUpperEstateFloor(p, stairs) == upperFloor;
+        var candidates = marks.Where(m => EstateSearchTile(m.Name))
+            .Select(m => m.Center + new Vec(11.5f)).Where(OnFloor).ToArray();
+        var areas = new List<CampaignSearchArea>();
+        foreach (int sign in new[] { -1, 1 })
+        {
+            bool InWing(Vec p) => sign * Vec.Dot(p - floor, side) > 0;
+            var observed = checkpoints.Where(p => OnFloor(p) && InWing(p)).ToArray();
+            if (observed.Length > 0)
+            {
+                areas.AddRange(observed.Select(p => new CampaignSearchArea(p, padding, label)));
+                continue;
+            }
+            var wing = candidates.Where(p => InWing(p) && MathF.Abs(Vec.Dot(p - floor, side)) > 2 * 23).ToArray();
+            if (wing.Length == 0) continue;
+            var center = (wing.Aggregate(Vec.Min) + wing.Aggregate(Vec.Max)) / 2;
+            areas.Add(new(center, wing.Max(p => Vec.Distance(center, p)) + padding, label));
+        }
+        return areas.ToArray();
+    }
     private static readonly Dictionary<string, OriathPin> OriathPoints = new()
     {
         ["slums"] = new("G5_town","Town_GateHouse_Upper_Right_01",414,552,285,384,AnimatedGate),
@@ -30,6 +78,8 @@ public sealed partial class CampaignGuide
         ["estatesGate"] = new("G5_10","metatile_03",345,138,197,-50),
         ["templar"] = new("G5_10","EstatesDominusEntrance_01",345,345,279,172,AnimatedGate),
         ["estateElwynian"] = new("G5_11","GrandStaircase_Lower_01",161,69,57,-8),
+        ["local/upstairs"] = new("G5_11","GrandStaircase_Lower_01",161,69,80,14,AnimatedGate),
+        ["local/downstairs"] = new("G5_11","GrandStaircase_Upper_01",161,69,80,45,AnimatedGate),
         ["meetDining"] = new("G5_11","DiningArena",161,207,58,80),
         ["fightSiro"] = new("G5_11","DiningArena",161,207,79,55),
         ["undercroft"] = new("G5_11","DiningArena",161,207,80,120,AnimatedGate),

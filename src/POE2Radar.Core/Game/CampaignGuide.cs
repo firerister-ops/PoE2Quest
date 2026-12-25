@@ -679,7 +679,7 @@ public sealed partial class CampaignGuide
             _current = null;
         }
         if (_current?.Rule.Stage == TravelStage && _area != "G4_4_2") _current = null;
-        var visibleGoal = VisibleGoal(player, entities);
+        var visibleGoal = VisibleGoal(player, entities, marks);
         if (_area == "G4_4_2")
         {
             visibleGoal = TotemGoal(player, marks, visibleGoal);
@@ -841,6 +841,10 @@ public sealed partial class CampaignGuide
                              IReadOnlyList<Poe2Live.EntityDot> entities)
     {
         if (_rules.Length == 0) return null;
+        var estateStairs = _area == "G5_11" && _step?.Key == "searchBusts" ? EstateStairs(marks) : null;
+        bool BustOnOtherFloor(Rule rule, Vec target) =>
+            estateStairs is { } stairs && rule.Key is "bust1" or "bust2" or "bust3" or "bust4" &&
+            OnUpperEstateFloor(player, stairs) != OnUpperEstateFloor(target, stairs);
         // Keep the altar location while the inventory is catching up. Walking away
         // still allows the onward exit without a confirmed sacrifice.
         if (_current is { Rule.Key: "dagger" } dagger && Known("SacrificialHeart") &&
@@ -908,7 +912,8 @@ public sealed partial class CampaignGuide
         if (searchingLetter && _current?.Rule.Key == "mourning") _current = null;
 
         // Keep a selected leg stable across ticks unless stronger evidence arrives.
-        if (_current is { } selected && (Done(selected.Rule) || !selected.Rule.Needs.All(Eligible)))
+        if (_current is { } selected && (Done(selected.Rule) || !selected.Rule.Needs.All(Eligible) ||
+            BustOnOtherFloor(selected.Rule, selected.Grid)))
             _current = null;
         if (_current != null && (_current.Rule.Hint == null || _current.Rule.Key == "halls") && entities.Count != 0 &&
             _rules.Any(r => r.Hint != null && r.Selector == "entity" && !Done(r)
@@ -988,7 +993,7 @@ public sealed partial class CampaignGuide
             {
                 foreach (var e in entities)
                 {
-                    if (!Matches(r,e)) continue;
+                    if (!Matches(r,e) || BustOnOtherFloor(r, e.Grid)) continue;
                     _choices.Add(new(r, "e:" + e.Id, e.Grid, e.Id));
                 }
             }

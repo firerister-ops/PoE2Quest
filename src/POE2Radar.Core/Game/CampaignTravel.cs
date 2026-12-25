@@ -88,7 +88,10 @@ public sealed partial class CampaignGuide
             case "G3_4": _tileNames.Add("Machinarium_Entrance_01"); break;
             case "G3_2_2": _tileNames.UnionWith(["EntranceBog_02", "WaterWays_to_CarverBog"]); break;
             case "G3_5": _tileNames.UnionWith(["ChimeralJungle_to_ChaosTemple", "JungleWall_Cv_01"]); break;
-            case "G5_11": _tileNames.UnionWith(["GrandStaircase_Lower_01", "GrandStaircase_Upper_01"]); break;
+            case "G5_11":
+                _tileNames.UnionWith(["GrandStaircase_Lower_01", "GrandStaircase_Upper_01"]);
+                _tileNames.UnionWith(EstateSearchTiles);
+                break;
             case "G5_4": _tileNames.Add("Den_PleasureDaddy_02"); break;
             case "G5_8_2": _tileNames.Add("BlightCore01"); break;
             case "G6_town": _tileNames.Add("G6_Town_Main_01"); break;
@@ -591,6 +594,26 @@ public sealed partial class CampaignGuide
             case "G5_8_2" when !Known("blight") && !Known("SpiritDraught3") && !_legs.Contains("local/bossDown"):
                 return Mark("BlightCore01", "blightCore", "Сердце склепа → босс");
             case "G5_11":
+                if (_step?.Key == "searchBusts")
+                {
+                    // Count pickups from the quest inventory. Opening a display or reaching a checkpoint is not a pickup.
+                    bool upperPair = _items.Contains("DominusBust1") && _items.Contains("DominusBust2");
+                    bool lowerPair = _items.Contains("DominusBust3") && _items.Contains("DominusBust4");
+                    if (EstateStairs(marks) is { } estate)
+                    {
+                        bool upstairs = OnUpperEstateFloor(player, estate);
+                        if (upstairs) _legs.Add("estate/upperVisited");
+                        if (upstairs && upperPair && !lowerPair &&
+                            OriathPoint("local/downstairs", "Спуститесь по центральной лестнице за бюстами", marks) is { } down)
+                            return down;
+                        if (!upstairs && !upperPair && (lowerPair || !_legs.Contains("estate/upperVisited")) &&
+                            OriathPoint("local/upstairs", "Поднимитесь по центральной лестнице за бюстами", marks) is { } up)
+                            return up;
+                    }
+                    if (!(upperPair && lowerPair))
+                        SearchAreas = EstateBustSearch(player, marks);
+                    return null;
+                }
                 // The recording crosses levels via two separate transitions.
                 // Use a nearby observed transition at the grand staircase during a floor change.
                 if (Tile("GrandStaircase_Lower_01") is { } lower && Tile("GrandStaircase_Upper_01") is { } upper)
@@ -611,17 +634,6 @@ public sealed partial class CampaignGuide
                     if (_anchors.Values.Any(a => a.Name.StartsWith("KeyBustDispenser", StringComparison.Ordinal) &&
                         Vec.Distance(a.Grid, cp.Grid) <= 46)) continue;
                     if (Point(cp, "local/bust/" + cp.Id, "Контрольная точка у бюста", Near) is { } leg) return leg;
-                }
-                // In the recorded layout the busts can be outside entity range immediately after the stairs.
-                if (_step?.Key == "searchBusts" &&
-                    Tile("GrandStaircase_Lower_01")?.Footprint is { Left: 759, Top: 414, Width: 161, Height: 69 } &&
-                    Tile("GrandStaircase_Upper_01")?.Footprint is { Left: 759, Top: 1518, Width: 161, Height: 69 })
-                {
-                    var busts = player.Y > 1000 ? UpperEstateBusts : LowerEstateBusts;
-                    var next = busts.Where(b => !Known(b.Key)).OrderBy(b => Vec.DistanceSquared(player, b.Grid)).FirstOrDefault();
-                    if (next.Key != null)
-                        return new(new(_area, _area, TravelStage, [], next.Key, "entity", next.Actor, "Найдите бюст"),
-                            "oriath/" + next.Key, next.Grid);
                 }
                 return null;
             case "G5_town":

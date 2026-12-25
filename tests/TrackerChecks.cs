@@ -919,12 +919,16 @@ internal static class TrackerChecks
             vial = Load("Q130", "G5_town", 3);
             vial.Next(here, [], []);
             check(vial.ObjectiveKey == "drinkVial", "Q130 restart before drinking");
-            vial.ObserveQuestStep(supply, "Quest Complete");
+            vial.ObserveItems(["WaterWheelVial"]);
+            check(vial.Next(here, [], []) == null && vial.ObjectiveKey == "drinkVial", "Q130 held vial still needs use");
+            vial.ObserveItems([]);
+            check(vial.Next(here, [], []) == null && vial.ObjectiveKey == "drinkVial", "Q130 empty inventory cannot grant the life passive");
+            vial.ObserveCampaignRewards(passives.ToDictionary(x => x.Key, x => x.Key == 48343 || x.Value));
             vial = Load("Q130", "G5_town", 4);
             vial.ObserveQuestStep(supply, "Drink the Mysterious Vial");
             vial.Next(here, [], []);
             check(vial.ObjectiveKey is not ("drinkVial" or "vial") && vial.ObjectiveText?.Contains("флакон") != true,
-                "Q130 completion retires reminder even on stale drink text");
+                "Q130 active life passive retires stale drink text after restart");
             const string blighted="The Blighted", speak="Speak to Elwynian";
             var crypt=Load("skull","G5_8_2");
             var core=Tile("BlightCore01");
@@ -986,12 +990,25 @@ internal static class TrackerChecks
             dining.ObserveQuestStep(siege, "Search the Estate for Busts (0/4)");
             var estateStairs = new[] {
                 Tile("GrandStaircase_Lower_01") with { Center=new(840,448), Footprint=new(759,414,161,69) },
-                Tile("GrandStaircase_Upper_01") with { Center=new(840,1552), Footprint=new(759,1518,161,69) }
+                Tile("GrandStaircase_Upper_01") with { Center=new(840,1552), Footprint=new(759,1518,161,69) },
+                Tile("ThinWall_Door_01") with { Center=new(370,1630) },
+                Tile("ThickWall_StBookshelf_01") with { Center=new(1220,1730) },
+                Tile("ThinWall_Door_02") with { Center=new(420,640) }
             };
-            check(dining.Next(new V(849,1604), estateStairs, []) == "oriath/bust2",
-                "V counted bust search follows the upper floor while bust entities are out of range");
-            check(dining.Next(here, [], [Dot("KeyBustDispenser1", 19)]) == "e:19",
-                "V counted bust search leaves Elwynian and routes to the bust");
+            var topFloor = new V(849,1604);
+            var otherFloorBust = Dot("KeyBustDispenser4", 40) with { Grid = new(1301, 756) };
+            check(dining.Next(topFloor, estateStairs, [otherFloorBust]) == null && dining.SearchAreas.Count == 2 &&
+                dining.SearchAreas.All(s => s.Center.Y > 1000),
+                "V bust search ignores a loaded bust on the other floor and marks the current floor");
+            var actualBust = Dot("KeyBustDispenser1", 19) with { Grid = new(1270, 1700) };
+            check(dining.Next(topFloor, estateStairs, [otherFloorBust, actualBust]) == "e:19" &&
+                dining.StaticTarget("e:19") == actualBust.Grid && dining.SearchAreas.Count == 0,
+                "V counted bust search routes to the observed bust on the current floor");
+            dining.ObserveItems(["DominusBust1", "DominusBust2"]);
+            check(dining.Next(topFloor, estateStairs, [otherFloorBust]) == "oriath/local/downstairs" &&
+                dining.StaticTarget("oriath/local/downstairs") == new V(839.5f,1563.5f) &&
+                dining.Next(new V(840,448), estateStairs, [otherFloorBust]) == "e:40",
+                "V two inventory busts route to the central stairs and then to a bust downstairs");
             dining.ObserveQuestStep("Осада Ориата", "Поместите бюсты на постаменты");
             var socket = Dot("KeySocket2") with {CanTarget=true};
             check(dining.Next(here, [Tile("DiningArena")], [Dot("KeyBustDispenser1"), socket with {Id=8}]) == "e:8",
