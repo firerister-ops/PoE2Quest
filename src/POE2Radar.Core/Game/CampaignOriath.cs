@@ -182,8 +182,14 @@ public sealed partial class CampaignGuide
 
     private Goal? OriathStage(Step s, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
     {
-        if (s.Key == "cradleArena" && UniqueTile(marks,"Cradle_boss_lower_01")?.Footprint is { } lower && lower.Contains(player))
-            return OriathPoint("reachSarcophagus",s.Hint,marks);
+        if (s.Key is "cradleArena" or "ceremony" or "reachSarcophagus" or "essie" &&
+            UniqueTile(marks,"Cradle_boss_lower_01")?.Footprint is { } lower)
+        {
+            if (!lower.Contains(player))
+                return OriathPoint("cradleArena", "Спуститесь в зал церемонии", marks);
+            if (s.Key == "cradleArena")
+                return OriathPoint("reachSarcophagus", "Подойдите к саркофагу", marks);
+        }
         if (s.Key == "takeVeronica") return VisibleGoal(player,entities);
         if (s.Key == "openSeaGate")
             foreach (var e in entities)

@@ -203,6 +203,16 @@ internal static class TrackerChecks
                 oriath.Next(here,[siroHall],[siro with {HpCur=0},under])=="e:64",
                 "V targetable Siro at full life starts the fight objective before damage, then leads to Undercroft");
             oriath.Enter("G5_13",9);
+            oriath.ObserveQuestStep(siege,"Witness the Choosing Ceremony");
+            var cradleFloors = new[] {
+                Tile("Cradle_boss_upper_01") with { Footprint = new(1288,598,345,506) },
+                Tile("Cradle_boss_lower_01") with { Footprint = new(2116,1702,345,506) }
+            };
+            var ceremonyDescent = Dot("AreaTransition_Arena",72) with { Grid = new(1483.5f,913.5f) };
+            check(oriath.Next(new V(1480,885),cradleFloors,[ceremonyDescent])=="e:72" &&
+                oriath.ObjectiveText=="Спуститесь в зал церемонии" &&
+                oriath.Next(new V(2313,2075),cradleFloors,[])==null && oriath.ObjectiveKey=="ceremony",
+                "V ceremony still routes to the descent on the upper floor and waits only downstairs");
             oriath.ObserveQuestStep(siege,"Enter the Procession Hall");
             check(oriath.Next(here,[],[nextDoor,Dot("AreaTransition_Arena",72)])=="e:64","V Oriath Procession Hall exit");
             oriath.Enter("G5_14",10);

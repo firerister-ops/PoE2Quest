@@ -639,7 +639,8 @@ public sealed partial class CampaignGuide
             _current = StageGoal(stage, player, marks, entities);
             _pendingTransition = null;
             _nearby = null;
-            ObjectiveText = stage.Key == "freeRisu" ? _current?.Rule.Hint ?? stage.Hint : stage.Hint;
+            ObjectiveText = stage.Key is "freeRisu" or "cradleArena" or "ceremony" or "reachSarcophagus" or "essie"
+                ? _current?.Rule.Hint ?? stage.Hint : stage.Hint;
             SaveProgress();
             return _current?.Id;
         }
