@@ -663,11 +663,12 @@ static void TravelChecks()
     Check(g.Next(start,[Tile("KalguurShip_Town_01_ghost",1000)],[])=="e:10",
         "IV: ship cannot displace Tujen during an observation gap");
     var portal = Npc("MultiplexPortal",11,100);
-    g.Enter("G5_13",7);
+    g.Enter("G5_15",7);
     g.Enter("G5_town",8);
-    g.Next(portal.Grid,[],[portal]);
-    Check(g.Next(new(300,100),[],[])=="e:11" && g.ObjectiveText!.Contains("+5% HP"),
-        "V: return portal keeps life reminder on partial history");
+    Check(g.Next(portal.Grid,[],[portal])==null && g.ObjectiveText==null,
+        "V: portal arrival does not suggest unfinished detours");
+    Check(g.Next(new(300,100),[],[])=="e:11" && g.ObjectiveText=="Вернитесь через портал → Noble Terraces",
+        "V: return portal caption only names the destination");
     g.Enter("G6_6_1",9);
     g.Enter("G6_town",10);
     Check(g.Next(portal.Grid,[],[portal,Npc("Waypoint",12,400)])==null &&

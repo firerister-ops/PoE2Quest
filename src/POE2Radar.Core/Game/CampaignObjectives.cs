@@ -374,6 +374,7 @@ public sealed partial class CampaignGuide
 
     private string? Hideaway()
     {
+        if (ResumeFromTown && _legs.Contains("viaPortal")) return null;
         // A recording may start beyond the missing Cisterns and Grand Arena segment.
         // Remind on a natural return, without claiming either reward or targeting an NPC.
         bool late = _visited.Overlaps(["G5_7", "G5_8_1", "G5_8_2", "G5_9", "G5_10", "G5_11",

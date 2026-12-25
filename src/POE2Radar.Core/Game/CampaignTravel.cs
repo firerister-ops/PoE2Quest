@@ -254,7 +254,7 @@ public sealed partial class CampaignGuide
             if (portal is not { } p) return null;
             if (Vec.Distance(player, p.Grid) > 23) _legs.Add("returning");
             return _legs.Contains("returning")
-                ? Point(p, "returnPortal", "Проверить портал → " + destination) : null;
+                ? Point(p, "returnPortal", (_area == "G5_town" ? "Вернитесь через портал → " : "Проверить портал → ") + destination) : null;
         }
 
         Goal? SouthExit(string tile)
@@ -310,21 +310,18 @@ public sealed partial class CampaignGuide
         if (ResumeFromTown && _step?.Key is not ("toMawdun" or "toHalani" or "townRisu" or "townAsala" or "toTraitor" or "exitTraitor" or "toDeshar" or "toDreadnought" or "toArastas" or "toNgakanu" or "toOriath"))
         {
             var destination = ReturnWaypoint(_origin);
-            var reminder = _area == "G5_town" ? Hideaway() : null;
-            var prefix = reminder == null ? "" : reminder + " · ";
             // A return portal goes straight to the departure position. A waypoint
             // in that same zone is the shortest alternative by zone transitions.
             if (_legs.Contains("viaPortal") && Find("MultiplexPortal") != null)
             {
-                var back = Portal(destination ?? _origin);
-                return back == null ? null : back with { Rule = back.Rule with { Hint = prefix + back.Rule.Hint } };
+                return Portal(destination ?? _origin);
             }
             if (destination != null)
             {
                 var waypoint = Find("Waypoint") ?? (_origin is "G3_14" or "G3_16" or "G3_17"
                     ? Find("WaypointTimePast") ?? Find("WaypointTimePresent")
                     : Find("WaypointTimePresent") ?? Find("WaypointTimePast"));
-                return Point(waypoint, "resumeWaypoint", prefix + "Путевая точка → " + destination);
+                return Point(waypoint, "resumeWaypoint", "Путевая точка → " + destination);
             }
         }
 
@@ -639,11 +636,7 @@ public sealed partial class CampaignGuide
             case "G5_town":
                 // Reward legs have priority in NextGoal, and still require their own evidence.
                 if (_origin is "G5_13" or "G5_16")
-                {
-                    var back = Portal(_origin == "G5_13" ? "Колыбель девяти" : "площадь Спасителя");
-                    return back == null || Hideaway() is not { } reminder ? back
-                        : back with { Rule = back.Rule with { Hint = reminder + " · " + back.Rule.Hint } };
-                }
+                    return Portal(_origin == "G5_13" ? "Колыбель Девяти" : "Сквер Спасителя");
                 return _origin == "G5_8_2" && Known("G5_8_1") ? Point(Find("Waypoint"), "tombsWaypoint") : null;
             case "G6_town":
                 if (Known("G6_6_1"))
