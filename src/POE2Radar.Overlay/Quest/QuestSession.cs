@@ -1,6 +1,8 @@
 using POE2Radar.Core;
 using POE2Radar.Core.Game;
 using CheckpointShortcut = POE2Radar.Core.Pathfinding.CheckpointShortcut;
+using JourneyOptions = POE2Radar.Core.Pathfinding.JourneyOptions;
+using JourneyLeg = POE2Radar.Core.Pathfinding.JourneyLeg;
 using POE2Radar.Overlay.Native;
 using POE2Radar.Overlay.Navigation;
 using Vec = System.Numerics.Vector2;
@@ -90,6 +92,8 @@ internal sealed class QuestSession(string config) : IQuestSession
             OverlayNative.IsForeground(hwnd) && Input.SendInputNative.TryTap(key));
         (nint Address, uint Hash, string Code, string Character, string League) zone = default;
         Poe2Live.TerrainData? terrain = null;
+        long loadingSince = 0;
+        float loadSeconds = 4;
         IReadOnlyList<Poe2Live.Landmark>? previousMarks = null;
         IReadOnlyList<Poe2Live.Landmark> displayMarks = [];
         var bell = new LighthouseBell();
@@ -120,6 +124,7 @@ internal sealed class QuestSession(string config) : IQuestSession
             }
             else if (!live.TryResolve(out var state, out var area, out var player) || !live.IsActiveGame(state))
             {
+                if (loadingSince == 0 && lastPlayer != 0) loadingSince = Environment.TickCount64;
                 lastPlayer = 0;
                 log.Route("unavailable", "loading");
                 grants.Reset(guide);
@@ -139,6 +144,12 @@ internal sealed class QuestSession(string config) : IQuestSession
                 var league = live.LeagueName(area);
                 var identity = (area, hash, code, character, league);
                 var changed = identity != zone;
+                if (loadingSince != 0)
+                {
+                    float elapsed = (Environment.TickCount64 - loadingSince) / 1000f;
+                    if (changed && elapsed is >= 0.5f and <= 30f) loadSeconds = loadSeconds * .75f + elapsed * .25f;
+                    loadingSince = 0;
+                }
                 if (changed)
                 {
                     zone = identity;
@@ -278,19 +289,35 @@ internal sealed class QuestSession(string config) : IQuestSession
                     if (end != null) goal = goal with { Grid = end.Value };
                     else bridgeRefreshAt = long.MaxValue;
                 }
-                log.Goal(manual != null ? "manual" : automatic ? guide.ObjectiveKey : null);
+                var journey = automatic && settings.Route && goal != null
+                    ? guide.Journey(false, loadSeconds) : null;
+                if (journey is { } possible && live.CanCreateTownPortal(state))
+                    journey = possible with { PortalAvailable = true };
                 var points = route.Advance(grid, settings.Route ? goal : null, terrain,
-                    automatic ? guide.Checkpoints : null);
+                    automatic ? guide.Checkpoints : null, journey);
+                bool viaTown = route.Leg == JourneyLeg.TownPortal;
+                bool viaWaypoint = route.Leg == JourneyLeg.Waypoint;
+                var journeyCue = journey is { } chosen
+                    ? viaTown ? new CampaignCue(null, "Через портал к путевой точке → " + chosen.Name)
+                    : viaWaypoint ? new CampaignCue(chosen.Destination, "Сюда · " + chosen.Name) : (CampaignCue?)null
+                    : null;
+                if (journey == null || route.State != "planning")
+                    guide.ObserveJourneyChoice(viaTown ? journey?.Destination : null);
+                var journeyTitle = viaTown ? journeyCue?.Label : viaWaypoint ? "Путевая точка → " + journey?.Name : null;
+                var objectiveKey = viaTown ? "journeyPortal" : viaWaypoint ? "journeyWaypoint" :
+                    automatic ? guide.ObjectiveKey : null;
+                log.Goal(manual != null ? "manual" : objectiveKey);
                 var shortcut = route.Shortcut;
                 var routeGoal = shortcut is { } warp
                     ? new Objective("checkpoint:" + warp.From.Id, "Чекпоинт", new(warp.From.ApproachX, warp.From.ApproachY))
-                    : goal;
+                    : viaWaypoint && journey?.Waypoint is { } local ? new Objective("journeyWaypoint", "Путевая точка", new(local.x, local.y))
+                    : viaTown ? null : goal;
                 var checkpointHint = shortcut is { } warpStep
                     ? (Vec.DistanceSquared(grid, new(warpStep.From.X, warpStep.From.Y)) <= 23 * 23
                         ? "Откройте чекпоинт · " : "Через чекпоинт · ")
                     : null;
                 Publish(new QuestView(character.Length == 0 ? "—" : character, live.AreaName(area),
-                    checkpointHint + (shipReturn?.Label ?? (automatic ? guide.ObjectiveText : null) ?? goal?.Label ?? "—"), choices));
+                    checkpointHint + (shipReturn?.Label ?? journeyTitle ?? (automatic ? guide.ObjectiveText : null) ?? goal?.Label ?? "—"), choices));
                 var stateCode = !settings.Route ? "line-disabled" :
                     manual == null && !settings.Quests ? "quests-disabled" :
                     manual == null && !identified ? "identity-unavailable" :
@@ -311,11 +338,11 @@ internal sealed class QuestSession(string config) : IQuestSession
                     var map = covered ? default : live.ReadMap(state, area);
                     if (!covered && !map.IsVisible && points.Count != 0)
                         map = map with { Corner = live.ReadCornerMap(window.Width, window.Height) };
-                    var compassTarget = settings.Route && settings.Navigation == NavigationMode.Compass && grid != Vec.Zero
-                        ? shortcut is { } jump ? new Vec(jump.From.X, jump.From.Y) : compassGoal?.Grid
+                    var compassTarget = settings.Route && settings.Navigation == NavigationMode.Compass && grid != Vec.Zero && !viaTown
+                        ? shortcut is { } jump ? new Vec(jump.From.X, jump.From.Y) : viaWaypoint ? routeGoal?.Grid : compassGoal?.Grid
                         : null;
                     var world = !covered && !map.IsVisible && (points.Count != 0 || compassTarget != null);
-                    var cue = automatic && settings.Route ? guide.TravelCue() : null;
+                    var cue = automatic && settings.Route ? journeyCue ?? guide.TravelCue() : null;
                     var highlight = automatic && settings.Route && guide.IsCampaign
                         ? live.ReadTravelHighlight(state, cue.GetValueOrDefault(), window.Width, window.Height, guide) : null;
                     if (shipReturn != null)
@@ -325,7 +352,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                     }
                     var (caption, portal) = PortalCaption(cue, highlight);
                     var camera = world ? live.CameraMatrix(state) : null;
-                    var objective = shipReturn?.Label ?? (automatic ? guide.ObjectiveText ?? cue?.Label ?? goal?.Label ?? "—" : goal?.Label);
+                    var objective = shipReturn?.Label ?? journeyTitle ?? (automatic ? guide.ObjectiveText ?? cue?.Label ?? goal?.Label ?? "—" : goal?.Label);
                     if (objective != null) objective = checkpointHint + objective;
                     var hint = caption ?? (automatic && settings.Route ? guide.SearchHint : null);
                     var itemHint = automatic ? guide.ItemHint : null;
@@ -335,7 +362,7 @@ internal sealed class QuestSession(string config) : IQuestSession
                         settings.Tiles ? displayMarks : [], points, world ? live.PlayerWorld(player) : null,
                         camera, highlight, hint, objective, barTop, shortcut,
                         itemHint, automatic ? guide.SearchAreas : null,
-                        settings.Navigation, settings.NavigationSize, shipReturn != null ? "ship" : automatic ? guide.ObjectiveKey : null, compassTarget,
+                        settings.Navigation, settings.NavigationSize, shipReturn != null ? "ship" : objectiveKey, compassTarget,
                         automatic && (code.StartsWith("G5_", StringComparison.Ordinal) || guide.ObjectiveKey == "tribe")
                             ? compassGoal?.Grid : null);
                     var view = covered ? "screen" : map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
@@ -558,6 +585,10 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
     private int _revision;
     private Vec _previousPlayer;
     public CheckpointShortcut? Shortcut { get; private set; }
+    public JourneyLeg Leg { get; private set; }
+    private JourneyOptions? _journey;
+    private Poe2Live.TerrainData? _journeyTerrain;
+    private Vec _portalPlanFrom;
     private bool _canRefreshTerrain;
     private long _chambersRetryAt;
     private Vec _chambersRetryPosition;
@@ -602,6 +633,9 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
         _target = null;
         _previousPlayer = Vec.Zero;
         Shortcut = null;
+        Leg = JourneyLeg.Direct;
+        _journey = null;
+        _journeyTerrain = null;
         _revision++;
         _noPathReason = null;
         _result = "planning";
@@ -610,17 +644,19 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
     }
 
     public IReadOnlyList<(int x, int y)> Advance(Vec player, Objective? goal, Poe2Live.TerrainData? terrain,
-        IReadOnlyList<CampaignCheckpoint>? checkpoints = null)
+        IReadOnlyList<CampaignCheckpoint>? checkpoints = null, JourneyOptions? journey = null)
     {
         // A warp can keep the quest, instance and even the loaded player object.
         var arrival = Shortcut is { } active ? new Vec(active.To.ApproachX, active.To.ApproachY) : (Vec?)null;
         bool reachedArrival = arrival is { } point && Vec.DistanceSquared(player, point) <= 23 * 23 &&
             Vec.DistanceSquared(_previousPlayer, point) > 23 * 23;
-        if (_target != goal?.Id || reachedArrival ||
+        if (_target != goal?.Id || _journey != journey || journey != null && !ReferenceEquals(_journeyTerrain, terrain) || reachedArrival ||
             _previousPlayer != Vec.Zero && Vec.DistanceSquared(player, _previousPlayer) > 96 * 96)
         {
             Reset();
             _target = goal?.Id;
+            _journey = journey;
+            _journeyTerrain = terrain;
         }
         _previousPlayer = player;
         if (goal is null || terrain is null || player == Vec.Zero)
@@ -636,17 +672,21 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
                 {
                     _noPathReason = result.NoPathReason;
                     Shortcut = result.Shortcut;
+                    Leg = result.Leg;
                     if (result.Failure != null) log?.Error("planner", result.Failure);
                     _result = result.Failure != null ? "planner-error" :
-                        result.Waypoints.Count == 0 ? "no-path" : "ready";
+                        Leg == JourneyLeg.TownPortal ? "portal-transfer" : result.Waypoints.Count == 0 ? "no-path" : "ready";
                     _tracker.ApplyResult(result.Waypoints, new Vec(result.Goal.x, result.Goal.y));
                 }
         var cells = new POE2Radar.Core.Pathfinding.TerrainCellReader(terrain);
         _tracker.Maintain(player, cells);
-        Vec leg = Shortcut is { } warp ? new(warp.From.ApproachX, warp.From.ApproachY) : goal.Grid;
-        if (!_tracker.ReplanInFlight && _tracker.ShouldReplan(player, leg))
+        Vec leg = Shortcut is { } warp ? new(warp.From.ApproachX, warp.From.ApproachY)
+            : Leg == JourneyLeg.Waypoint && journey?.Waypoint is { } wp ? new(wp.x,wp.y) : goal.Grid;
+        if (!_tracker.ReplanInFlight && (Leg != JourneyLeg.TownPortal || Vec.DistanceSquared(player, _portalPlanFrom) > 23 * 23) &&
+            _tracker.ShouldReplan(player, leg))
         {
             _tracker.MarkReplanRequested(player);
+            _portalPlanFrom = player;
             // Only approximate landmark centres get a wider search. Preserve
             // precise entity, river, prison door and corrected bell positions.
             int radius = 0;
@@ -657,7 +697,7 @@ internal sealed class QuestRoute(QuestDiagnostics? log = null) : IDisposable
                 if (tile.Name == "TwilightExit_03") radius = Math.Max(radius, 138);
             }
             _planner.Enqueue(new(request, terrain, ((int)player.X, (int)player.Y), ((int)goal.Grid.X, (int)goal.Grid.Y),
-                checkpoints, goal.Tile?.Name == "PrisonerArena01", radius));
+                checkpoints, goal.Tile?.Name == "PrisonerArena01", radius, journey));
         }
         var points = _tracker.CurrentPoints;
         // Maintain discards a nonempty route if the next segment crosses a wall.

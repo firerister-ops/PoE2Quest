@@ -29,12 +29,15 @@ public sealed partial class CampaignGuide
     private Goal? ArenaOnwardGoal(Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities, Poe2Live.TerrainData? terrain)
     {
         var onward = ArenaOnwardWaypoint();
-        var goal = onward != null
-            ? OriathPoint("arenaOnwardWaypoint", "Путевая точка → " + ArenaOnwardName(onward), marks)
-            : OriathPoint("arenaOnwardExit", "Вернитесь на Площадь Покровителей", marks);
-        if (terrain == null) return _legs.Contains(ArenaTownTransfer) ? null : goal;
+        if (onward != null)
+        {
+            _legs.Remove(ArenaTownTransfer);
+            return OriathPoint("arenaOnwardWaypoint", "Путевая точка → " + ArenaOnwardName(onward), marks);
+        }
+        var goal = OriathPoint("arenaOnwardExit", "Вернитесь на Площадь Покровителей", marks);
+        if (terrain == null) return goal;
         int start = Cell(player, terrain.Width, terrain.Height);
-        if (start < 0 || terrain.Walkable[start] == 0) return _legs.Contains(ArenaTownTransfer) ? null : goal;
+        if (start < 0 || terrain.Walkable[start] == 0) return goal;
         if (!ReferenceEquals(_floorTerrain, terrain) || _connectedFloor == null || !_connectedFloor[start])
         {
             _floorTerrain = terrain;
@@ -48,17 +51,7 @@ public sealed partial class CampaignGuide
             return FloorApproach(terrain, _connectedFloor, new(x-radius, y-radius, 2*radius+1, 2*radius+1), point);
         }
 
-        if (goal != null && Approach(goal.Grid) != null)
-        {
-            _legs.Remove(ArenaTownTransfer);
-            return goal;
-        }
-        if (onward != null && goal != null)
-        {
-            _legs.Add(ArenaTownTransfer);
-            return null;
-        }
-        if (onward != null && _legs.Contains(ArenaTownTransfer)) return null;
+        if (goal != null && Approach(goal.Grid) != null) return goal;
         foreach (var e in entities)
         {
             if (!NameMatches(e.Metadata,"AreaTransitionNoLift_Bottom") || e.CanTarget != true || e.Grid == Vec.Zero ||
@@ -71,6 +64,7 @@ public sealed partial class CampaignGuide
 
     private bool VeronicaPending =>
         !RequirementKnown("CyclopsBossDrop") && !Known("veronica") && !RewardObserved("veronica");
+    private bool VeronicaBookReceived => RequirementKnown("CyclopsBossSkillBook") || RewardObserved("veronica");
 
     private Step PlazaStage()
     {

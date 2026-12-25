@@ -180,6 +180,14 @@ public sealed partial class CampaignGuide
             _anchors.Values.Count(a => a.Name == "MultiplexPortal") == 1 &&
             _anchors.Values.Any(a => a.Name == "MultiplexPortal" && Vec.Distance(player, a.Grid) <= Near))
             _legs.UnionWith(["arrived", "viaPortal"]);
+        if (_area.EndsWith("_town", StringComparison.Ordinal) && _legs.Contains("viaPortal") && _localWaypoint is { } pad)
+            foreach (var portal in _anchors.Values)
+                if (portal.Name == "MultiplexPortal" && Vec.Distance(player, portal.Grid) <= Near)
+                {
+                    // This is an estimate from the observed landing and waypoint.
+                    _townWaypointSeconds[_area[1]] = Math.Clamp(Vec.Distance(portal.Grid, pad.Grid) / 30, 1, 25);
+                    break;
+                }
     }
 
     private bool CoreWaypoint => _area == "G3_town" && (Known("VaalSoulGem") || _passed.Contains("core"))
@@ -312,7 +320,7 @@ public sealed partial class CampaignGuide
         if (_area == "G5_town" && VeronicaWaypoint() is { } veronicaStop &&
             Point(Find("Waypoint"), "veronicaWaypoint", "Путевая точка → " + VeronicaWaypointName(veronicaStop)) is { } veronicaRoute)
             return veronicaRoute;
-        if (_area == "G5_town" && _origin == "G5_6" && (_legs.Contains(ArenaTownTransfer) || RewardObserved("veronica")) &&
+        if (_area == "G5_town" && _origin == "G5_6" && VeronicaBookReceived &&
             ArenaOnwardWaypoint() is { } onward)
             return Point(Find("Waypoint"), "afterVeronicaWaypoint", "Путевая точка → " + ArenaOnwardName(onward));
 

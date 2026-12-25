@@ -216,13 +216,19 @@ internal static class TrackerChecks
             var split = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,100*50).ToArray(),100,50);
             for (int y=0;y<split.Height;y++) split.Walkable[y*split.Width+45]=0;
             var transitWaypoint = arenaWaypoint with { Grid=new(20,20) };
-            check(arenaTransit.Next(new V(70,20),[],[transitWaypoint],split)==null &&
-                arenaTransit.TravelCue() is { Area:null } && arenaTransit.ObjectiveText?.Contains("Сквер Спасителя")==true,
-                "V the disconnected arena uses a town portal as a waypoint transfer");
+            check(arenaTransit.Next(new V(70,20),[],[transitWaypoint],split)=="e:84" &&
+                arenaTransit.Journey(true,4) is { Destination:"G5_16" },
+                "V the arena offers the real waypoint and final destination to the shared planner");
+            arenaTransit.ObserveJourneyChoice("G5_16");
             arenaTransit.Enter("G5_town",2);
             arenaTransit.ObserveItems(["CyclopsBossDrop"]);
             check(arenaTransit.Next(here,[],[Dot("CedrusTown",86),transitWaypoint])=="e:84" &&
                 arenaTransit.TravelCue()?.Area=="G5_16","V transit preserves the final destination through town");
+            arenaReward.ObserveItems(["CyclopsBossSkillBook"]);
+            check(arenaReward.Next(here,[],[Dot("CedrusTown",86),arenaWaypoint,Dot("MultiplexPortal",85)])=="e:84" &&
+                arenaReward.TravelCue()?.Area=="G5_16" && arenaReward.ObjectiveText?.Contains("книгу +2")==true &&
+                !arenaReward.RewardObserved("veronica"),
+                "V receiving the book retires the Arena return without assuming skill points were granted");
             oriath.ObserveItems(["CyclopsBossDrop"]);
             oriath.Next(here,[],[]);
             check(oriath.ObjectiveKey=="findPantheon","V picking up Veronica restores the route to the Pantheon");

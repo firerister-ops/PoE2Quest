@@ -180,6 +180,7 @@ public sealed partial class CampaignGuide
         _checkpointVisits.Clear();
         _survey = null;
         _waypoints.Clear();
+        _townWaypointSeconds.Clear();
         _interrupted = null;
         _localWaypoint = null;
         _returnPath = [];
@@ -398,6 +399,8 @@ public sealed partial class CampaignGuide
             bool atTower = _legs.Contains("atTower");
             bool atChurch = _passed.Contains("followPreacher");
             bool arenaTransfer = area == "G5_town" && _origin == "G5_6" && _legs.Contains(ArenaTownTransfer);
+            var townJourney = Field(_origin) && area.EndsWith("_town", StringComparison.Ordinal) && _origin[1] == area[1]
+                ? PendingTownJourney() : null;
             var caravanStep = area == "G2_town" && _origin is "G2_10_2" or "G2_3a"
                 ? RisuCaravanSteps.FirstOrDefault(s => _legs.Contains(StagePrefix + s.Key)) : null;
             // Only the storm story step carries a Zarka conversation into town.
@@ -406,6 +409,7 @@ public sealed partial class CampaignGuide
                 caravanStep = Stages[area].Single(s => s.Key == "stormZarka");
             _legs.Clear();
             if (arenaTransfer) _legs.Add(ArenaTownTransfer);
+            if (townJourney != null) _legs.Add(TownJourneyPrefix + townJourney);
             if (caravanStep != null) RememberStage(caravanStep);
             if (_origin == "G2_3" && atTower) _legs.Add("returnGate");
             if (_origin == "G4_8a" && atChurch) _legs.Add("leftChurch");
@@ -616,9 +620,9 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return null;
         }
-        if (_area == "G5_town" && _legs.Contains(ArenaTownTransfer) && ArenaOnwardWaypoint() is { } transit)
+        if (TownJourneyDestination() is { } transit)
         {
-            _current = Travel(player, marks, entities);
+            _current = TownJourneyWaypoint(transit);
             _pendingTransition = null;
             _nearby = null;
             ObjectiveText = _current?.Rule.Hint ?? "Путевая точка → " + ArenaOnwardName(transit);

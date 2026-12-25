@@ -75,6 +75,7 @@ public sealed partial class CampaignGuide
         if (!IsCampaign || _suppressed || _current?.Rule.HandIn != null) return null;
         static CampaignCue Map(string code, string name) => new(code, "Сюда · " + name);
         static CampaignCue Home(string reason) => new(null, "В город · " + reason);
+        if (TownJourneyDestination() is { } townJourney) return Map(townJourney, ArenaOnwardName(townJourney));
 
         // The two Halani nodes share a label. Only G2_3s moves the caravan to the storm.
         if (_current?.Rule.Key == "freeMatiki") return null;

@@ -34,6 +34,7 @@ internal static class QuestIcons
             "towerExit" or "venomExit" or "chaosReturn" or "chaosDetour" => QuestIcon.Exit,
             "ruinsWaypoint" or "resumeWaypoint" or "grelwoodWaypoint" or "tangleWaypoint" or "veronicaWaypoint"
                 or "arenaOnwardWaypoint" or "afterVeronicaWaypoint" => QuestIcon.Waypoint,
+            "journeyPortal" => QuestIcon.Portal,
             "arenaExitLift" => QuestIcon.Up,
             "arenaOnwardExit" => QuestIcon.Exit,
             "grelwood" or "hunting" or "backKeth" or "canalWaypoint" => QuestIcon.Waypoint,

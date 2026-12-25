@@ -158,7 +158,7 @@ public sealed partial class CampaignGuide
                 "CroneDrop" => "Применить награду · +10% холода",
                 "SoulCoreConsumable" => "Применить награду · +10% огня",
                 "SerpentClanCasterBossDrop" or "CrowbellSkillBook" or
-                "QuadrillaSkillBook" or "BlindBeastSkillBook" or "DwarvenPipeBossSkillBook" => "Использовать книгу +2",
+                "QuadrillaSkillBook" or "BlindBeastSkillBook" or "DwarvenPipeBossSkillBook" or "CyclopsBossSkillBook" => "Использовать книгу +2",
                 "SnakeLadyPotionConsumable" => "Выпить снадобье Серви",
                 "SpiritDraught1" or "SpiritDraught2" => "Разбить череп +30 духа",
                 "SpiritDraught3" => "Разбить череп +40 духа",

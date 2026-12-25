@@ -1,6 +1,7 @@
 using Vec = System.Numerics.Vector2;
 using Dot = POE2Radar.Core.Game.Poe2Live.EntityDot;
 using Mark = POE2Radar.Core.Game.Poe2Live.Landmark;
+using POE2Radar.Core.Pathfinding;
 
 namespace POE2Radar.Core.Game;
 
@@ -14,6 +15,71 @@ public sealed partial class CampaignGuide
     private InterruptedRoute? _interrupted;
     private Anchor? _localWaypoint;
     private string[] _returnPath = [];
+    private const string TownJourneyPrefix = "journey/town/";
+    private readonly Dictionary<char, float> _townWaypointSeconds = [];
+
+    private string? PendingTownJourney() => _legs.FirstOrDefault(k => k.StartsWith(TownJourneyPrefix, StringComparison.Ordinal))
+        ?[TownJourneyPrefix.Length..];
+
+    private string? TownJourneyDestination() => _area.EndsWith("_town", StringComparison.Ordinal)
+        ? PendingTownJourney() ?? (_legs.Contains(ArenaTownTransfer) ? ArenaOnwardWaypoint() : null)
+        : null;
+
+    public void ObserveJourneyChoice(string? viaTown)
+    {
+        if (!Field(_area) || PendingTownJourney() == viaTown) return;
+        _legs.RemoveWhere(k => k.StartsWith(TownJourneyPrefix, StringComparison.Ordinal));
+        if (viaTown != null) _legs.Add(TownJourneyPrefix + viaTown);
+        SaveProgress();
+    }
+
+    private Goal? TownJourneyWaypoint(string destination)
+    {
+        var wp = _localWaypoint ?? _anchors.Values.Where(a => IsTownWaypoint(a.Name))
+            .Select(a => (Anchor?)a).FirstOrDefault();
+        return wp is { } pad
+            ? new(new(_area, destination, TravelStage, [], "journeyWaypoint", "entity", pad.Name,
+                "Путевая точка → " + ArenaOnwardName(destination)), "e:" + pad.Id, pad.Grid, pad.Id)
+            : null;
+    }
+
+    public JourneyOptions? Journey(bool portalAvailable, float loadSeconds)
+    {
+        if (!IsCampaign || !Field(_area) || InTrial || _current is not { } current ||
+            current.Rule.HandIn != null || ActiveStage?.Home != null) return null;
+        var key = current.Rule.Key;
+        string? destination = key switch
+        {
+            "arenaOnwardWaypoint" => ArenaOnwardWaypoint(),
+            "returnWaypoint" => current.Rule.Destination,
+            _ => null
+        };
+        if (destination == null)
+        {
+            // Only already-selected onward exits qualify. Never skip a boss,
+            // pickup or NPC just because a waypoint exists beyond it.
+            var stage = ActiveStage;
+            var exitKey = stage?.Key switch
+            {
+                null => key,
+                "enterGrotto" or "enterTombs" or "estatesApproach" or "enterEstate" or "toProcession"
+                    or "afterNero" or "enterTerraces" or "enterSquare" or "enterDomain" or "enterNexus" => stage.Tile,
+                _ => null
+            };
+            if (exitKey == null || (!DestinationTile(exitKey) && exitKey is not ("cradle" or "square" or "templar"))) return null;
+            if (ActiveStage is { Tile: not null } && current.Rule.Selector == "entity" &&
+                !current.Rule.Match.Contains("Transition", StringComparison.Ordinal)) return null;
+            destination = _rules.FirstOrDefault(r => r.Key == exitKey && r.Destination != _area)?.Destination;
+        }
+        if (destination == null || destination == _area || !_waypoints.Contains(destination) ||
+            ReturnWaypoint(destination) == null) return null;
+        var waypoint = _localWaypoint?.Grid;
+        if (waypoint == null && Checkpoints.FirstOrDefault(p => p.IsWaypoint) is { Id: > 0 } saved)
+            waypoint = new(saved.X, saved.Y);
+        return new(destination, ArenaOnwardName(destination),
+            key is "returnWaypoint" or "arenaOnwardWaypoint" || waypoint is not { } p ? null : ((int)p.X, (int)p.Y),
+            portalAvailable, loadSeconds, _townWaypointSeconds.GetValueOrDefault(_area[1], 5));
+    }
 
     public void ObserveAvailableWaypoint(string area)
     {

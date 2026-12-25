@@ -98,6 +98,19 @@ public sealed partial class Poe2Live
         return scale is > 0 and <= 1 && top >= height / 2f && top <= height ? top : null;
     }
 
+    private nint TownPortalButton(nint root)
+    {
+        var hud = VisibleUiChild(root, "HUD", 103);
+        var right = VisibleUiChild(hud, "HUDRight", 10);
+        return VisibleUiChild(right, "create_portal_button", 8);
+    }
+
+    public bool CanCreateTownPortal(nint state)
+    {
+        var button = TownPortalButton(Ptr(state + Poe2.InGameState.UiRoot));
+        return button != 0 && _reader.TryReadStruct<uint>(button + Ui.Flags, out var flags) && (flags & Interactive) != 0;
+    }
+
     public TravelHighlight? ReadTravelHighlight(nint state, CampaignCue cue, int width, int height, CampaignGuide? guide = null)
     {
         var root = Ptr(state + Poe2.InGameState.UiRoot);
@@ -129,9 +142,7 @@ public sealed partial class Poe2Live
         if (panel == 0)
         {
             if (cue.Area != null || string.IsNullOrEmpty(cue.Label)) return null;
-            var hud = VisibleUiChild(root, "HUD", 103);
-            var right = VisibleUiChild(hud, "HUDRight", 10);
-            var button = VisibleUiChild(right, "create_portal_button", 8);
+            var button = TownPortalButton(root);
             // The button class changed while the visible, named HUD chain
             // and its bounds stayed intact. Named checks ownership on each hop.
             return button != 0 ? Bounds(button, false) : null;

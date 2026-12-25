@@ -98,6 +98,27 @@ internal static class CheckpointChecks
         var through = CheckpointPath.Plan(planner, mini, (25, 35), (340, 35), across);
         check(through.Shortcut is { To.IsWaypoint: true }, "a local checkpoint can shorten the route to a waypoint");
 
+        var options = new JourneyOptions("G5_16", "Square", null, true, 4, 5);
+        var shortExit = CheckpointPath.PlanJourney(planner, mini, (35, 35), (95, 35), close, options);
+        check(shortExit.Leg == JourneyLeg.Direct && shortExit.Shortcut == null,
+            "journey chooses a nearby exit before paying the town transfer cost");
+        var viaWaypoint = CheckpointPath.PlanJourney(planner, mini, (35, 35), (385, 35), null,
+            options with { Waypoint = (50, 35) });
+        check(viaWaypoint.Leg == JourneyLeg.Waypoint && viaWaypoint.Path[^1] == (50, 35),
+            "journey prefers a closer local waypoint to the same destination");
+        for (int y = 0; y < mini.Height; y++) mini.Walkable[y * mini.Width + 200] = 0;
+        var viaTown = CheckpointPath.PlanJourney(planner, mini, (35, 35), (385, 35), null, options);
+        check(viaTown.Leg == JourneyLeg.TownPortal && viaTown.Path.Count == 0,
+            "an available portal replaces a disconnected exit");
+        var withoutPortal = CheckpointPath.PlanJourney(planner, mini, (35, 35), (385, 35), null,
+            options with { PortalAvailable = false });
+        check(withoutPortal.Leg == JourneyLeg.Direct && withoutPortal.Path.Count == 0,
+            "an unavailable portal is excluded");
+        CampaignCheckpoint[] jumpPoints = [new(10, false, 40, 35, 40, 35), new(11, false, 380, 35, 380, 35)];
+        var viaCheckpoint = CheckpointPath.PlanJourney(planner, mini, (35, 35), (385, 35), jumpPoints, options);
+        check(viaCheckpoint.Leg == JourneyLeg.Direct && viaCheckpoint.Shortcut is { From.Id:10, To.Id:11 },
+            "two discovered checkpoints beat a longer town transfer");
+
         var highlight = OverlayRenderer.CheckpointHighlight(restored.Single(p => p.Id == 79),
             new(1466, 1494), new(810, 435), 0.25f, 1620, 910);
         check(highlight is { Label: "Сюда · чекпоинт" } &&
