@@ -61,7 +61,7 @@ public sealed partial class CampaignGuide
             "G5_1" => ["Cedrus", "AreaTransition_Animate"],
             "G5_town" => ["Waypoint", "MultiplexPortal", "AreaTransition_Animate"],
             "G5_5" => ["AreaTransition_Animate", "SummonAlly"],
-            "G5_6" => ["AreaTransition_Animate", "Waypoint"],
+            "G5_6" => ["AreaTransition_Animate", "Waypoint", "AreaTransitionNoLift_Bottom"],
             "G5_2" or "G5_3_1" => ["AreaTransition_Animate"],
             "G6_town" => ["HoodedMentorAct6TownStart", "AreaTransition_Animate", "Waypoint", "MultiplexPortal"],
             "G6_6_2" => ["DoryaniEndgameTransition", "AreaTransitionEndgameTown"],
@@ -312,9 +312,9 @@ public sealed partial class CampaignGuide
         if (_area == "G5_town" && VeronicaWaypoint() is { } veronicaStop &&
             Point(Find("Waypoint"), "veronicaWaypoint", "Путевая точка → " + VeronicaWaypointName(veronicaStop)) is { } veronicaRoute)
             return veronicaRoute;
-        if (_area == "G5_town" && _origin == "G5_6" && RewardObserved("veronica") && ArenaOnwardWaypoint() is { } onward &&
-            Point(Find("Waypoint"), "afterVeronicaWaypoint", "Путевая точка → " + ArenaOnwardName(onward)) is { } storyRoute)
-            return storyRoute;
+        if (_area == "G5_town" && _origin == "G5_6" && (_legs.Contains(ArenaTownTransfer) || RewardObserved("veronica")) &&
+            ArenaOnwardWaypoint() is { } onward)
+            return Point(Find("Waypoint"), "afterVeronicaWaypoint", "Путевая точка → " + ArenaOnwardName(onward));
 
         if (ResumeFromTown && _step?.Key is not ("toMawdun" or "toHalani" or "townRisu" or "townAsala" or "toTraitor" or "exitTraitor" or "toDeshar" or "toDreadnought" or "toArastas" or "toNgakanu" or "toOriath"))
         {

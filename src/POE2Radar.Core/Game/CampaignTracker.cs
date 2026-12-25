@@ -534,6 +534,7 @@ public sealed partial class CampaignGuide
         name.Contains("Lever", StringComparison.OrdinalIgnoreCase) ||
         NameMatches(name, "SummonAlly") ||
         NameMatches(name, "GemlingBoss") ||
+        NameMatches(name, "AreaTransitionNoLift_Bottom") ||
         NameMatches(name, "ClericArastas") || NameMatches(name, "TwilightOrderIsland") ||
         NameMatches(name, "TwilightOrderBarrierSegment") || NameMatches(name, "ChurchForceFieldDoor") ||
         NameMatches(name, "KaruiElderCage") ||

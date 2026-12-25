@@ -87,7 +87,13 @@ public sealed partial class CampaignGuide
             return new("G2_3s", "Сюда · Песчаная буря", Expedition: true);
         if ((_area == "G5_5" || ActiveStage == null) && VeronicaWaypoint() is { } veronicaStop)
             return Map(veronicaStop, VeronicaWaypointName(veronicaStop));
-        if ((_area == "G5_6" && ActiveStage?.Key == "returnVeronica" || _current?.Rule.Key == "afterVeronicaWaypoint") &&
+        if (_legs.Contains(ArenaTownTransfer) && ArenaOnwardWaypoint() is { } transfer)
+        {
+            if (_area == "G5_6") return new(null, ArenaPortalHint(transfer));
+            if (_area == "G5_town") return Map(transfer, ArenaOnwardName(transfer));
+        }
+        if ((_area == "G5_6" && ActiveStage?.Key == "returnVeronica" && _current?.Rule.Key != "arenaExitLift" ||
+            _current?.Rule.Key == "afterVeronicaWaypoint") &&
             ArenaOnwardWaypoint() is { } arenaOnward)
             return Map(arenaOnward, ArenaOnwardName(arenaOnward));
         if (ActiveStage is { } stage) return stage.Home is { } reason ? Home(reason) : null;

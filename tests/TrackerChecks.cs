@@ -210,6 +210,19 @@ internal static class TrackerChecks
             arenaReward.ObserveItems(["CyclopsBossDrop"]);
             check(arenaReward.Next(here,[],[Dot("CedrusTown",86),arenaWaypoint])=="e:86" && arenaReward.ObjectiveKey=="veronica",
                 "V carrying Veronica still prioritizes the hand-in once in the Hideaway");
+            var arenaTransit = Load("veronica-transit","G5_6");
+            arenaTransit.ObserveItems(["CyclopsBossDrop"]);
+            arenaTransit.ObserveAvailableWaypoint("G5_16");
+            var split = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,100*50).ToArray(),100,50);
+            for (int y=0;y<split.Height;y++) split.Walkable[y*split.Width+45]=0;
+            var transitWaypoint = arenaWaypoint with { Grid=new(20,20) };
+            check(arenaTransit.Next(new V(70,20),[],[transitWaypoint],split)==null &&
+                arenaTransit.TravelCue() is { Area:null } && arenaTransit.ObjectiveText?.Contains("Сквер Спасителя")==true,
+                "V the disconnected arena uses a town portal as a waypoint transfer");
+            arenaTransit.Enter("G5_town",2);
+            arenaTransit.ObserveItems(["CyclopsBossDrop"]);
+            check(arenaTransit.Next(here,[],[Dot("CedrusTown",86),transitWaypoint])=="e:84" &&
+                arenaTransit.TravelCue()?.Area=="G5_16","V transit preserves the final destination through town");
             oriath.ObserveItems(["CyclopsBossDrop"]);
             oriath.Next(here,[],[]);
             check(oriath.ObjectiveKey=="findPantheon","V picking up Veronica restores the route to the Pantheon");

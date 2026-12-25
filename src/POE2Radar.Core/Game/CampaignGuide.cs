@@ -397,6 +397,7 @@ public sealed partial class CampaignGuide
             _origin = _area;
             bool atTower = _legs.Contains("atTower");
             bool atChurch = _passed.Contains("followPreacher");
+            bool arenaTransfer = area == "G5_town" && _origin == "G5_6" && _legs.Contains(ArenaTownTransfer);
             var caravanStep = area == "G2_town" && _origin is "G2_10_2" or "G2_3a"
                 ? RisuCaravanSteps.FirstOrDefault(s => _legs.Contains(StagePrefix + s.Key)) : null;
             // Only the storm story step carries a Zarka conversation into town.
@@ -404,6 +405,7 @@ public sealed partial class CampaignGuide
             if (area == "G2_town" && _origin == "G2_3" && _legs.Contains(StagePrefix + "stormReturn"))
                 caravanStep = Stages[area].Single(s => s.Key == "stormZarka");
             _legs.Clear();
+            if (arenaTransfer) _legs.Add(ArenaTownTransfer);
             if (caravanStep != null) RememberStage(caravanStep);
             if (_origin == "G2_3" && atTower) _legs.Add("returnGate");
             if (_origin == "G4_8a" && atChurch) _legs.Add("leftChurch");
@@ -614,6 +616,15 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return null;
         }
+        if (_area == "G5_town" && _legs.Contains(ArenaTownTransfer) && ArenaOnwardWaypoint() is { } transit)
+        {
+            _current = Travel(player, marks, entities);
+            _pendingTransition = null;
+            _nearby = null;
+            ObjectiveText = _current?.Rule.Hint ?? "Путевая точка → " + ArenaOnwardName(transit);
+            SaveProgress();
+            return _current?.Id;
+        }
         if (TownHandIn(player, entities) is { } exchange)
         {
             _current = exchange;
@@ -636,12 +647,15 @@ public sealed partial class CampaignGuide
         if (_area.StartsWith("G5_", StringComparison.Ordinal)) ObserveOriathFight(entities);
         if (ActiveStage is { } stage && stage.Key != "generators")
         {
-            _current = StageGoal(stage, player, marks, entities);
+            _current = stage.Key == "returnVeronica" ? ArenaOnwardGoal(player,marks,entities,terrain)
+                : StageGoal(stage, player, marks, entities);
             _pendingTransition = null;
             _nearby = null;
             ObjectiveText = stage.Key is "freeRisu" or "grandArena" or "returnVeronica"
                 or "cradleArena" or "ceremony" or "reachSarcophagus" or "essie"
                 ? _current?.Rule.Hint ?? stage.Hint : stage.Hint;
+            if (stage.Key == "returnVeronica" && _legs.Contains(ArenaTownTransfer) && ArenaOnwardWaypoint() is { } onward)
+                ObjectiveText = ArenaPortalHint(onward);
             SaveProgress();
             return _current?.Id;
         }

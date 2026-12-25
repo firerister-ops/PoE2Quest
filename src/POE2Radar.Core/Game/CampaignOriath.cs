@@ -13,6 +13,7 @@ public sealed partial class CampaignGuide
     private const string ToggleGate = "AreaTransition_Animate_Toggleable";
     private static readonly string[] ArenaOnwardWaypoints =
         ["G5_16", "G5_15", "G5_14", "G5_12", "G5_11", "G5_10", "G5_9", "G5_8_1", "G5_7", "G5_5"];
+    private const string ArenaTownTransfer = "local/arenaTownTransfer";
 
     private string? ArenaOnwardWaypoint() => ArenaOnwardWaypoints.FirstOrDefault(_waypoints.Contains);
 
@@ -22,6 +23,51 @@ public sealed partial class CampaignGuide
         "G5_5" => "Площадь Покровителей",
         _ => ReturnWaypoint(area)!
     };
+
+    private static string ArenaPortalHint(string area) => "Через портал к путевой точке → " + ArenaOnwardName(area);
+
+    private Goal? ArenaOnwardGoal(Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities, Poe2Live.TerrainData? terrain)
+    {
+        var onward = ArenaOnwardWaypoint();
+        var goal = onward != null
+            ? OriathPoint("arenaOnwardWaypoint", "Путевая точка → " + ArenaOnwardName(onward), marks)
+            : OriathPoint("arenaOnwardExit", "Вернитесь на Площадь Покровителей", marks);
+        if (terrain == null) return _legs.Contains(ArenaTownTransfer) ? null : goal;
+        int start = Cell(player, terrain.Width, terrain.Height);
+        if (start < 0 || terrain.Walkable[start] == 0) return _legs.Contains(ArenaTownTransfer) ? null : goal;
+        if (!ReferenceEquals(_floorTerrain, terrain) || _connectedFloor == null || !_connectedFloor[start])
+        {
+            _floorTerrain = terrain;
+            _connectedFloor = ConnectedFloor(terrain, start);
+        }
+
+        Vec? Approach(Vec point)
+        {
+            const int radius = 12;
+            int x = (int)point.X, y = (int)point.Y;
+            return FloorApproach(terrain, _connectedFloor, new(x-radius, y-radius, 2*radius+1, 2*radius+1), point);
+        }
+
+        if (goal != null && Approach(goal.Grid) != null)
+        {
+            _legs.Remove(ArenaTownTransfer);
+            return goal;
+        }
+        if (onward != null && goal != null)
+        {
+            _legs.Add(ArenaTownTransfer);
+            return null;
+        }
+        if (onward != null && _legs.Contains(ArenaTownTransfer)) return null;
+        foreach (var e in entities)
+        {
+            if (!NameMatches(e.Metadata,"AreaTransitionNoLift_Bottom") || e.CanTarget != true || e.Grid == Vec.Zero ||
+                Approach(e.Grid) is not { } approach) continue;
+            var rule = new Rule(_area,_area,TravelStage,[], "arenaExitLift","entity", e.Metadata,"Поднимитесь из арены");
+            return new(rule, "oriath/arenaExitLift", approach);
+        }
+        return goal;
+    }
 
     private bool VeronicaPending =>
         !RequirementKnown("CyclopsBossDrop") && !Known("veronica") && !RewardObserved("veronica");
@@ -225,10 +271,6 @@ public sealed partial class CampaignGuide
 
     private Goal? OriathStage(Step s, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
     {
-        if (s.Key == "returnVeronica")
-            return ArenaOnwardWaypoint() is { } onward
-                ? OriathPoint("arenaOnwardWaypoint", "Путевая точка → " + ArenaOnwardName(onward), marks)
-                : OriathPoint("arenaOnwardExit", "Вернитесь на Площадь Покровителей", marks);
         if (_area == "G5_5" && s.Key == "grandArena" && _step?.Quest != "Dear Veronica")
         {
             var summons = entities.Where(e => NameMatches(e.Metadata, "SummonAlly") && e.CanTarget == true && e.Grid != Vec.Zero)
