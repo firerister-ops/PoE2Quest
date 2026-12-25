@@ -134,6 +134,35 @@ public sealed partial class CampaignGuide
         return new(deck, "dream/deck:" + ladder.Key, ladderApproach);
     }
 
+    private const string OrianaTreeRoom = "Countess_TreeRoom_01";
+
+    private Goal? OrianaApproach(Step stage, Rule rule, Vec player, IReadOnlyList<Poe2Live.Landmark> marks,
+        Poe2Live.TerrainData terrain)
+    {
+        int start = Cell(player, terrain.Width, terrain.Height);
+        if (start < 0 || terrain.Walkable[start] == 0) return null;
+        if (!ReferenceEquals(_floorTerrain, terrain) || _connectedFloor == null || !_connectedFloor[start])
+        {
+            _floorTerrain = terrain;
+            _connectedFloor = ConnectedFloor(terrain, start);
+        }
+
+        Goal? Approach(string name)
+        {
+            if (UniqueTile(marks, name) is not { Footprint: { } bounds } tile ||
+                FloorApproach(terrain, _connectedFloor, bounds, tile.Center) is not { } target) return null;
+
+            var step = rule with { Key = stage.Key, Hint = stage.Hint, Stage = TravelStage };
+            if (stage.Key == "enterDomain" && TileExit(new(step, "t:" + tile.Key, tile.Center), marks) is { } exit)
+                return exit;
+            return new(step with { Selector = "entity", Match = tile.Name }, "oriana:" + tile.Key, target);
+        }
+
+        if (stage.Key == "enterDomain") return Approach(rule.Match);
+        return stage.Key is "fightOriana" or "findBeast" ? Approach(rule.Match) ?? Approach(OrianaTreeRoom)
+            : Approach(OrianaTreeRoom) ?? Approach(rule.Match);
+    }
+
     private const string Fighting = "local/fighting", Defeated = "local/defeated";
     private Encounter? _encounter;
     private const string LeitisNpc = "ExecutionerFemaleNPC";

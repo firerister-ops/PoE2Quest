@@ -797,6 +797,8 @@ public sealed partial class CampaignGuide
         if (_area.StartsWith("G5_", StringComparison.Ordinal) && OriathFallback(s, marks) is { } oriath) return oriath;
         if (s.Tile != null && _rules.FirstOrDefault(r => r.Key == s.Tile) is { } rule)
         {
+            if (_area == "G6_5" && terrain != null && OrianaApproach(s, rule, player, marks, terrain) is { } oriana)
+                return oriana;
             var candidates = marks.Where(m => TileMatches(rule, m)).Take(2).ToArray();
             if (candidates is [var m])
             {

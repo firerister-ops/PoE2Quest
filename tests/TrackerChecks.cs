@@ -1117,6 +1117,23 @@ internal static class TrackerChecks
             dream.ObserveQuestStep(edge, "Listen to Oriana");
             check(dream.Next(here, [arena,door], []) == "t:" + door.Key, "Q150 explicit domain, ignore older text");
 
+            var splitDream = Load("OrianaDisconnectedArena","G6_5");
+            var oriPathTerrain = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,240*120).ToArray(),240,120);
+            for (int y=0;y<oriPathTerrain.Height;y++) oriPathTerrain.Walkable[y*oriPathTerrain.Width+110]=0;
+            oriPathTerrain.Walkable[100*240+210]=0;
+            var oriTreeRoom = Tile("Countess_TreeRoom_01",75) with { Footprint=new(60,85,30,30) };
+            var oriArenaRoom = Tile("CountessTempleArena_03",160) with { Footprint=new(145,85,30,30) };
+            var oriExitRoom = Tile("CountessTempleArenaExit_01",210) with { Footprint=new(195,85,30,30) };
+            splitDream.ObserveQuestStep(edge,"Find Oriana");
+            check(splitDream.Next(here,[oriTreeRoom,oriArenaRoom],[],oriPathTerrain)=="oriana:" + oriTreeRoom.Key,
+                "VI find Oriana through the tree room on the entrance side of the disconnected arena");
+            splitDream.ObserveQuestStep(edge,"Defeat Oriana, the Fractured");
+            check(splitDream.Next(new V(130,100),[oriTreeRoom,oriArenaRoom],[],oriPathTerrain)=="oriana:" + oriArenaRoom.Key,
+                "VI route to the arena after changing floors");
+            splitDream.ObserveQuestStep(edge,"Enter the Domain of the Beast");
+            var oriExitGoal = splitDream.Next(new V(160,100),[oriArenaRoom,oriExitRoom],[],oriPathTerrain);
+            check(oriExitGoal=="oriana:" + oriExitRoom.Key && splitDream.StaticTarget(oriExitGoal) != oriExitRoom.Center,
+                "VI use a reachable approach to the exit when the tile centre is blocked");
             var arrival = Load("Q145","G6_town");
             arrival.ObserveQuestStep(edge,"Travel to Corrupted Expanse");
             arrival = Load("Q145","G6_town",2);
