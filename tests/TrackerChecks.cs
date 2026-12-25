@@ -1141,6 +1141,14 @@ internal static class TrackerChecks
             expanse.SetProgress("thaumaturge",true);
             expanse.SetProgress("tavakai",true);
             expanse.ObserveQuestStep(edge,"Return to the Hooded One");
+            var centralRoom = Tile("CathedralHeart_01",230) with { Footprint = new(200,80,66,50) };
+            var expanseTerrain = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,320*220).ToArray(),320,220);
+            expanseTerrain.Walkable[100*320+230]=0;
+            var centerRoute = expanse.Next(here,[centralRoom],[],expanseTerrain);
+            check(centerRoute != null && expanse.ObjectiveKey=="expanseReturn" &&
+                expanse.StaticTarget(centerRoute) is { } mentorApproachPoint && mentorApproachPoint != centralRoom.Center &&
+                centerRoute.StartsWith("expanse/mentor:",StringComparison.Ordinal),
+                "VI approach the walkable central room before the Hooded One streams in");
             expanse.ObserveQuestStep(edge,"Speak to the Hooded One");
             check(expanse.Next(here,[],[expanseMentor])=="e:73" && expanse.ObjectiveKey=="expanseOriana",
                 "VI returning after three rescues targets the second dialogue");

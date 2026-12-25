@@ -652,7 +652,7 @@ public sealed partial class CampaignGuide
         if (ActiveStage is { } stage && stage.Key != "generators")
         {
             _current = stage.Key == "returnVeronica" ? ArenaOnwardGoal(player,marks,entities,terrain)
-                : StageGoal(stage, player, marks, entities);
+                : StageGoal(stage, player, marks, entities, terrain);
             _pendingTransition = null;
             _nearby = null;
             ObjectiveText = stage.Key is "freeRisu" or "grandArena" or "returnVeronica"

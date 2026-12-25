@@ -676,7 +676,8 @@ public sealed partial class CampaignGuide
             Stage = TravelStage, Hint = "Вернитесь в Искажённые просторы" }, "e:" + exit.Id, exit.Grid, exit.Id);
     }
 
-    private Goal? StageGoal(Step s, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
+    private Goal? StageGoal(Step s, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities,
+        Poe2Live.TerrainData? terrain)
     {
         if (ReadyDreamExit(s, player, marks, entities) is { } dreamExit) return dreamExit;
         if (s.Key is "expanseExplore" or "expanseTalk" or "expanseReturn" or "expanseOriana")
@@ -687,6 +688,22 @@ public sealed partial class CampaignGuide
             if (_localWaypoint is { } waypoint)
                 return new(new(_area, _area, TravelStage, [], s.Key, "entity", waypoint.Name, s.Hint),
                     "e:" + waypoint.Id, waypoint.Grid, waypoint.Id);
+            if (s.Key is "expanseReturn" or "expanseOriana" && terrain != null &&
+                UniqueTile(marks, "CathedralHeart_01") is { Footprint: { } bounds } sanctuary)
+            {
+                int start = Cell(player, terrain.Width, terrain.Height);
+                if (start >= 0 && terrain.Walkable[start] != 0)
+                {
+                    if (!ReferenceEquals(_floorTerrain, terrain) || _connectedFloor == null || !_connectedFloor[start])
+                    {
+                        _floorTerrain = terrain;
+                        _connectedFloor = ConnectedFloor(terrain, start);
+                    }
+                    if (FloorApproach(terrain, _connectedFloor, bounds, sanctuary.Center) is { } approach)
+                        return new(new(_area, _area, TravelStage, [], s.Key, "entity", sanctuary.Name, s.Hint),
+                            "expanse/mentor:" + sanctuary.Key, approach);
+                }
+            }
         }
         if (_area.StartsWith("G5_", StringComparison.Ordinal) && OriathStage(s, player, marks, entities) is { } target) return target;
         if (s.Key is "fightOdyg" or "reachHideaway")
