@@ -172,6 +172,7 @@ public sealed partial class CampaignGuide
 
     public string LandmarkLabel(Poe2Live.Landmark mark)
     {
+        if (OriathFeature(_area, mark.Name) == "grandArena") return "Вход в Великую арену · Вероника";
         if (!string.IsNullOrWhiteSpace(mark.CuratedName) && mark.CuratedName != mark.Name &&
             !mark.CuratedName.StartsWith("Metadata/", StringComparison.OrdinalIgnoreCase)) return mark.CuratedName;
         var rule = _rules.FirstOrDefault(r => TileMatches(r, mark));

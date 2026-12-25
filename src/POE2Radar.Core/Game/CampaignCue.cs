@@ -85,6 +85,8 @@ public sealed partial class CampaignGuide
         }
         if (ActiveStage is { Key: "sandstorm" })
             return new("G2_3s", "Сюда · Песчаная буря", Expedition: true);
+        if ((_area == "G5_5" || ActiveStage == null) && VeronicaWaypoint() is { } veronicaStop)
+            return Map(veronicaStop, VeronicaWaypointName(veronicaStop));
         if (ActiveStage is { } stage) return stage.Home is { } reason ? Home(reason) : null;
 
         // Menu destinations follow the selected leg. Never pick an arbitrary open map node.

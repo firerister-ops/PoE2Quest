@@ -11,6 +11,31 @@ public sealed partial class CampaignGuide
     private sealed record OriathPin(string Area, string Tile, int W, int H, int X, int Y, string? Door = null);
     private const string AnimatedGate = "AreaTransition_Animate";
     private const string ToggleGate = "AreaTransition_Animate_Toggleable";
+    private bool VeronicaPending =>
+        !RequirementKnown("CyclopsBossDrop") && !Known("veronica") && !RewardObserved("veronica");
+
+    private Step PlazaStage()
+    {
+        var quest = VeronicaPending ? "Dear Veronica" : Siege;
+        if (_step is { } stage && stage.Quest == quest) return stage;
+        var key = VeronicaPending ? "grandArena" : "findPantheon";
+        return Stages["G5_5"].First(s => s.Key == key);
+    }
+
+    private string? VeronicaWaypoint()
+    {
+        if (!VeronicaPending) return null;
+        if (_area == "G5_5")
+            return _step?.Key is not ("plazaSummon" or "plazaCedrus") && _waypoints.Contains("G5_6") ? "G5_6" : null;
+        if (_area != "G5_town" || _legs.Contains("viaPortal") ||
+            ResumeFromTown && _waypoints.Contains(_origin)) return null;
+        if (_waypoints.Contains("G5_6")) return "G5_6";
+        return _waypoints.Contains("G5_5") ? "G5_5" : null;
+    }
+
+    private static string VeronicaWaypointName(string area) =>
+        area == "G5_6" ? "Великая арена" : "Площадь Покровителей · Вероника";
+
     private static readonly string[] EstateSearchTiles =
     [
         "ThinWall_Door_01", "ThinWall_Door_02", "ThinWall_Door_Empty_01", "UnderBalcony_St_02",
@@ -139,7 +164,7 @@ public sealed partial class CampaignGuide
 
     public bool OriathAuxiliary(string name) => name is "Town_GateHouse_Upper_Right_01" or "Temple_of_Innocence"
         or "CryptEntrance_01" or "metatile_03" or "Den_to_Tunnels_Exit_03" or "Cradle_Entrance_01"
-        or "Cradle_boss_upper_01" or "Cradle_boss_lower_01" || OriathFeature(_area,name) != null;
+        or "Cradle_boss_upper_01" or "Cradle_boss_lower_01" || OriathFeature(_area,name) is not (null or "grandArena");
 
     private static string? OriathFeature(string area, string name)
     {
@@ -165,7 +190,9 @@ public sealed partial class CampaignGuide
         string feature = s.Key switch
         {
             "findCistern" => "cistern", "afterVermin" => "plaza", "findPantheon" => "pantheon",
-            "findWheel" or "findBlockage" => "nests", "enterGrandArena" => "grandArena", "findThrax" => "thrax", "findPlaza" => "vermin", _ => s.Key
+            "findWheel" or "findBlockage" => "nests",
+            "enterGrandArena" or "plazaSummon" or "plazaCedrus" => "grandArena",
+            "findThrax" => "thrax", "findPlaza" => "vermin", _ => s.Key
         };
         var matches = marks.Where(m => OriathFeature(_area, m.Name) == feature).Take(2).ToArray();
         if (matches.Length == 0 && s.Key == "findPlaza")
@@ -182,6 +209,12 @@ public sealed partial class CampaignGuide
 
     private Goal? OriathStage(Step s, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
     {
+        if (_area == "G5_5" && s.Key == "grandArena" && _step?.Quest != "Dear Veronica")
+        {
+            var summons = entities.Where(e => NameMatches(e.Metadata, "SummonAlly") && e.CanTarget == true && e.Grid != Vec.Zero)
+                .DistinctBy(e => e.Id).Take(2).ToArray();
+            if (summons is [var summon]) return Signal(summon, "plazaSummon", "Позовите Седруса у Великой арены");
+        }
         if (s.Key is "cradleArena" or "ceremony" or "reachSarcophagus" or "essie" &&
             UniqueTile(marks,"Cradle_boss_lower_01")?.Footprint is { } lower)
         {

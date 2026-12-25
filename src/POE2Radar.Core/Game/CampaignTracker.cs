@@ -427,8 +427,8 @@ public sealed partial class CampaignGuide
             if (s.Key == "reachHideaway" && (_step?.Key == "fightOdyg" || _passed.Contains("odyg"))) continue;
             if (s.Key == "findPlaza" && _step?.Key == "vermin" || s.Key == "cradleExplore" && _step?.Key == "cradleCedrus") continue;
             if (s.Key == "afterNero" && _step?.Key != "fightNero" && !_legs.Contains(Defeated)) continue;
-            if (_area == "G5_5" && (s.Quest == "Dear Veronica" && Known("G5_6") ||
-                s.Quest == Siege && _step?.Quest == "Dear Veronica" && !Known("G5_6"))) return true;
+            if (_area == "G5_5" && (s.Quest == "Dear Veronica" && !VeronicaPending ||
+                s.Quest == Siege && _step?.Quest == "Dear Veronica" && VeronicaPending)) return true;
             if (_area == "G5_3_1" && s.Quest == Supply && (s.Key == "returnVial" || _passed.Contains("cisternWheelCleared")))
             {
                 if (_passed.Add("cisternWheelCleared"))
@@ -531,6 +531,7 @@ public sealed partial class CampaignGuide
 
     internal static bool StageInteraction(string name) =>
         name.Contains("Lever", StringComparison.OrdinalIgnoreCase) ||
+        NameMatches(name, "SummonAlly") ||
         NameMatches(name, "GemlingBoss") ||
         NameMatches(name, "ClericArastas") || NameMatches(name, "TwilightOrderIsland") ||
         NameMatches(name, "TwilightOrderBarrierSegment") || NameMatches(name, "ChurchForceFieldDoor") ||
@@ -557,7 +558,8 @@ public sealed partial class CampaignGuide
     private static bool SealSwitch(string name) => NameMatches(name, "TitanValley_Switch")
         || NameMatches(name, "TitanValley_Switch2") || NameMatches(name, "TitanValley_Switch3");
 
-    private Step? ActiveStage => _step == null && _area == "G5_1" && !Known("G5_town") && !_passed.Contains("odyg")
+    private Step? ActiveStage => _area == "G5_5" ? PlazaStage() :
+        _step == null && _area == "G5_1" && !Known("G5_town") && !_passed.Contains("odyg")
         ? HarbourRescue : _step == null && _area == "G5_town" && _passed.Contains("cisternWheelCleared") &&
         !RewardObserved("vial") && !Known("supplyClosed") ? Stages["G5_town"].First(s => s.Key == "talkVial")
         : _step == null && _area == "G2_10_2" && _passed.Contains("rudja")

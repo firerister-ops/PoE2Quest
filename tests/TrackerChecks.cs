@@ -166,15 +166,35 @@ internal static class TrackerChecks
             check(oriath.Next(here,[plazaGate],[rat,nextDoor])=="e:71" &&
                 oriath.Next(here,[plazaGate],[rat with {HpCur=0},nextDoor])=="e:64","V Oriath Vermin Lord before Plaza");
             oriath.Enter("G5_5",4);
+            oriath.ObserveQuestStep(siege,"Find the entrance to the Eternal Pantheon");
+            var plazaSummon = Dot("SummonAlly",73) with { CanTarget=true };
+            check(oriath.Next(here,[],[plazaSummon])=="e:73" && oriath.ObjectiveKey=="plazaSummon",
+                "V the live summon for Veronica comes before the Pantheon");
             oriath.ObserveQuestStep("Дорогая Вероника","Найдите Великую арену");
             oriath.ObserveQuestStep(siege,"Find the entrance to the Eternal Pantheon");
             var arenaGate = cisternGate with {Name="Arena_Entrance",Path="Arena_Entrance.tdt"};
-            check(oriath.Next(here,[arenaGate],[nextDoor])=="e:64","V Oriath arena before Pantheon");
+            check(oriath.Next(here,[arenaGate],[nextDoor])=="e:64" &&
+                !oriath.OriathAuxiliary(arenaGate.Name) && oriath.LandmarkLabel(arenaGate).Contains("Вероника"),
+                "V Oriath arena before Pantheon and readable map entry");
             oriath.Enter("G5_6",5);
             oriath.ObserveQuestStep("Dear Veronica","Defeat Thrax, Cyclops of Trarthus");
             var thrax = rat with { Metadata="Metadata/Monsters/CyclopsMiniBoss/CyclopsBoss_@57" };
             check(oriath.Next(here,[],[thrax])=="e:71" && oriath.Next(here,[],[thrax with {HpCur=0}])==null &&
                 oriath.ObjectiveKey=="takeVeronica","V Oriath Thrax to Veronica");
+            oriath.Enter("G5_5",12);
+            oriath.Next(here,[],[]);
+            check(oriath.ObjectiveKey=="grandArena","V an arena visit without Veronica does not skip the quest");
+            oriath.ObserveItems(["CyclopsBossDrop"]);
+            oriath.Next(here,[],[]);
+            check(oriath.ObjectiveKey=="findPantheon","V picking up Veronica restores the route to the Pantheon");
+            var veronicaTravel = Load("veronica-waypoint","G5_2");
+            veronicaTravel.Enter("G5_town",2);
+            veronicaTravel.ObserveAvailableWaypoint("G5_5");
+            check(veronicaTravel.Next(here,[],[Dot("Waypoint",82)])=="e:82" &&
+                veronicaTravel.ObjectiveKey=="veronicaWaypoint" && veronicaTravel.TravelCue()?.Area=="G5_5",
+                "V highlight the unlocked Plaza when the previous area has no waypoint");
+            veronicaTravel.ObserveAvailableWaypoint("G5_6");
+            check(veronicaTravel.TravelCue()?.Area=="G5_6","V highlight the arena when its waypoint has been unlocked");
             oriath.Enter("G5_7",6);
             oriath.ObserveQuestStep(siege,"Enter the Hallowed Tombs");
             var temples = Tile("Temples_Exit_01") with {Footprint=new(1794,2691,207,207)};

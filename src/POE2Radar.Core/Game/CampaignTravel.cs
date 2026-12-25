@@ -60,7 +60,8 @@ public sealed partial class CampaignGuide
             "G4_10" => ["PrecursorEntranceDoor", "HoodedMentorDigsite"],
             "G5_1" => ["Cedrus", "AreaTransition_Animate"],
             "G5_town" => ["Waypoint", "MultiplexPortal", "AreaTransition_Animate"],
-            "G5_2" or "G5_3_1" or "G5_5" or "G5_6" => ["AreaTransition_Animate"],
+            "G5_5" => ["AreaTransition_Animate", "SummonAlly"],
+            "G5_2" or "G5_3_1" or "G5_6" => ["AreaTransition_Animate"],
             "G6_town" => ["HoodedMentorAct6TownStart", "AreaTransition_Animate", "Waypoint", "MultiplexPortal"],
             "G6_6_2" => ["DoryaniEndgameTransition", "AreaTransitionEndgameTown"],
             _ => []
@@ -306,6 +307,10 @@ public sealed partial class CampaignGuide
             _anchors.Values.Count(a => a.Name == "MultiplexPortal") == 1)
             return Point(Find("MultiplexPortal"), "returnPortal",
                 _origin == "G4_4_1" ? "Вернитесь через портал → Око Хинекоры" : "Вернитесь через портал → Залы мёртвых");
+
+        if (_area == "G5_town" && VeronicaWaypoint() is { } veronicaStop &&
+            Point(Find("Waypoint"), "veronicaWaypoint", "Путевая точка → " + VeronicaWaypointName(veronicaStop)) is { } veronicaRoute)
+            return veronicaRoute;
 
         if (ResumeFromTown && _step?.Key is not ("toMawdun" or "toHalani" or "townRisu" or "townAsala" or "toTraitor" or "exitTraitor" or "toDeshar" or "toDreadnought" or "toArastas" or "toNgakanu" or "toOriath"))
         {
@@ -572,12 +577,11 @@ public sealed partial class CampaignGuide
                 return Known("G4_4_3") ? Point(Find("BoatCaptainFemale"), "islandCaptain",
                     "Поговорите с Макору → " + IslandDestination().Name) : null;
 
-            case "G5_2" or "G5_3_1" or "G5_5" or "G5_6" when _step == null:
+            case "G5_2" or "G5_3_1" or "G5_6" when _step == null:
             {
                 var stages = Stages[_area];
                 var initial = _area switch
                 {
-                    "G5_5" => Known("G5_6") ? "findPantheon" : "grandArena",
                     "G5_3_1" => Known("vial") || Known("cisternWheelCleared") ? "findPlaza" : "nests",
                     "G5_6" => "findThrax",
                     _ => "findCistern"
