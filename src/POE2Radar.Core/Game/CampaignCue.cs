@@ -76,7 +76,7 @@ public sealed partial class CampaignGuide
         static CampaignCue Map(string code, string name) => new(code, "Сюда · " + name);
         static CampaignCue Home(string reason) => new(null, "В город · " + reason);
         if (TownJourneyDestination() is { } townJourney) return Map(townJourney, ArenaOnwardName(townJourney));
-        if (_area == "G6_4" && ActiveStage?.Key is "returnTavakai" or "rescued")
+        if (Rescue != null && ActiveStage?.Key is "returnTavakai" or "rescued")
             return Map("G6_1", "Искажённые просторы");
         if (_area == "G6_6_2" && ActiveStage?.Key == "beastExit")
             return Map("G_Endgame_Town", "Убежище Зиккурата");

@@ -1173,6 +1173,25 @@ internal static class TrackerChecks
                 check(rescue.Next(here,[room],[actor,dreamExit])=="e:72",
                     "VI project the return route onto the actual exit after the rescue " + area);
             }
+            foreach (var (area,title,npc,who,tileName,nextTile) in new[] {
+                ("G6_2","Saving the Sekhema","AsalaDreamRescue","Asala","MeatChamber_01","Transition_FromRedRealm_01"),
+                ("G6_3","Saving the Thaumaturge","DoryaniDreamRescue","Doryani","Area_End_Transition","Transition_FromTrailOfWorship_01") })
+            {
+                var departing = Load("depart-" + area,area);
+                var chamber = Tile(tileName) with { Footprint = new(0,0,500,320) };
+                var npcInRoom = Dot(npc,76);
+                var transition = Dot("AreaTransition_Animate",77) with { CanTarget=true };
+                departing.ObserveQuestStep(title,"Speak to " + who);
+                check(departing.Next(here,[chamber],[npcInRoom,transition])=="e:76","VI talk while the rescue NPC is available " + area);
+                check(departing.Next(here,[chamber],[transition with { CanTarget=false }])=="t:" + chamber.Key &&
+                    departing.ObjectiveKey=="talkRescue","VI a closed exit cannot confirm the rescue " + area);
+                check(departing.Next(here,[chamber],[transition])=="e:77" && departing.ObjectiveKey=="rescued" &&
+                    departing.TravelCue()?.Area=="G6_1", "VI use the open chamber exit after the NPC leaves " + area);
+                departing.Enter("G6_1",2);
+                departing.ObserveQuestStep(edge,"Speak to the Hooded One");
+                var onward = Tile(nextTile,460);
+                check(departing.Next(here,[onward],[])=="t:" + onward.Key,"VI the open exit carries the rescue into the Expanse " + area);
+            }
             var tavakaiReturn = Load("G6TavakaiReturn","G6_4");
             tavakaiReturn.ObserveQuestStep("Saving the Chieftain","Open the Cocoon");
             tavakaiReturn.ObserveQuestStep("Saving the Chieftain","Speak to Tavakai");

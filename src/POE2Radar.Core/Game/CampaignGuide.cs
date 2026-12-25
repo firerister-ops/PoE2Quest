@@ -656,7 +656,7 @@ public sealed partial class CampaignGuide
             _pendingTransition = null;
             _nearby = null;
             ObjectiveText = stage.Key is "freeRisu" or "grandArena" or "returnVeronica"
-                or "cradleArena" or "ceremony" or "reachSarcophagus" or "essie"
+                or "cradleArena" or "ceremony" or "reachSarcophagus" or "essie" or "talkRescue"
                 ? _current?.Rule.Hint ?? stage.Hint : stage.Hint;
             if (stage.Key == "returnVeronica" && _legs.Contains(ArenaTownTransfer) && ArenaOnwardWaypoint() is { } onward)
                 ObjectiveText = ArenaPortalHint(onward);

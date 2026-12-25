@@ -570,6 +570,7 @@ public sealed partial class CampaignGuide
         name.Contains("Lever", StringComparison.OrdinalIgnoreCase) ||
         NameMatches(name, "SummonAlly") ||
         NameMatches(name, "GemlingBoss") ||
+        NameMatches(name, "AsalaDreamRescue") || NameMatches(name, "DoryaniDreamRescue") ||
         NameMatches(name, "AreaTransitionNoLift_Bottom") ||
         NameMatches(name, "ClericArastas") || NameMatches(name, "TwilightOrderIsland") ||
         NameMatches(name, "TwilightOrderBarrierSegment") || NameMatches(name, "ChurchForceFieldDoor") ||
@@ -656,8 +657,28 @@ public sealed partial class CampaignGuide
         }
     }
 
+    private Goal? ReadyDreamExit(Step stage, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
+    {
+        if (stage.Key != "talkRescue" || Rescue is not { } npc ||
+            _rules.FirstOrDefault(r => r.Key == stage.Tile) is not { } rule ||
+            UniqueTile(marks, rule.Match)?.Footprint is not { } room || !room.Contains(player) ||
+            entities.Any(e => NameMatches(e.Metadata, npc) && e.CanTarget != false))
+            return null;
+
+        var exits = entities.Where(e => e.CanTarget == true && NameMatches(e.Metadata, "AreaTransition_Animate") &&
+            room.Contains(e.Grid)).DistinctBy(e => e.Id).Take(2).ToArray();
+        if (exits is not [var exit]) return null;
+
+        // Some rescue instructions disappear from the game tracker after dialogue,
+        // without ever exposing "Quest Complete" on the HUD.
+        ObserveStage(stage.Quest, "Quest Complete");
+        return new(rule with { Key = "rescued", Selector = "entity", Match = exit.Metadata,
+            Stage = TravelStage, Hint = "Вернитесь в Искажённые просторы" }, "e:" + exit.Id, exit.Grid, exit.Id);
+    }
+
     private Goal? StageGoal(Step s, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
     {
+        if (ReadyDreamExit(s, player, marks, entities) is { } dreamExit) return dreamExit;
         if (s.Key is "expanseExplore" or "expanseTalk" or "expanseReturn" or "expanseOriana")
         {
             var mentor = entities.Where(e => e.Grid != Vec.Zero && ExpanseMentor(e.Metadata))
