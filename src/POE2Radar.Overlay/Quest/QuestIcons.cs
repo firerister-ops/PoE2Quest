@@ -33,7 +33,8 @@ internal static class QuestIcons
             "churchDoor" or "expanse" or "townCenter" or "epilogueExit" => QuestIcon.Exit,
             "towerExit" or "venomExit" or "chaosReturn" or "chaosDetour" => QuestIcon.Exit,
             "ruinsWaypoint" or "resumeWaypoint" or "grelwoodWaypoint" or "tangleWaypoint" or "veronicaWaypoint"
-                or "returnVeronica" or "afterVeronicaWaypoint" => QuestIcon.Waypoint,
+                or "arenaOnwardWaypoint" or "afterVeronicaWaypoint" => QuestIcon.Waypoint,
+            "arenaOnwardExit" => QuestIcon.Exit,
             "grelwood" or "hunting" or "backKeth" or "canalWaypoint" => QuestIcon.Waypoint,
             "journeyWaypoint" or "tombsWaypoint" or "beastWaypoint" or "matlanWaypoint" => QuestIcon.Waypoint,
             "chaosWaypoint" => QuestIcon.Waypoint,

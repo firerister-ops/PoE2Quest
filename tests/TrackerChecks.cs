@@ -195,8 +195,21 @@ internal static class TrackerChecks
             check(arenaReward.Next(here,[],[arenaWaypoint])==null && arenaReward.ObjectiveKey=="takeVeronica",
                 "V Thrax pickup stays active until the dagger is in the inventory");
             arenaReward.ObserveItems(["CyclopsBossDrop"]);
-            check(arenaReward.Next(here,[],[arenaWaypoint])=="e:84" && arenaReward.TravelCue()?.Area=="G5_town",
-                "V Veronica in the bag routes through the actual Arena waypoint to the Hideaway");
+            var arenaLobby = Tile("ArenaLobby_03") with { Footprint = new(69,391,552,483) };
+            var arenaExit = Dot("AreaTransition_Animate",85) with { Grid = new(283.5f,634.5f) };
+            check(arenaReward.Next(here,[arenaLobby],[arenaWaypoint,arenaExit])=="e:85" && arenaReward.TravelCue()==null,
+                "V first Arena visit without onward waypoints uses the exit to the Plaza");
+            arenaReward.ObserveAvailableWaypoint("G5_5");
+            check(arenaReward.Next(here,[arenaLobby],[arenaWaypoint])=="e:84" && arenaReward.TravelCue()?.Area=="G5_5",
+                "V the unlocked Plaza waypoint continues the early story after Veronica");
+            arenaReward.ObserveAvailableWaypoint("G5_16");
+            check(arenaReward.Next(here,[arenaLobby],[arenaWaypoint])=="e:84" &&
+                arenaReward.TravelCue()?.Area=="G5_16" && arenaReward.ObjectiveText=="Путевая точка → Сквер Спасителя",
+                "V late Arena detour resumes at the final boss waypoint instead of sending Veronica to town");
+            arenaReward.Enter("G5_town",2);
+            arenaReward.ObserveItems(["CyclopsBossDrop"]);
+            check(arenaReward.Next(here,[],[Dot("CedrusTown",86),arenaWaypoint])=="e:86" && arenaReward.ObjectiveKey=="veronica",
+                "V carrying Veronica still prioritizes the hand-in once in the Hideaway");
             oriath.ObserveItems(["CyclopsBossDrop"]);
             oriath.Next(here,[],[]);
             check(oriath.ObjectiveKey=="findPantheon","V picking up Veronica restores the route to the Pantheon");

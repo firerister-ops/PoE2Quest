@@ -262,7 +262,7 @@ public sealed partial class CampaignGuide
             new("Dear Veronica", 6, "Defeat Thrax, Cyclops of Trarthus", "Победите Тракса – Циклопа Тератны", "thrax", "Победите Тракса", "CyclopsBoss_|CyclopsBoss"),
             new("Dear Veronica", 7, "Pick up Veronica", "Подберите Веронику", "takeVeronica", "Подберите Веронику"),
             new("Dear Veronica", 8, "Speak to Cedrus", "Поговорите с Седрусом", "returnVeronica",
-                "К путевой точке · отнесите Веронику Седрусу")],
+                "Продолжите сюжет")],
         ["G5_3_1"] = [
             new(Siege, 16, "Find the entrance to the Plaza of Patrons", "Найдите вход на Площадь покровителей", "findPlaza", "Найдите проход на площадь Покровителей"),
             new(Siege, 17, "Defeat the Vermin Lord", "Победите Повелителя грызунов", "vermin", "Победите Повелителя грызунов", "RatKing"),
@@ -560,7 +560,7 @@ public sealed partial class CampaignGuide
         || NameMatches(name, "TitanValley_Switch2") || NameMatches(name, "TitanValley_Switch3");
 
     private Step? ActiveStage => _area == "G5_5" ? PlazaStage() :
-        _area == "G5_6" && _held.Contains("CyclopsBossDrop") ? Stages["G5_6"].First(s => s.Key == "returnVeronica") :
+        _area == "G5_6" && !VeronicaPending ? Stages["G5_6"].First(s => s.Key == "returnVeronica") :
         _step == null && _area == "G5_1" && !Known("G5_town") && !_passed.Contains("odyg")
         ? HarbourRescue : _step == null && _area == "G5_town" && _passed.Contains("cisternWheelCleared") &&
         !RewardObserved("vial") && !Known("supplyClosed") ? Stages["G5_town"].First(s => s.Key == "talkVial")

@@ -11,6 +11,18 @@ public sealed partial class CampaignGuide
     private sealed record OriathPin(string Area, string Tile, int W, int H, int X, int Y, string? Door = null);
     private const string AnimatedGate = "AreaTransition_Animate";
     private const string ToggleGate = "AreaTransition_Animate_Toggleable";
+    private static readonly string[] ArenaOnwardWaypoints =
+        ["G5_16", "G5_15", "G5_14", "G5_12", "G5_11", "G5_10", "G5_9", "G5_8_1", "G5_7", "G5_5"];
+
+    private string? ArenaOnwardWaypoint() => ArenaOnwardWaypoints.FirstOrDefault(_waypoints.Contains);
+
+    private static string ArenaOnwardName(string area) => area switch
+    {
+        "G5_16" => "Сквер Спасителя",
+        "G5_5" => "Площадь Покровителей",
+        _ => ReturnWaypoint(area)!
+    };
+
     private bool VeronicaPending =>
         !RequirementKnown("CyclopsBossDrop") && !Known("veronica") && !RewardObserved("veronica");
 
@@ -92,7 +104,8 @@ public sealed partial class CampaignGuide
     {
         ["slums"] = new("G5_town","Town_GateHouse_Upper_Right_01",414,552,285,384,AnimatedGate),
         ["thrax"] = new("G5_6","ArenaArena_01",207,345,69,172),
-        ["returnVeronica"] = new("G5_6","ArenaLobby_03",552,483,252,291,"Waypoint"),
+        ["arenaOnwardWaypoint"] = new("G5_6","ArenaLobby_03",552,483,252,291,"Waypoint"),
+        ["arenaOnwardExit"] = new("G5_6","ArenaLobby_03",552,483,214,243,AnimatedGate),
         ["templeApproach"] = new("G5_7","Temple_of_Innocence",345,759,181,194),
         ["innocence"] = new("G5_7","Temple_of_Innocence",345,759,172,706),
         ["hallowed"] = new("G5_7","Temples_Exit_01",207,207,102,148,AnimatedGate),
@@ -155,7 +168,7 @@ public sealed partial class CampaignGuide
             {
                 if (a.Name != p.Door) continue;
                 if (tile?.Footprint is { } room && !room.Contains(a.Grid)) continue;
-                if (tile == null && key is not ("slums" or "denReturn" or "cradleArena" or "toProcession" or "returnVeronica")) continue;
+                if (tile == null && key is not ("slums" or "denReturn" or "cradleArena" or "toProcession" or "arenaOnwardWaypoint")) continue;
                 if (tile is { Footprint:null } m && Vec.Distance(m.Center, a.Grid) > 138) continue;
                 if (gate != null) { gate = null; break; }
                 gate = a;
@@ -212,6 +225,10 @@ public sealed partial class CampaignGuide
 
     private Goal? OriathStage(Step s, Vec player, IReadOnlyList<Mark> marks, IReadOnlyList<Dot> entities)
     {
+        if (s.Key == "returnVeronica")
+            return ArenaOnwardWaypoint() is { } onward
+                ? OriathPoint("arenaOnwardWaypoint", "Путевая точка → " + ArenaOnwardName(onward), marks)
+                : OriathPoint("arenaOnwardExit", "Вернитесь на Площадь Покровителей", marks);
         if (_area == "G5_5" && s.Key == "grandArena" && _step?.Quest != "Dear Veronica")
         {
             var summons = entities.Where(e => NameMatches(e.Metadata, "SummonAlly") && e.CanTarget == true && e.Grid != Vec.Zero)

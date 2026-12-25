@@ -312,9 +312,9 @@ public sealed partial class CampaignGuide
         if (_area == "G5_town" && VeronicaWaypoint() is { } veronicaStop &&
             Point(Find("Waypoint"), "veronicaWaypoint", "Путевая точка → " + VeronicaWaypointName(veronicaStop)) is { } veronicaRoute)
             return veronicaRoute;
-        if (_area == "G5_town" && _origin == "G5_6" && RewardObserved("veronica") && _waypoints.Contains("G5_5") &&
-            Point(Find("Waypoint"), "afterVeronicaWaypoint", "Путевая точка → Площадь Покровителей") is { } plaza)
-            return plaza;
+        if (_area == "G5_town" && _origin == "G5_6" && RewardObserved("veronica") && ArenaOnwardWaypoint() is { } onward &&
+            Point(Find("Waypoint"), "afterVeronicaWaypoint", "Путевая точка → " + ArenaOnwardName(onward)) is { } storyRoute)
+            return storyRoute;
 
         if (ResumeFromTown && _step?.Key is not ("toMawdun" or "toHalani" or "townRisu" or "townAsala" or "toTraitor" or "exitTraitor" or "toDeshar" or "toDreadnought" or "toArastas" or "toNgakanu" or "toOriath"))
         {
