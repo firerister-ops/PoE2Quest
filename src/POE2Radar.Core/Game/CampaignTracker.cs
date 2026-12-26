@@ -575,7 +575,7 @@ public sealed partial class CampaignGuide
         NameMatches(name, "AreaTransitionNoLift_Bottom") || NameMatches(name, "PortalTransition") ||
         NameMatches(name, "ClericArastas") || NameMatches(name, "TwilightOrderIsland") ||
         NameMatches(name, "TwilightOrderBarrierSegment") || NameMatches(name, "ChurchForceFieldDoor") ||
-        NameMatches(name, "KaruiElderCage") ||
+        NameMatches(name, "KaruiElderCage") || NameMatches(name, "SpireCorpseChest") ||
         NameMatches(name, "WaterLevelLever_FinalLever") ||
         SealSwitch(name) || NameMatches(name, "Risu") || NameMatches(name, "RisuCage") || NameMatches(name, "KeySocket1") ||
         NameMatches(name, "KeySocket2") || NameMatches(name, "KeySocket3") || NameMatches(name, "KeySocket4");

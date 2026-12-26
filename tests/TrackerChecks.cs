@@ -1562,6 +1562,13 @@ internal static class TrackerChecks
             deshar = Load("deshar", "G2_8", 3);
             check(deshar.Next(here, [falseArena, mourning], [soldier, note]) == "t:"+mourning.Key && deshar.ItemHint == null,
                 "II no return to the corpse after hand-in or relog");
+            var corpseRefresh = Load("corpseRefresh", "G2_8");
+            var earlierCorpse = soldier with { Id = 474, Grid = new(1914.5f, 1772.5f) };
+            var activeCorpse = soldier with { Id = 475, Grid = new(2018.5f, 1772.5f), CanTarget = true, Poi = true };
+            var desharPlayer = new System.Numerics.Vector2(2004.72f, 1741.96f);
+            check(corpseRefresh.Next(desharPlayer, [mourning], [earlierCorpse]) == "e:474" &&
+                corpseRefresh.Next(desharPlayer, [mourning], [earlierCorpse with { CanTarget = false }, activeCorpse]) == "e:475" &&
+                corpseRefresh.StaticTarget("e:475") == activeCorpse.Grid, "II active Deshar corpse replaces a cached position");
             var recovery = Load("letterRecovery", "G2_8");
             recovery.ObserveItems(["SuicideNote"]);
             recovery.SetProgress("jamanra", true);

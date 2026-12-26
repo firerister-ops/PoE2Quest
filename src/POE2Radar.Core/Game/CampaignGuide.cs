@@ -968,6 +968,19 @@ public sealed partial class CampaignGuide
         // the first frame. The corpse tile repeats and cannot locate the soldier.
         bool searchingLetter = _area == "G2_8" && FindLetter && (_legs.Contains("searchLetter") || RecoverLetter);
         if (searchingLetter && _current?.Rule.Key == "mourning") _current = null;
+        if (_area == "G2_8" && FindLetter)
+        {
+            var rule = _rules.Single(r => r.Key == "letter");
+            // Refresh the corpse from the current entity list before using the cached position.
+            var corpse = entities.Where(e => !e.Opened && Matches(rule, e))
+                .OrderBy(e => (e.CanTarget != true, !e.Poi, Vec.DistanceSquared(player, e.Grid))).FirstOrDefault();
+            if (corpse.Id != 0)
+            {
+                _current = new(rule, "e:" + corpse.Id, corpse.Grid, corpse.Id);
+                _pendingTransition = null;
+                return _current.Id;
+            }
+        }
 
         // Keep a selected leg stable across ticks unless stronger evidence arrives.
         if (_current is { } selected && (Done(selected.Rule) || !selected.Rule.Needs.All(Eligible) ||
@@ -1117,7 +1130,8 @@ public sealed partial class CampaignGuide
     }
 
     private static bool Matches(Rule r, Poe2Live.EntityDot e)
-        => MetadataMatches(r, e.Metadata);
+        => MetadataMatches(r, e.Metadata) && (r.Key != "letter" ||
+            e.Id != 0 && e.Grid != Vec.Zero && (e.CanTarget != false || e.Opened));
 
     private string TrialKey(int i) => $"totems/{_instance}/{i}";
 
