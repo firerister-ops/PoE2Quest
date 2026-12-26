@@ -65,7 +65,7 @@ public sealed partial class CampaignGuide
             "G5_2" or "G5_3_1" => ["AreaTransition_Animate"],
             "G6_town" => ["HoodedMentorAct6TownStart", "AreaTransition_Animate", "Waypoint", "MultiplexPortal"],
             "G6_2" or "G6_3" or "G6_4" or "G6_5" or "G6_6_1" => ["AreaTransition_Animate"],
-            "G6_6_2" => ["DoryaniEndgameTransition", "AreaTransitionEndgameTown"],
+            "G6_6_2" => ["DoryaniEndgameTransition", "AreaTransitionEndgameTown", "PortalTransition"],
             _ => []
         };
         if (_area.StartsWith("G5_", StringComparison.Ordinal))

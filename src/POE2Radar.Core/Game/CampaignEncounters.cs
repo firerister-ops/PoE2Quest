@@ -163,18 +163,19 @@ public sealed partial class CampaignGuide
             : Approach(OrianaTreeRoom) ?? Approach(rule.Match);
     }
 
-    // Exit landmarks for each separate walkable island, in reverse story order.
+    // Forward exits in reverse story order. Ascents are return portals at the arrival side.
     private static readonly (string Tile, string Key, string Hint)[] NexusApproaches =
     [
         ("Nexus_BeastArena_01", "fightBeast", "Победите Зверя"),
         ("Nexus_GroundZeroArena_01", "beastApproach", "Подойдите к Зверю"),
         ("Nexus_Boss_Transition_01", "nexusPassage", "Пройдите к арене Зверя"),
         ("Nexus_ThickWall_CcTransitionDown_01", "nexusPassage", "Спуститесь дальше по Нексусу"),
-        ("Nexus_ThickWall_CcTransitionUp_New_01", "nexusPassage", "Поднимитесь дальше по Нексусу"),
+        ("Nexus_ThickWall_CcTransitionDown_New_02", "nexusPassage", "Спуститесь дальше по Нексусу"),
         ("Nexus_ThickWall_CcTransitionDown_New_01", "nexusPassage", "Спуститесь дальше по Нексусу")
     ];
 
-    private Goal? NexusApproach(Vec player, IReadOnlyList<Poe2Live.Landmark> marks, Poe2Live.TerrainData terrain)
+    private Goal? NexusApproach(Vec player, IReadOnlyList<Poe2Live.Landmark> marks, IReadOnlyList<Dot> entities,
+        Poe2Live.TerrainData terrain)
     {
         int start = Cell(player, terrain.Width, terrain.Height);
         if (start < 0 || terrain.Walkable[start] == 0) return null;
@@ -186,8 +187,13 @@ public sealed partial class CampaignGuide
 
         foreach (var (name, key, hint) in NexusApproaches)
         {
-            if (UniqueTile(marks, name) is not { Footprint: { } bounds } tile ||
-                FloorApproach(terrain, _connectedFloor, bounds, tile.Center) is not { } target) continue;
+            if (UniqueTile(marks, name) is not { Footprint: { } bounds } tile) continue;
+            var portal = key == "nexusPassage"
+                ? entities.FirstOrDefault(e => e.CanTarget == true && NameMatches(e.Metadata, "PortalTransition") &&
+                    bounds.Contains(e.Grid))
+                : default;
+            var aim = portal.Id != 0 ? portal.Grid : tile.Center;
+            if (FloorApproach(terrain, _connectedFloor, bounds, aim) is not { } target) continue;
             var rule = new Rule(_area, _area, TravelStage, [], key, "entity", tile.Name, hint);
             return new(rule, "nexus/approach:" + tile.Key, target);
         }

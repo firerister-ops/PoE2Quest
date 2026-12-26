@@ -572,7 +572,7 @@ public sealed partial class CampaignGuide
         NameMatches(name, "SummonAlly") ||
         NameMatches(name, "GemlingBoss") ||
         NameMatches(name, "AsalaDreamRescue") || NameMatches(name, "DoryaniDreamRescue") ||
-        NameMatches(name, "AreaTransitionNoLift_Bottom") ||
+        NameMatches(name, "AreaTransitionNoLift_Bottom") || NameMatches(name, "PortalTransition") ||
         NameMatches(name, "ClericArastas") || NameMatches(name, "TwilightOrderIsland") ||
         NameMatches(name, "TwilightOrderBarrierSegment") || NameMatches(name, "ChurchForceFieldDoor") ||
         NameMatches(name, "KaruiElderCage") ||
@@ -681,7 +681,7 @@ public sealed partial class CampaignGuide
         Poe2Live.TerrainData? terrain)
     {
         if (ReadyDreamExit(s, player, marks, entities) is { } dreamExit) return dreamExit;
-        if (s.Key is "locateNexusBeast" or "fightBeast" && terrain != null && NexusApproach(player, marks, terrain) is { } nexus)
+        if (s.Key is "locateNexusBeast" or "fightBeast" && terrain != null && NexusApproach(player, marks, entities, terrain) is { } nexus)
             return nexus;
         if (s.Key is "expanseExplore" or "expanseTalk" or "expanseReturn" or "expanseOriana")
         {

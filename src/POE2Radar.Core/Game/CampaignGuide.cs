@@ -726,7 +726,7 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return signal.Id;
         }
-        if (_area == "G6_6_2" && !Known("beast") && terrain != null && NexusApproach(player, marks, terrain) is { } nexus)
+        if (_area == "G6_6_2" && !Known("beast") && terrain != null && NexusApproach(player, marks, entities, terrain) is { } nexus)
         {
             _current = nexus;
             _nearby = null;
