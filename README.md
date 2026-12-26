@@ -13,9 +13,11 @@ PoE2 Quest is a free, open-source quest helper for the six-act Path of Exile 2 c
 | [![Compass around the character](images/compass.webp)](images/compass.webp) | [![Route line to the next objective](images/line.webp)](images/line.webp) | [![Directional arrows along the route](images/trail.webp)](images/trail.webp) |
 | Points toward the final destination. | Draws a route across walkable terrain. | Marks the route with spaced directional arrows. |
 
-These examples show the overlay rendered over recorded gameplay with illustrative routes. All three modes display a route line on the full map. When the full map is closed, the line appears on the minimap if the minimap is visible.
+The examples show illustrative routes drawn by the PoE2 Quest renderer over [Path of Exile 2 press kit screenshots](https://nextlevelguides.app/path-of-exile-2/screenshots/) from Grinding Gear Games. All three modes display a route line on the full map. When the full map is closed, the line appears on the minimap if the minimap is visible.
 
 <img src="images/quest.png" width="350" alt="PoE2 Quest settings with three size sliders and an interface language selector">
+
+The full settings panel is shown here. Scroll down in the app to choose your interface language.
 
 ## Getting started
 
