@@ -82,7 +82,8 @@ public sealed partial class CampaignGuide
                 // Spare cores must never displace a socket, boss, exit or reward.
                 if (item.StartsWith("VaalKeyGem", StringComparison.Ordinal)) continue;
                 if (item is "QuadrillaSkillBook" or "SpiritDraught2" && Known(item)) continue;
-                if (item is "CraftingBenchTools" or "SanctumKeyQuest" or "UltimatumKeyQuest" or "SuicideNote" && RequirementKnown(item)) continue;
+                if (item == "SuicideNote" && !FindLetter) continue;
+                if (item is "CraftingBenchTools" or "SanctumKeyQuest" or "UltimatumKeyQuest" && RequirementKnown(item)) continue;
                 if (BookSource is { } source && source.Item == item && RewardObserved(source.Key)) continue;
                 float distance = Vec.DistanceSquared(e.Grid, player);
                 if (distance >= best) continue;

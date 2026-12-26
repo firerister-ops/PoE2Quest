@@ -153,7 +153,8 @@ public sealed partial class OverlayRenderer : IDisposable
                         using var label = _window.DWriteFactory.CreateTextLayout(search.Label, _font, _window.Width, 24);
                         rt.DrawTextLayout(p - new Vec(label.Metrics.Width / 2, label.Metrics.Height / 2), label, _gold);
                     }
-                DrawPaths(rt, ctx, player, center, scale);
+                var rewardTarget = objectiveKey is "finalBook" or "shambrin" ? actorTarget : null;
+                DrawPaths(rt, ctx, player, center, scale, rewardTarget);
                 if (highlight == null && checkpoint is { } warp)
                     highlight = CheckpointHighlight(warp.To, player, center, scale, _window.Width, _window.Height);
             }

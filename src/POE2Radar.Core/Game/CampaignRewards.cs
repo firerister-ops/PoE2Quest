@@ -2,11 +2,20 @@ namespace POE2Radar.Core.Game;
 
 public sealed partial class CampaignGuide
 {
+    private bool LetterRewardPending => !RewardObserved("shambrin") && !Known("FinalLetterSkillBook") &&
+        !_reached.Contains("tracker/FinalLetterSkillBook");
+    private bool RecoverLetter => LetterRewardPending && Known("jamanra") && Known("G2_8") &&
+        !_held.Contains("SuicideNote");
+    private bool FindLetter => LetterRewardPending && (RecoverLetter || !RequirementKnown("SuicideNote"));
+    private bool ReturnLetterFromDeshar => _area == "G2_8" && Known("jamanra") &&
+        LetterRewardPending && _held.Contains("SuicideNote");
+    private bool FinalBookPending => !RewardObserved("finalBook") && !Known("BeastKilledSkillBook");
+
     internal bool NeedsTrackedReturns => IsCampaign && _area switch
     {
         "G1_1" or "G1_4" or "G1_7" => true,
         "G2_1" => !CanBoard,
-        "G2_8" => !RequirementKnown("SuicideNote"),
+        "G2_8" => FindLetter,
         "G1_town" => !RequirementKnown("Lute") || !RequirementKnown("CraftingBenchTools"),
         "G1_13_2" => !RequirementKnown("CraftingBenchTools") || !Known(LeitisRescued),
         "G4_11_1b" => !RequirementKnown("GreatWhiteOneDrop") && !Known("KaomTotem"),
@@ -58,12 +67,27 @@ public sealed partial class CampaignGuide
             if (_legs.Add("searchLetter")) SaveProgress();
             return;
         }
+        if (_area is "G2_8" or "G2_town" && quest == "Tradition's Toll")
+        {
+            if (objective is "Quest Complete" or "Задание выполнено")
+            {
+                if (!RewardObserved("shambrin"))
+                {
+                    RecordReward("shambrin");
+                    SaveProgress();
+                }
+                return;
+            }
+            if (objective is "Use the Book of Specialisation" or "Используйте Книгу специализации")
+            {
+                if (_reached.Add("tracker/FinalLetterSkillBook")) SaveProgress();
+                return;
+            }
+        }
         var item = (quest, objective) switch
         {
             ("Tradition's Toll", "Return the letter to someone in the Ardura Caravan" or
-                "Return the Final Letter to Shambrin" or "Return the Final Letter" or "Верните прощальное письмо" or
-                "Use the Book of Specialisation" or
-                "Используйте Книгу специализации" or "Quest Complete" or "Задание выполнено")
+                "Return the Final Letter to Shambrin" or "Return the Final Letter" or "Верните прощальное письмо")
                 when _area is "G2_8" or "G2_town" => "SuicideNote",
             ("The Lost Lute", "Return Una's Lute to her") => "Lute",
             ("Finding the Forge", "Bring the tools back to Renly") => "CraftingBenchTools",
@@ -88,10 +112,11 @@ public sealed partial class CampaignGuide
         "G3_16" when Known("SacrificialHeart") => ("sacrifice", "AggoratDagger"),
         "G4_town" => ("tujen", "BlindBeastSkillBook"),
         "G5_4" => ("armando", "DwarvenPipeBossSkillBook"),
+        "G_Endgame_Town" => ("finalBook", "BeastKilledSkillBook"),
         _ => null
     };
 
-    internal bool TracksGrants => IsCampaign && (BookSource != null || _area is "G3_16" or "G5_town" or "G_Endgame_Town");
+    internal bool TracksGrants => IsCampaign && (BookSource != null || _area is "G3_16" or "G5_town");
 
     private long? _itemLeftAt, _grantAt;
     private string? _dialogueReward;

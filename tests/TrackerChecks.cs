@@ -1562,6 +1562,31 @@ internal static class TrackerChecks
             deshar = Load("deshar", "G2_8", 3);
             check(deshar.Next(here, [falseArena, mourning], [soldier, note]) == "t:"+mourning.Key && deshar.ItemHint == null,
                 "II no return to the corpse after hand-in or relog");
+            var recovery = Load("letterRecovery", "G2_8");
+            recovery.ObserveItems(["SuicideNote"]);
+            recovery.SetProgress("jamanra", true);
+            recovery.Enter("G2_town", 2);
+            recovery.ObserveItems([]);
+            var caravanPad = Dot("Waypoint", 34) with { Grid = new(345.5f, 172.5f) };
+            var shambrin = Dot("MarakethTrader", 13) with { Grid = new(355.5f, 265.5f) };
+            check(recovery.Next(here, [], [caravanPad, shambrin]) == "e:34" && recovery.TravelCue()?.Area == "G2_8",
+                "II recovery routes to the Deshar waypoint despite stale letter history");
+            recovery.Enter("G2_8", 3);
+            recovery.ObserveItems([]);
+            check(recovery.Next(here, [mourning], [soldier]) == "e:701" &&
+                recovery.Next(here, [mourning], [soldier, note]) == "e:702", "II recover the letter at its current position");
+            recovery.ObserveItems(["SuicideNote"]);
+            check(recovery.Next(here, [mourning], [soldier, note]) == null &&
+                recovery.TravelCue()?.Area == "G2_town", "II recovered letter points back to the caravan");
+            recovery.Enter("G2_town", 4);
+            recovery.ObserveItems(["SuicideNote"]);
+            check(recovery.Next(shambrin.Grid, [], [caravanPad, shambrin]) == "e:13" &&
+                recovery.StaticTarget("e:13") == shambrin.Grid && recovery.TravelCue() == null,
+                "II return the recovered letter to Shambrin");
+            recovery.ObserveItems(["FinalLetterSkillBook"]);
+            check(recovery.Next(here, [], [caravanPad, shambrin]) == null &&
+                recovery.ObjectiveText?.Contains("Использовать книгу +2") == true && recovery.TravelCue() == null,
+                "II book in the bag suppresses the Deshar detour");
             var noteTracker = Load("noteTracker", "G2_8");
             noteTracker.ObserveQuestStep("Unrelated", "Return the letter to someone in the Ardura Caravan");
             check(noteTracker.Next(here, [mourning], [soldier]) == "e:701", "II letter tracker scoped to the quest");

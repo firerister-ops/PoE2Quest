@@ -33,13 +33,13 @@ public sealed partial class CampaignGuide
         SaveProgress();
     }
 
-    private Goal? TownJourneyWaypoint(string destination)
+    private Goal? TownJourneyWaypoint(string destination, string? name = null)
     {
         var wp = _localWaypoint ?? _anchors.Values.Where(a => IsTownWaypoint(a.Name))
             .Select(a => (Anchor?)a).FirstOrDefault();
         return wp is { } pad
             ? new(new(_area, destination, TravelStage, [], "journeyWaypoint", "entity", pad.Name,
-                "Путевая точка → " + ArenaOnwardName(destination)), "e:" + pad.Id, pad.Grid, pad.Id)
+                "Путевая точка → " + (name ?? ArenaOnwardName(destination))), "e:" + pad.Id, pad.Grid, pad.Id)
             : null;
     }
 

@@ -128,9 +128,8 @@ public sealed partial class OverlayRenderer
         _art.Icon(ctx.Icon, p - new Vec(0, 18*ctx.Size), 31*ctx.Size);
     }
 
-    private void DrawPaths(ID2D1RenderTarget rt, RenderContext ctx, Vec player, Vec center, float scale)
+    private void DrawPaths(ID2D1RenderTarget rt, RenderContext ctx, Vec player, Vec center, float scale, Vec? marker)
     {
-        if (ctx.Points.Count == 0) return;
         Vec previous = center;
         for (int i = 0; i < ctx.Points.Count; i++)
         {
@@ -140,7 +139,8 @@ public sealed partial class OverlayRenderer
             if (i > 0 && Vec.DistanceSquared(previous, p) > 1600) _art.Diamond(previous, 4*ctx.Size);
             previous = p;
         }
-        Destination(previous, ctx);
+        if (marker is { } target) Destination(Project(target, player, center, scale), ctx);
+        else if (ctx.Points.Count > 0) Destination(previous, ctx);
     }
 
     private static Vec Project(Vec cell, Vec player, Vec center, float scale)

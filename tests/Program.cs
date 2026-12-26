@@ -471,7 +471,13 @@ bonuses.Next(here,[oriana],[]);
 Check(bonuses.ObjectiveText!.Contains("книгу +2"),"VI: first book");
 bonuses.Enter("G6_6_2",18);
 bonuses.Enter("G_Endgame_Town",19);
-Check(bonuses.Next(here,[],[Npc("DoryaniZigguratEntrance")])=="e:10" && bonuses.ObjectiveText!.Contains("+2"),"VI: epilogue book");
+var finalDoryani = Npc("DoryaniZigguratEntrance");
+Check(bonuses.Next(here, [], [finalDoryani]) == "e:10" &&
+    bonuses.Next(finalDoryani.Grid, [], [finalDoryani]) == "e:10" &&
+    bonuses.StaticTarget("e:10") == finalDoryani.Grid, "VI: keep the book marker at interaction range");
+bonuses.ObserveItems(["BeastKilledSkillBook"]);
+Check(bonuses.Next(here, [], [finalDoryani]) == null && bonuses.ObjectiveText == "Использовать книгу +2",
+    "VI: receiving the book switches to using it");
 bonuses.Enter("MapTest",20);
 Check(bonuses.Next(here,[],[])==null && bonuses.ObjectiveText==null,"no route outside the campaign");
 

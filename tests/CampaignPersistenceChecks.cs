@@ -1201,7 +1201,8 @@ static class CampaignPersistenceChecks
                 ("G1_town", "Lute", "una"), ("G1_11", "CrowbellSkillBook", "crowbell"),
                 ("G2_4_1", "SerpentClanCasterBossDrop", "kabala"), ("G3_3", "QuadrillaSkillBook", "silver"),
                 ("G3_16", "AggoratDagger", "sacrifice"), ("G4_town", "BlindBeastSkillBook", "tujen"),
-                ("G5_4", "DwarvenPipeBossSkillBook", "armando")
+                ("G5_4", "DwarvenPipeBossSkillBook", "armando"),
+                ("G2_town", "FinalLetterSkillBook", "shambrin")
             })
             {
                 reward.Enter(area, 5);
@@ -1225,6 +1226,14 @@ static class CampaignPersistenceChecks
             Append("");
             Append(Line("Doryani: Let us speak. There is no time to waste.", 42) + pair);
             check(reward.RewardObserved("finalBook"), "VI: final dialogue and paired grant");
+            reward = new CampaignGuide();
+            reward.Enter("G_Endgame_Town", 7);
+            evidence.Reset(reward);
+            Append("");
+            reward.ObserveItems(["BeastKilledSkillBook"]);
+            reward.ObserveItems([]);
+            Append(pair);
+            check(reward.RewardObserved("finalBook"), "VI: final book consumption with paired grant");
             check(!Directory.EnumerateFiles(temporary, "*.tmp", SearchOption.AllDirectories).Any(),
                 "persistence: atomic writes leave no temporary files");
         }

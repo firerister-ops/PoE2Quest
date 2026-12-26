@@ -159,7 +159,7 @@ public sealed partial class CampaignGuide
                 "SoulCoreConsumable" => "Применить награду · +10% огня",
                 "SerpentClanCasterBossDrop" or "CrowbellSkillBook" or
                 "FinalLetterSkillBook" or "QuadrillaSkillBook" or "BlindBeastSkillBook" or "DwarvenPipeBossSkillBook" or
-                "CyclopsBossSkillBook" => "Использовать книгу +2",
+                "CyclopsBossSkillBook" or "BeastKilledSkillBook" => "Использовать книгу +2",
                 "SnakeLadyPotionConsumable" => "Выпить снадобье Серви",
                 "SpiritDraught1" or "SpiritDraught2" => "Разбить череп +30 духа",
                 "SpiritDraught3" => "Разбить череп +40 духа",
@@ -263,7 +263,7 @@ public sealed partial class CampaignGuide
         "G2_4_1" => "Взять реликвию Кабалы → Затерянный город",
         "G2_6" when !RewardObserved("relics") && _legs.Contains("local/choose") && key != "grotto" => "Проверить выбор бонуса на алтаре → печати",
         "G2_6" when !Known("relics") => "Печати · обе реликвии на алтарь",
-        "G2_8" when key == "mourning" || RequirementKnown("SuicideNote") => "Путь скорби",
+        "G2_8" when key == "mourning" || !FindLetter => "Путь скорби",
         "G2_8" => "Найдите тело солдата в Дешаре",
         "G2_12" when _passed.Contains("jamanra") => "Вернитесь в караван к Скрытному",
         "G2_9_2" when _passed.Contains("torgul") => "Вернитесь к Асале",
@@ -340,9 +340,9 @@ public sealed partial class CampaignGuide
         "G6_5" when _passed.Contains("fractured") => "Ориана · проверить награду +2 перед выходом",
         "G6_5" => "Ориана · проверить бой и книгу +2",
         "G6_6_1" when _origin == "G6_5" => "Проверить +2 за Ориану → к Зверю",
-        "G6_6_2" when !RewardObserved("finalBook") && _passed.Contains("beast") => "Убежище Зиккурата → Дориани · книга +2",
-        "G6_6_2" when !RewardObserved("finalBook") && Known("beast") => "После Зверя → убежище Зиккурата → Дориани",
-        "G_Endgame_Town" when Known("G6_6_2") && !Known("finalBook") && !RewardObserved("finalBook") => "Дориани · взять и использовать книгу +2",
+        "G6_6_2" when FinalBookPending && _passed.Contains("beast") => "Убежище Зиккурата → Дориани · книга +2",
+        "G6_6_2" when FinalBookPending && Known("beast") => "После Зверя → убежище Зиккурата → Дориани",
+        "G_Endgame_Town" when Known("G6_6_2") && FinalBookPending => "Дориани · взять и использовать книгу +2",
         _ => null
     };
 

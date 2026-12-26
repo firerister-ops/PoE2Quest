@@ -363,7 +363,8 @@ internal sealed class QuestSession(string config) : IQuestSession
                         camera, highlight, hint, objective, barTop, shortcut,
                         itemHint, automatic ? guide.SearchAreas : null,
                         settings.Navigation, settings.NavigationSize, shipReturn != null ? "ship" : objectiveKey, compassTarget,
-                        automatic && (code.StartsWith("G5_", StringComparison.Ordinal) || guide.ObjectiveKey == "tribe")
+                        automatic && (code.StartsWith("G5_", StringComparison.Ordinal) || guide.ObjectiveKey == "tribe" ||
+                            settings.Route && guide.ObjectiveKey is "finalBook" or "shambrin")
                             ? compassGoal?.Grid : null);
                     var view = covered ? "screen" : map.IsVisible ? "map" : world && camera == null ? "camera-unavailable" :
                         world && renderer.DrawnSegments == 0 ? "no-projected-segment" : "world";

@@ -136,6 +136,7 @@ public sealed partial class CampaignGuide
         if (IslandComplete && NameMatches(metadata, "BoatCaptainFemale")) return true;
         if (_area == "G4_5_2" && NameMatches(metadata, "PrisonBossDoor")) return true;
         if (CanUseCheckpoints && CheckpointKind(metadata, out _)) return true;
+        if (_area == "G2_town" && RecoverLetter && IsTownWaypoint(metadata)) return true;
         if (_area == "G1_1") return NameMatches(metadata, Miller);
         if (_area == "G1_4" && IsTreeStake(metadata)) return true;
         if (WantsStage(metadata) || WantsEncounter(metadata)) return true;
@@ -620,6 +621,14 @@ public sealed partial class CampaignGuide
             SaveProgress();
             return null;
         }
+        if (_area == "G2_town" && _held.Contains("FinalLetterSkillBook") ||
+            _area == "G_Endgame_Town" && _held.Contains("BeastKilledSkillBook"))
+        {
+            _current = _nearby = null;
+            _pendingTransition = null;
+            ObjectiveText = "Использовать книгу +2";
+            return null;
+        }
         if (TownJourneyDestination() is { } transit)
         {
             _current = TownJourneyWaypoint(transit);
@@ -636,6 +645,16 @@ public sealed partial class CampaignGuide
             ObjectiveText = Describe(exchange.Rule);
             SaveProgress();
             return exchange.Id;
+        }
+        if ((_area == "G2_town" && _townBagRead && RecoverLetter) || ReturnLetterFromDeshar)
+        {
+            var returning = ReturnLetterFromDeshar;
+            _current = returning ? null : TownJourneyWaypoint("G2_8", "Дешар · письмо для Шамбрин");
+            _pendingTransition = null;
+            _nearby = null;
+            ObjectiveText = returning ? "Вернитесь в караван · отдайте письмо Шамбрин" :
+                _current?.Rule.Hint ?? "Дешар · найдите прощальное письмо";
+            return _current?.Id;
         }
         if (_area == "G5_town" && _step?.Key == "slums" && _origin == "G5_2" &&
             _legs.Contains("viaPortal") && Travel(player, marks, entities) is { Rule.Key: "returnPortal" } returnToSlums)
@@ -947,7 +966,7 @@ public sealed partial class CampaignGuide
         }
         // A live search instruction outranks the exit, even if it arrives after
         // the first frame. The corpse tile repeats and cannot locate the soldier.
-        bool searchingLetter = _area == "G2_8" && _legs.Contains("searchLetter") && !RequirementKnown("SuicideNote");
+        bool searchingLetter = _area == "G2_8" && FindLetter && (_legs.Contains("searchLetter") || RecoverLetter);
         if (searchingLetter && _current?.Rule.Key == "mourning") _current = null;
 
         // Keep a selected leg stable across ticks unless stronger evidence arrives.
@@ -974,7 +993,7 @@ public sealed partial class CampaignGuide
                 }
                 if ((visible || StaticTarget(current.Id) != null) && !Done(current.Rule))
                 {
-                    if (current.Rule.Hint == null || current.Rule.Key is "darkMists" or "letter" or "silver" || !Arrived(current, player)) return current.Id;
+                    if (current.Rule.Hint == null || current.Rule.Key is "darkMists" or "letter" or "silver" or "finalBook" || !Arrived(current, player)) return current.Id;
                     _reached.Add(current.Rule.Key);
                     _nearby = current;
                 }
@@ -1105,6 +1124,8 @@ public sealed partial class CampaignGuide
     private bool Done(Rule rule) => RewardObserved(rule.Key) || rule.Key switch
     {
         "venom" or "venomDoor" when VenomCollected => true,
+        "letter" => !FindLetter,
+        "finalBook" => !FinalBookPending,
         // With a complete bag the priority selector owns these NPCs, even
         // after an old visit marked them reached. History cannot recreate an item.
         _ when rule.HandIn != null => _townBagRead || Known(rule.Key) || rule.Key switch

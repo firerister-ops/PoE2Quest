@@ -76,6 +76,8 @@ public sealed partial class CampaignGuide
         static CampaignCue Map(string code, string name) => new(code, "Сюда · " + name);
         static CampaignCue Home(string reason) => new(null, "В город · " + reason);
         if (TownJourneyDestination() is { } townJourney) return Map(townJourney, ArenaOnwardName(townJourney));
+        if (_area == "G2_town" && _townBagRead && RecoverLetter) return Map("G2_8", "Дешар · письмо для Шамбрин");
+        if (ReturnLetterFromDeshar) return Map("G2_town", "Караван Ардуры · Шамбрин");
         if (Rescue != null && ActiveStage?.Key is "returnTavakai" or "rescued")
             return Map("G6_1", "Искажённые просторы");
         if (_area == "G6_6_2" && ActiveStage?.Key == "beastExit")
