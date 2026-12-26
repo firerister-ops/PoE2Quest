@@ -1,79 +1,72 @@
 # PoE2 Quest
 
-Помощник по шести актам Path of Exile 2. Показывает квестовую цель и ведёт к ней через игровое поле, карту и миникарту. Подхватывает книги пассивных очков, разговоры и переходы по ходу кампании.
+PoE2 Quest is a free, open-source quest helper for the six-act Path of Exile 2 campaign. It tracks quest objectives, optional rewards, passive point books, NPC conversations, and area transitions. It shows where to go in the game world, on the full map, and on the minimap.
 
-**Windows x64 · Path of Exile 2 1.0**
+**Windows x64 · Path of Exile 2 1.0 · MIT License**
 
-**[Скачать Stable](https://github.com/firerister-ops/PoE2Quest/releases/latest)** · [Все выпуски](https://github.com/firerister-ops/PoE2Quest/releases) · [Граф кампании](docs/quest-graph.md) · [Discord AI Bot Forge](https://discord.gg/TaUVDVVXDK)
+**[Download Stable 0.2.0](https://github.com/firerister-ops/PoE2Quest/releases/tag/v0.2.0)** · [All releases](https://github.com/firerister-ops/PoE2Quest/releases) · [Campaign quest graph](docs/quest-graph.md) · [AI Bot Forge Discord](https://discord.gg/TaUVDVVXDK)
 
-## Навигация в игре
+## Navigation in game
 
-| Компас | Линия | След |
+| Compass | Line | Trail |
 | --- | --- | --- |
-| [![Компас вокруг персонажа](images/compass.webp)](images/compass.webp) | [![Линия до следующей цели](images/line.webp)](images/line.webp) | [![Стрелки вдоль маршрута](images/trail.webp)](images/trail.webp) |
-| Указывает на конечную цель. | Рисует путь по проходимому рельефу. | Показывает направление по цепочке стрелок. |
+| [![Compass around the character](images/compass.webp)](images/compass.webp) | [![Route line to the next objective](images/line.webp)](images/line.webp) | [![Directional arrows along the route](images/trail.webp)](images/trail.webp) |
+| Points toward the final destination. | Draws a route across walkable terrain. | Marks the route with spaced directional arrows. |
 
-Оверлей в этих примерах отрисован на кадрах собственной записи игры. Маршруты в примерах иллюстративные. На открытой карте во всех режимах видна линия маршрута. При закрытой карте она отображается на миникарте, если миникарта видна.
+These examples show the overlay rendered over recorded gameplay with illustrative routes. All three modes display a route line on the full map. When the full map is closed, the line appears on the minimap if the minimap is visible.
 
-<img src="images/quest.png" width="350" alt="Панель PoE2 Quest с тремя ползунками и выбором языка интерфейса">
+<img src="images/quest.png" width="350" alt="PoE2 Quest settings with three size sliders and an interface language selector">
 
-## Первый запуск
+## Getting started
 
-1. Скачайте ZIP и распакуйте в папку, куда разрешена запись. Среда .NET уже включена.
-2. Зайдите персонажем в локацию и запустите `PoE2Quest.exe`.
-3. Если открыто несколько клиентов, выберите нужный PID в списке **Клиент**, затем нажмите **Старт**. В режиме **Авто** используется первый найденный клиент.
-4. Выберите режим навигации и настройте **Линии и след**, **Компас** и **Иконки**. Размеры сохраняются независимо.
+1. Download the Stable ZIP and extract it to a writable folder. The ZIP includes the .NET runtime.
+2. Enter an area with your character and run `PoE2Quest.exe`.
+3. If several game clients are open, select the PID in **Client** and click **Start**. **Auto** selects the first client the helper finds.
+4. Choose a navigation mode. Use the **Lines and trail**, **Compass**, and **Icons** sliders to set their sizes independently. The helper saves each setting.
 
-**Стоп** отключает оверлей. Закрытие панели оставляет игру открытой. Клавиша **Ё** (клавиша под Esc) переключает навигацию в активном клиенте. Компас и линии скрываются на загрузке и на экранах, закрывающих игровое поле. Хелпер убирает кампанийные подсказки после победы над Зверем и подтверждения всех 24 очков для наборов оружия.
+**Stop** turns off the overlay. You can close the helper while the game stays open. Use the key below **Esc** to toggle navigation in the active game client. The compass and route graphics hide during loading and on screens that cover the game world. Campaign hints clear after the helper confirms that you have defeated the Beast and earned all 24 campaign weapon set passive points.
 
-## Язык и клиент игры
+## Interface language and game clients
 
-В списке **Язык интерфейса** доступны русский, английский, французский, немецкий, испанский, японский, корейский, бразильский португальский, тайский и турецкий. Настройка меняет панель и текст подсказок хелпера. [Языки глобальной версии PoE2](https://store.steampowered.com/app/2694490/Path_of_Exile_2/?l=english#game_area_details)
+**Interface language** controls the helper's settings panel and quest hints independently of the game's language. Choose English, French, German, Spanish, Japanese, Korean, Brazilian Portuguese, Russian, Thai, or Turkish. [Global Path of Exile 2 client languages](https://store.steampowered.com/app/2694490/Path_of_Exile_2/?l=english#game_area_details)
 
-Для самого клиента игры **английский даёт наиболее полное распознавание**. Часть этапов определяется по английским строкам трекера и `Client.txt`. Есть точные русские совпадения для отдельных этапов. Зоны, инвентарь, объекты и рельеф читаются по внутренним идентификаторам и структурам, поэтому эти части навигации работают и при другом языке клиента.
+**English game text gives the most complete quest-step detection.** Some steps use English text from the quest tracker or `Client.txt`. A subset also recognizes Russian quest text. Area, inventory, object, and terrain detection use internal IDs and data structures across client languages.
 
-Маршрут и отрисовка проверены на standalone-клиенте. В коде предусмотрено подключение к Steam-процессу и проверка найденных игровых структур. Для установленных файлов текущей версии Steam и живого подключения отдельной проверки пока нет.
+Routing and rendering have been tested with the standalone client. Steam process detection and game data checks are implemented. A live test with the current Steam client is pending.
 
-## Обновления и дополнительные настройки
+## Updates and additional settings
 
-Канал и автообновление выбираются внизу панели. Stable проверяет обновления при запуске и затем каждые 15 минут. Скачанная версия применяется при следующем запуске. Beta проверяет обновления при запуске и каждую минуту и возвращается к тому же клиенту после обновления.
+Choose the release channel and automatic update setting at the bottom of the window. Stable checks at launch and every 15 minutes, then applies a downloaded update on the next launch. Beta checks at launch and every minute, applies the update automatically, and reconnects to the same game client.
 
-- **Квесты** показывают текущую цель и некоторые необязательные награды.
-- **Тайлы на карте** подписывают распознанные ориентиры. **Раскрытие карты** показывает рельеф текущей зоны поверх открытой карты.
-- **Автофласк · F8** выключен по умолчанию. При включении он отправляет клавиши флаконов по настроенным порогам здоровья, энергощита и маны. В **Настройках флаконов** можно изменить режим, клавиши и интервалы. Заряды флаконов хелпер не читает.
+- **Quests** shows the current objective and some optional campaign rewards.
+- **Map tiles** labels recognized landmarks. **Map reveal** draws the current area's terrain over the open map.
+- **Auto flask** is off by default. When enabled, it sends flask key presses using your health, energy shield, and mana thresholds. Open **Flask settings** to adjust the mode, keys, and intervals, or use **F8** to toggle the feature. Flask charges are unavailable to the helper.
 
-Программа читает память выбранного игрового процесса и новые строки локального журнала. Обновления игры могут изменить читаемые структуры и повлиять на навигацию.
+The helper reads data from the selected game process and new lines in its local log. Game updates can change those data structures and affect navigation.
 
-<details>
-<summary>English quick start</summary>
+## Progress and feedback
 
-Download the Stable ZIP, extract it, start `PoE2Quest.exe`, select your game client and press **Start**. Choose **Interface language** independently of the game's language. English in-game text offers the most complete quest-step detection. Use the three size controls to adjust lines and trail, compass and icons separately.
+The helper checks 19 campaign passive nodes. If the game has yet to load the relevant data, open the passive tree once. The helper saves confirmed rewards per character and league, including when a node is later hidden. For rewards with a choice of bonuses, it records completion.
 
-</details>
+The local `campaign-passives` event records whether the tree is open in `open` and lists IDs in `active` and `inactive`. For example, 22820 identifies the Clan Relics, 49308 the Sisters of Garukhan, and 48343 the Mysterious Flask. The helper emits this event once it has enough data for a reliable read.
 
-## Прогресс и обратная связь
+Keep the `config` folder next to the executable when updating manually. The helper stores character name, league, and quest progress in `config/campaign`. Copy your existing `config` folder when moving from an older build. Set `POE2RADAR_CONFIG_DIR` to an absolute path to use a different configuration folder.
 
-Начиная с dev.37 помощник проверяет 19 ячеек кампании. После закрытия дерева игра может сохранять его в памяти. Если ячейки ещё не загрузились, откройте дерево один раз. Подтверждённые награды сохраняются для персонажа и лиги. Скрытая ячейка не стирает прогресс. Для наград с выбором помощник не определяет конкретный вариант бонуса.
+If a route breaks, [open an issue](https://github.com/firerister-ops/PoE2Quest/issues/new) with the act, area, objective label, and expected route. Keep your progress folder, full game log, and tokens private.
 
-В локальном журнале событие `campaign-passives` показывает, было ли открыто дерево (`open`), и ID активных и неактивных ячеек (`active`, `inactive`). Например, 22820 обозначает клановые реликвии, 49308 — Сестёр Гарухан, 48343 — загадочный флакон. При неполном чтении события с догадками не создаются.
+The helper saves a local summary of areas, objectives, and errors in `config/quest-summary.json`. ABF users can send the summary to AuthServer manually with `Send-QuestBugReport.ps1` and an `ABF_ACCESS_TOKEN`. Anyone can run the helper without an ABF token.
 
-При обновлении сохраните папку `config` рядом с программой. В `config/campaign` хранятся имя персонажа, лига и прогресс. Для перехода с прежней сборки перенесите её папку `config`. Если задан абсолютный путь `POE2RADAR_CONFIG_DIR`, программа использует его.
+### Diagnostics
 
-Если маршрут прервался, [создайте задачу](https://github.com/firerister-ops/PoE2Quest/issues/new). Укажите акт, зону, подпись цели и ожидаемый путь. Не публикуйте папку с прогрессом, полный игровой журнал или токены.
+Each time you click **Start**, the helper creates a local `config/logs/quest-*.jsonl` file and writes an event when state changes. Events can include UTC time, build, client PID, area code, objective key, and error category. In **Auto** mode, the `attached` event records the selected PID. These logs omit character names, chat, and exception text. The manual report script sends the summary only.
 
-В `config/quest-summary.json` сохраняется сводка зон, целей и ошибок. Автоматической отправки нет. Отдельный скрипт `Send-QuestBugReport.ps1` позволяет вручную отправить эту сводку на AuthServer пользователям ABF с токеном в `ABF_ACCESS_TOKEN`. Для запуска хелпера токен не нужен.
+In the `route` event, `state` records the routing result. `ready` means a route is available, `no-path` means the search found no route, and `segment-blocked` means the next segment became impassable. `endGap` measures the distance in cells from the end of the route to the goal. `view` indicates whether the map or world is visible, the window is minimized or in the background, or camera data is unavailable. `segments` counts the segments passed to the renderer, including segments outside the viewport.
 
-### Диагностика
+For `no-path`, check the `reason` field. `blocked-start` means there is no walkable cell near the start. `blocked-goal-window` means there is no walkable cell within 32 cells of the goal along each axis. `disconnected-goal` means the walkable goal is unreachable on the grid. `disconnected-goal-window` means the walkable cells around a blocked goal are unreachable. `node-budget` means the search reached its node limit.
 
-При каждом нажатии **Старт** создаётся локальный файл `config/logs/quest-*.jsonl`. Строка появляется при смене состояния. Поля включают время UTC, сборку, PID клиента, код зоны, ключ цели и категорию ошибки. При выборе **Авто** фактический PID появляется в событии `attached`. Имена персонажей, чат и текст исключений в журнал не попадают. Скрипт отправки сводки не включает эти файлы.
+## Build from source
 
-В событии `route` поле `state` описывает поиск пути. Например, `ready` означает готовый путь, `no-path` — путь не найден, `segment-blocked` — следующий отрезок стал непроходимым. Поле `endGap` показывает расстояние от конца пути до цели в клетках. Поле `view` отличает карту и мир от свёрнутого окна, фонового режима и отсутствия данных камеры. `segments` считает отрезки, переданные отрисовщику. Часть из них может оказаться за пределами экрана.
-
-При `no-path` смотрите поле `reason`. Значение `blocked-start` означает, что рядом со стартом нет проходимой клетки, `blocked-goal-window` — такой клетки нет в пределах 32 клеток по каждой оси от цели. При `disconnected-goal` до проходимой цели нет связного пути по сетке, при `disconnected-goal-window` нет пути к доступным клеткам вокруг заблокированной цели. `node-budget` означает, что исчерпан лимит поиска.
-
-## Сборка из исходников
-
-Для разработки нужны Windows x64 и .NET 10 SDK. Запускайте команды из корня репозитория.
+Use Windows x64 and the .NET 10 SDK. Run these commands from the repository root.
 
 ```powershell
 dotnet build src/POE2Radar.Overlay/POE2Radar.Overlay.csproj -c Quest -p:Platform=x64
@@ -81,12 +74,12 @@ dotnet run --project tests/CampaignGuide.Tests.csproj -c Release -p:Platform=x64
 dotnet run --project tests/CampaignGuide.Tests.csproj -c Quest -p:Platform=x64
 ```
 
-Исполняемый файл находится в `src/POE2Radar.Overlay/bin/x64/Quest/net10.0-windows/`. При запуске этой сборки оставьте DLL рядом с ним. В тестах используются локальные примеры. Для повтора внешней телеметрии передайте `--replay` с каталогом сеанса, содержащим `timeline.jsonl`, и путём выходного CSV.
+Find the executable in `src/POE2Radar.Overlay/bin/x64/Quest/net10.0-windows/` and keep its DLLs alongside it. The tests use local fixtures. To replay external telemetry, pass `--replay` with the session directory containing `timeline.jsonl` and the output CSV path.
 
-Для упаковки автономной версии выполните `./publish.ps1` в PowerShell 5.1 или новее. Архив появится в папке `artifacts`. При выпуске издатель выполняет `./publish.ps1 -SignUpdate` с ключом CNG, публикует ZIP и подписанный update.json в GitHub Releases, затем помещает тот же update.json в корень ветки beta или main.
+Run `./publish.ps1` in PowerShell 5.1 or later to create a self-contained ZIP in `artifacts`. For a release, the publisher runs `./publish.ps1 -SignUpdate` with a CNG key, publishes the ZIP and signed `update.json` on GitHub Releases, then places the same `update.json` at the root of `beta` or `main`.
 
-## Благодарности и лицензия
+## License and credits
 
-Проект основан на [POE2Radar от Sikaka](https://github.com/Sikaka/POE2Radar). Спасибо Sikaka и участникам проекта за основу радара, работу с картой и отрисовку маршрутов. Квест-хелпер развивается отдельно. [Исходная версия с маршрутом кампании](https://github.com/firerister-ops/POE2Radar/tree/4765e83d22b2f763286ab20eda81864660ad399b) · [Лицензия MIT](LICENSE).
+PoE2 Quest is free, with source code available under the [MIT License](LICENSE).
 
-[Сторонние компоненты](THIRD-PARTY-NOTICES.md)
+The project builds on [POE2Radar by Sikaka](https://github.com/Sikaka/POE2Radar). Thanks to Sikaka and the contributors for the radar, map, and route rendering. [Original campaign routing fork](https://github.com/firerister-ops/POE2Radar/tree/4765e83d22b2f763286ab20eda81864660ad399b) · [Third-party notices](THIRD-PARTY-NOTICES.md)
