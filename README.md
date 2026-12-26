@@ -4,7 +4,7 @@ PoE2 Quest is a free, open-source quest helper for the six-act Path of Exile 2 c
 
 **Windows x64 · Path of Exile 2 1.0 · MIT License**
 
-**[Download Stable 0.2.0](https://github.com/firerister-ops/PoE2Quest/releases/tag/v0.2.0)** · [All releases](https://github.com/firerister-ops/PoE2Quest/releases) · [Campaign quest graph](docs/quest-graph.md) · [AI Bot Forge Discord](https://discord.gg/TaUVDVVXDK)
+**[Download Stable](https://github.com/firerister-ops/PoE2Quest/releases/latest)** · [All releases](https://github.com/firerister-ops/PoE2Quest/releases) · [Campaign quest graph](docs/quest-graph.md) · [AI Bot Forge Discord](https://discord.gg/TaUVDVVXDK)
 
 ## Navigation in game
 
@@ -30,7 +30,7 @@ The full settings panel is shown here. Scroll down in the app to choose your int
 
 ## Interface language and game clients
 
-**Interface language** controls the helper's settings panel and quest hints independently of the game's language. Choose English, French, German, Spanish, Japanese, Korean, Brazilian Portuguese, Russian, Thai, or Turkish. [Global Path of Exile 2 client languages](https://store.steampowered.com/app/2694490/Path_of_Exile_2/?l=english#game_area_details)
+**Interface language** controls the helper's settings panel and quest hints independently of the game's language. English is the default. Choose English, French, German, Spanish, Japanese, Korean, Brazilian Portuguese, Russian, Thai, or Turkish. [Global Path of Exile 2 client languages](https://store.steampowered.com/app/2694490/Path_of_Exile_2/?l=english#game_area_details)
 
 **English game text gives the most complete quest-step detection.** Some steps use English text from the quest tracker or `Client.txt`. A subset also recognizes Russian quest text. Area, inventory, object, and terrain detection use internal IDs and data structures across client languages.
 

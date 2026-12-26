@@ -250,7 +250,11 @@ internal static class QuestWindowChecks
             while (!done()) await Task.Delay(20, timeout.Token);
         }
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Check(fake.Settings.Language == "en" && Control<Button>("Start").Content.ToString() == "Start",
+            "English is the default interface language");
         Shot("idle");
+        var language = Control<ComboBox>("InterfaceLanguage");
+        language.SelectedItem = language.Items.OfType<Choice>().Single(x => x.Id == "ru");
         var options = Control<Expander>("FlaskOptions");
         Check(!options.IsExpanded && !fake.Settings.Flasks && fake.Settings.LifeKey == '1' &&
             fake.Settings.ManaKey == '2', "flasks: disabled and collapsed by default");
@@ -280,7 +284,7 @@ internal static class QuestWindowChecks
         Check(flags.All(n => Control<CheckBox>(n).IsChecked == true), "all four settings on by default");
         void Toggle(string name) => ((IToggleProvider)new CheckBoxAutomationPeer(Control<CheckBox>(name))).Toggle();
         foreach (var name in flags) Toggle(name);
-        Check(fake.Settings == new QuestSettings(false,false,false,false), "toggles apply without a game");
+        Check(fake.Settings == new QuestSettings(false,false,false,false,Language: "ru"), "toggles apply without a game");
         Check(Control<ComboBox>("Navigation").SelectedIndex == 0 && Control<Slider>("RouteLineSize").Value == 100 &&
             Control<Slider>("RouteCompassSize").Value == 100 && Control<Slider>("RouteIconSize").Value == 100,
             "navigation defaults to compass at 100 percent");

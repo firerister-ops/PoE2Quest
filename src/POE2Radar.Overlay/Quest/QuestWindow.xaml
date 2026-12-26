@@ -112,11 +112,11 @@
    <ScrollViewer MaxHeight="494" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel>
    <Grid Margin="15,11,15,12">
-    <Grid.ColumnDefinitions><ColumnDefinition Width="94"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" MaxWidth="148"/><ColumnDefinition/></Grid.ColumnDefinitions>
     <Grid.RowDefinitions><RowDefinition Height="24"/><RowDefinition Height="24"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <TextBlock Foreground="{StaticResource Hint}" Text="{q:Loc 'Персонаж'}"/>
     <TextBlock Foreground="{StaticResource Hint}" Grid.Row="1" Text="{q:Loc 'Зона'}"/>
-    <TextBlock Foreground="{StaticResource Hint}" Grid.Row="2" Text="{q:Loc 'Текущая цель'}"/>
+    <TextBlock Foreground="{StaticResource Hint}" Grid.Row="2" Margin="0,0,10,0" TextWrapping="Wrap" Text="{q:Loc 'Текущая цель'}"/>
     <TextBlock x:Name="Character" Grid.Column="1" Text="—" TextTrimming="CharacterEllipsis"/>
     <TextBlock x:Name="Zone" Grid.Column="1" Grid.Row="1" Text="—" TextTrimming="CharacterEllipsis"/>
     <TextBlock x:Name="Objective" Grid.Column="1" Grid.Row="2" Text="—" TextWrapping="Wrap" Foreground="#D9B575"/>

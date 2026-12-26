@@ -14,7 +14,7 @@ internal sealed class QuestLanguage : INotifyPropertyChanged
 {
     internal static QuestLanguage Current { get; } = new();
 
-    public string Code { get; private set; } = "ru";
+    public string Code { get; private set; } = QuestText.DefaultLanguage;
     public event PropertyChangedEventHandler? PropertyChanged;
 
     internal void Select(string code)
@@ -38,6 +38,8 @@ public sealed class LocExtension(string source) : MarkupExtension
 
 internal static partial class QuestText
 {
+    internal const string DefaultLanguage = "en";
+
     internal static IReadOnlyList<QuestLocale> Languages { get; } =
     [
         new("ru", "Русский"), new("en", "English"), new("fr", "Français"),
@@ -60,7 +62,7 @@ internal static partial class QuestText
     private static partial Regex Separators();
 
     internal static string Normalize(string? code) =>
-        Languages.Any(l => l.Code == code) ? code! : "ru";
+        Languages.Any(l => l.Code == code) ? code! : DefaultLanguage;
 
     internal static string Text(string? source, string locale)
     {
@@ -102,7 +104,7 @@ internal static partial class QuestText
     private sealed class LocalizedBinding : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-            Text((string)parameter, value as string ?? "ru");
+            Text((string)parameter, value as string ?? DefaultLanguage);
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
             Binding.DoNothing;

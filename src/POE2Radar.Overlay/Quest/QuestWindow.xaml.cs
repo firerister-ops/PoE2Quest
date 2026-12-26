@@ -20,7 +20,7 @@ public sealed record QuestSettings(
     ushort LifeKey = '1', ushort ManaKey = '2', int LifeMs = 2500, int ManaMs = 2000,
     NavigationMode Navigation = NavigationMode.Compass, int NavigationSize = 100,
     string? UpdateTrack = null, bool AutomaticUpdates = true,
-    int? LineSize = null, int? CompassSize = null, int? IconSize = null, string Language = "ru")
+    int? LineSize = null, int? CompassSize = null, int? IconSize = null, string Language = QuestText.DefaultLanguage)
 {
     [JsonIgnore] public int EffectiveLineSize => Math.Clamp(LineSize ?? NavigationSize, 50, 150);
     [JsonIgnore] public int EffectiveCompassSize => Math.Clamp(CompassSize ?? NavigationSize, 50, 150);
