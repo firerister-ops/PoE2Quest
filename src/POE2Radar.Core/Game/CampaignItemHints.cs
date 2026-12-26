@@ -6,7 +6,7 @@ public sealed partial class CampaignGuide
 
     // A source is useful before a drop exists. It has no position and must never
     // enter the goal queue. Use character history, not just the current bag.
-    public string? ItemHint => !IsCampaign || _suppressed ? null : _area switch
+    public string? ItemHint => !IsCampaign || _suppressed || CampaignFinished ? null : _area switch
     {
         "G1_2" => Missing("CroneDrop", "Голова волка · Бейра"),
         "G1_5" when !Known("spikes") && !Known("tree") && _step?.Key != "returnRunes" &&
@@ -29,7 +29,7 @@ public sealed partial class CampaignGuide
             Missing("MedallionSerpentClan", "Реликвия клана Кабалы · убивайте монстров по пути"),
             Missing("SerpentClanCasterBossDrop", "Книга +2 · Кабала")),
         "G2_4_3" when _step?.Key != "returnWater" => Missing("EssenceOfTheWaterGod", "Эссенция бога воды · у богини после Азариана"),
-        "G2_8" => Missing("SuicideNote", "Прощальное письмо · ищите тело солдата у основания башни"),
+        "G2_8" when FindLetter => "Прощальное письмо · ищите тело солдата у основания башни",
         "G3_3" => Missing("QuadrillaSkillBook", "Книга +2 · Silverfist"),
         "G3_4" when !Known("SnakeLadyPotionConsumable") =>
             Missing("SnakeLadyPotion", "Яд для Серви · ищите в сундуке"),

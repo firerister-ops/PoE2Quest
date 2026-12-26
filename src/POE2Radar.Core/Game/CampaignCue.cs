@@ -60,20 +60,28 @@ public sealed partial class CampaignGuide
     {
         "G4_1_1" or "G4_1_2" => Known("GoblinGiantBoss"),
         "G4_3_1" or "G4_3_2" => Known("siren"),
+        "G4_4_3" => _passed.Contains("usedTattoo4") && !_held.Contains("Tattoo4"),
         "G4_5_1" or "G4_5_2" => Known("prisoner"),
         "G4_7" => Known("shrike"),
         _ => false
     };
 
-    public bool CanReturnToShip => IsCampaign && !_suppressed && IslandComplete &&
+    public bool CanReturnToShip => IsCampaign && !_suppressed && !CampaignFinished && IslandComplete &&
         ObjectiveKey is not ("freeMatiki" or "islandCaptain" or "islandTalk" or "islandWitness") &&
         ObjectiveKey?.StartsWith("pickup/", StringComparison.Ordinal) != true;
 
     public CampaignCue? TravelCue()
     {
-        if (!IsCampaign || _suppressed || _current?.Rule.HandIn != null) return null;
+        if (!IsCampaign || _suppressed || CampaignFinished || _current?.Rule.HandIn != null) return null;
         static CampaignCue Map(string code, string name) => new(code, "Сюда · " + name);
         static CampaignCue Home(string reason) => new(null, "В город · " + reason);
+        if (TownJourneyDestination() is { } townJourney) return Map(townJourney, ArenaOnwardName(townJourney));
+        if (_area == "G2_town" && _townBagRead && RecoverLetter) return Map("G2_8", "Дешар · письмо для Шамбрин");
+        if (ReturnLetterFromDeshar) return Map("G2_town", "Караван Ардуры · Шамбрин");
+        if (Rescue != null && ActiveStage?.Key is "returnTavakai" or "rescued")
+            return Map("G6_1", "Искажённые просторы");
+        if (_area == "G6_6_2" && ActiveStage?.Key == "beastExit")
+            return Map("G_Endgame_Town", "Убежище Зиккурата");
 
         // The two Halani nodes share a label. Only G2_3s moves the caravan to the storm.
         if (_current?.Rule.Key == "freeMatiki") return null;
@@ -84,6 +92,17 @@ public sealed partial class CampaignGuide
         }
         if (ActiveStage is { Key: "sandstorm" })
             return new("G2_3s", "Сюда · Песчаная буря", Expedition: true);
+        if ((_area == "G5_5" || ActiveStage == null) && VeronicaWaypoint() is { } veronicaStop)
+            return Map(veronicaStop, VeronicaWaypointName(veronicaStop));
+        if (_legs.Contains(ArenaTownTransfer) && ArenaOnwardWaypoint() is { } transfer)
+        {
+            if (_area == "G5_6") return new(null, ArenaPortalHint(transfer));
+            if (_area == "G5_town") return Map(transfer, ArenaOnwardName(transfer));
+        }
+        if ((_area == "G5_6" && ActiveStage?.Key == "returnVeronica" && _current?.Rule.Key != "arenaExitLift" ||
+            _current?.Rule.Key == "afterVeronicaWaypoint") &&
+            ArenaOnwardWaypoint() is { } arenaOnward)
+            return Map(arenaOnward, ArenaOnwardName(arenaOnward));
         if (ActiveStage is { } stage) return stage.Home is { } reason ? Home(reason) : null;
 
         // Menu destinations follow the selected leg. Never pick an arbitrary open map node.
@@ -101,7 +120,9 @@ public sealed partial class CampaignGuide
             var destination = CaravanDestination();
             return Map(destination.Code, destination.Name) with { Expedition = true };
         }
-        if (_step?.Key is "introMakoru" or "mapMakoru" or "talkRhodri") return null;
+        // Opening Rhodri's sailing map can leave "Speak to Rhodri" pinned.
+        // The dock objective stays on the captain while the map points to Ngakanu.
+        if (_step?.Key is "introMakoru" or "mapMakoru") return null;
         if (key is "captain" or "ship")
         {
             var island = IslandDestination();
@@ -135,7 +156,7 @@ public sealed partial class CampaignGuide
             "G3_6_2" when Known("VaalSoulGem") && !Known("G3_2_2") => Home("к путевой точке"),
             "G3_11" when _held.Contains("ZigguratDoorKey") => Home("Альва"),
             "G4_3_2" when _passed.Contains("siren") => Home("Кингсмарш"),
-            "G4_11_2" when _passed.Contains("tribe") => Home("Ориат"),
+            "G4_11_2" when _passed.Contains("tribe") => Home("Кингсмарш"),
             "G4_2_2" when _held.Contains("Verisium") && !Known("VerisiumSpikes") => Home("Данниг"),
             "G4_2_2" when _passed.Contains("JourneyEndAfflictionDemonBoss") && !Known("tujen") && !Known("BlindBeastSkillBook") => Home("Туджен"),
             _ => null

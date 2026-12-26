@@ -25,6 +25,7 @@ public sealed partial class CampaignGuide
             "G2_5_2" => !Known("MastodonTusks"),
             "G2_4_3" => !Known("EssenceOfTheWaterGod") && !Known("water"),
             "G2_7" => !Known("ruby"),
+            "G2_8" => LetterRewardPending || !Known("G2_9_1") && !Known("jamanra"),
             "G2_9_2" => !Known("torgul"),
             "G2_12" => !Known("jamanra"),
             "G2_13" or "G3_10" => false,
@@ -60,6 +61,7 @@ public sealed partial class CampaignGuide
     // campaign destinations, not a claim that the character unlocked them.
     private static string? ReturnWaypoint(string area) => area switch
     {
+        "G5_2" => "Трущобы Теополиса",
         "G5_3_1" => "The Cisterns",
         "G5_4" => "Den of Pleasure",
         "G5_5" => "Plaza of Patrons",
@@ -85,7 +87,7 @@ public sealed partial class CampaignGuide
         _ => ZoneGuide.Shared.Area(area) is { Waypoint: true } zone ? zone.Name : null
     };
 
-    public string? SearchHint => !IsCampaign || _suppressed ? null :
+    public string? SearchHint => !IsCampaign || _suppressed || CampaignFinished ? null :
         _area == Freythorn ? FreythornSearchHint :
         TreePending ? TreeHint :
         _area == "G1_5" && _current == null && _nearby == null ? ItemHint : null;

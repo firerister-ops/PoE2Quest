@@ -25,8 +25,8 @@ public sealed partial class OverlayRenderer
                 if (MathF.Max(previous.X,p.X) >= map.X && MathF.Min(previous.X,p.X) <= map.X + map.Width &&
                     MathF.Max(previous.Y,p.Y) >= map.Y && MathF.Min(previous.Y,p.Y) <= map.Y + map.Height)
                 {
-                    rt.DrawLine(previous, p, _caption, 3f);
-                    rt.DrawLine(previous, p, _gold, 1.5f);
+                    rt.DrawLine(previous, p, _caption, 3f * ctx.LineSize);
+                    rt.DrawLine(previous, p, _gold, 1.5f * ctx.LineSize);
                     CornerSegments++;
                 }
                 previous = p;
@@ -95,14 +95,14 @@ public sealed partial class OverlayRenderer
             // Project a short ray so a distant goal behind the camera plane still has a bearing.
             var ray = Vec.Normalize(target - grid) * GridConstants.GridToWorld;
             if (ProjectGround(player.X + ray.X, player.Y + ray.Y) is { } tip && tip != origin)
-                Compass(origin, tip - origin, ctx.Size);
+                Compass(origin, tip - origin, ctx.CompassSize);
             if (ProjectGround(target.X * GridConstants.GridToWorld, target.Y * GridConstants.GridToWorld) is { } dest)
                 Destination(dest, ctx);
             return;
         }
         if (ctx.Points.Count == 0) return;
         Vec? previous = origin;
-        float offset = 21 * ctx.Size;
+        float offset = 21 * ctx.LineSize;
         for (int i = 0; i < ctx.Points.Count; i++)
         {
             var (gx, gy) = ctx.Points[i];
@@ -110,11 +110,11 @@ public sealed partial class OverlayRenderer
             if (projected is { } p && previous is { } from)
             {
                 if (ctx.Mode == NavigationMode.Trail)
-                    Trail(from, p, ctx.Size, ref offset);
+                    Trail(from, p, ctx.LineSize, ref offset);
                 else
                 {
-                    Line(rt, from, p, ctx.Size);
-                    if (i > 0 && Vec.DistanceSquared(from, p) > 1600) _art.Diamond(from, 5*ctx.Size);
+                    Line(rt, from, p, ctx.LineSize);
+                    if (i > 0 && Vec.DistanceSquared(from, p) > 1600) _art.Diamond(from, 5*ctx.LineSize);
                 }
             }
             previous = projected;
@@ -125,22 +125,22 @@ public sealed partial class OverlayRenderer
     private void Destination(Vec p, RenderContext ctx)
     {
         if (p.X < 0 || p.X > _window.Width || p.Y < 0 || p.Y > _window.Height) return;
-        _art.Icon(ctx.Icon, p - new Vec(0, 18*ctx.Size), 31*ctx.Size);
+        _art.Icon(ctx.Icon, p - new Vec(0, 18*ctx.IconSize), 31*ctx.IconSize);
     }
 
-    private void DrawPaths(ID2D1RenderTarget rt, RenderContext ctx, Vec player, Vec center, float scale)
+    private void DrawPaths(ID2D1RenderTarget rt, RenderContext ctx, Vec player, Vec center, float scale, Vec? marker)
     {
-        if (ctx.Points.Count == 0) return;
         Vec previous = center;
         for (int i = 0; i < ctx.Points.Count; i++)
         {
             var (gx, gy) = ctx.Points[i];
             var p = Project(new Vec(gx, gy), player, center, scale);
-            Line(rt, previous, p, ctx.Size);
-            if (i > 0 && Vec.DistanceSquared(previous, p) > 1600) _art.Diamond(previous, 4*ctx.Size);
+            Line(rt, previous, p, ctx.LineSize);
+            if (i > 0 && Vec.DistanceSquared(previous, p) > 1600) _art.Diamond(previous, 4*ctx.LineSize);
             previous = p;
         }
-        Destination(previous, ctx);
+        if (marker is { } target) Destination(Project(target, player, center, scale), ctx);
+        else if (ctx.Points.Count > 0) Destination(previous, ctx);
     }
 
     private static Vec Project(Vec cell, Vec player, Vec center, float scale)

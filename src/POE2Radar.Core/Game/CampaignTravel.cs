@@ -27,7 +27,7 @@ public sealed partial class CampaignGuide
                 "WaterLevelLever_FinalLever"],
             "G5_7" => ["CedrusPantheon", "InnocenceTemple"],
             "G5_4" => ["DwarvenPipeBoss"],
-            "G5_8_2" => ["PrimordialBlightBoss"],
+            "G5_8_2" => ["PrimordialBlightBoss", "AreaTransition_Animate"],
             "G5_11" => ["AreaTransition_Animate", "Checkpoint_DominusBusts", "KeyBustDispenser1", "KeyBustDispenser2",
                 "KeyBustDispenser3", "KeyBustDispenser4"],
             "G5_12" => ["AreaTransition_Animate", "AreaTransition_Animate_Toggleable"],
@@ -48,22 +48,41 @@ public sealed partial class CampaignGuide
             "G3_6_1" => [GemCheckpoint, EntranceSocket, BossSocket, ExitSocket, "AreaTransition_Animate"],
             "G3_6_2" => [Generator],
             "G3_10_Airlock" => ["Waypoint", "AreaTransition_Animate"],
-            "G4_town" => ["BoatCaptainFemale", "BoatCaptainFemaleTavakaiDefeated", "LilyRothsCrewBrawnTownCaptain", "MultiplexPortal", "Dannig", "Waypoint"],
+            "G4_town" => ["BoatCaptainFemale", "BoatCaptainFemaleTavakaiDefeated", "LilyRothsCrewBrawnTownCaptain", "MultiplexPortal", "Dannig", "Waypoint", "KaruiMedicineWomanKingsmarch"],
             "G4_2_1" => ["AreaTransition_Animate"],
             "G4_2_2" => ["CaptainRothBoss", "TujenJourneysEndSummon", "ArenaQuestPortal", "JourneyEndAfflictionDemonBoss"],
             "G4_1_1" => ["ArenaBeastBoss", "AreaTransition_Animate"],
             "G4_1_2" => ["GoblinGiantBoss"],
             "G4_4_3" => ["NavaliHallsOfTheDead"],
-            "G4_4_1" => ["BoatCaptainFemale"],
-            "G4_8a" => ["ClericArastas", "ChurchFrontDoor"],
-            "G5_town" => ["Waypoint", "MultiplexPortal"],
+            "G4_4_2" => ["ArenaTotem", "AncestorPortal"],
+            "G4_4_1" => ["BoatCaptainFemale", "AreaTransition_Animate", "NavaliCorpse"],
+            "G4_8a" or "G4_8b" => ["ClericArastas", "TwilightOrderIsland", "ChurchFrontDoor", "ChurchBackDoor", "ChurchForceFieldDoor"],
+            "G4_10" => ["PrecursorEntranceDoor", "HoodedMentorDigsite"],
+            "G5_1" => ["Cedrus", "AreaTransition_Animate"],
+            "G5_town" => ["Waypoint", "MultiplexPortal", "AreaTransition_Animate"],
+            "G5_5" => ["AreaTransition_Animate", "SummonAlly"],
+            "G5_6" => ["AreaTransition_Animate", "Waypoint", "AreaTransitionNoLift_Bottom"],
+            "G5_2" or "G5_3_1" => ["AreaTransition_Animate"],
             "G6_town" => ["HoodedMentorAct6TownStart", "AreaTransition_Animate", "Waypoint", "MultiplexPortal"],
-            "G6_6_2" => ["DoryaniEndgameTransition", "AreaTransitionEndgameTown"],
+            "G6_2" or "G6_3" or "G6_4" or "G6_5" or "G6_6_1" => ["AreaTransition_Animate"],
+            "G6_6_2" => ["DoryaniEndgameTransition", "AreaTransitionEndgameTown", "PortalTransition"],
             _ => []
         };
+        if (_area.StartsWith("G5_", StringComparison.Ordinal))
+        {
+            if (_area == "G5_4") _travelNames = [.. _travelNames, "AreaTransition_Animate_Toggleable"];
+            if (_area == "G5_13") _travelNames = [.. _travelNames, "AreaTransition_Arena"];
+            foreach (var point in OriathPoints.Values)
+                if (point.Area == _area) _tileNames.Add(point.Tile);
+        }
+        if (_rules.Any(r => DestinationTile(r.Key)) && !_travelNames.Contains("AreaTransition_Animate"))
+            _travelNames = [.. _travelNames, "AreaTransition_Animate"];
         switch (_area)
         {
             case "G1_6": _tileNames.Add("IntroArea"); break;
+            case "G5_1": _tileNames.UnionWith(["CedrusLedgeFeature_01", "Town_Exit_Lower_02"]); break;
+            case "G4_4_1": _tileNames.UnionWith(["Sinkhole_Surface_QuarterWalkable_01", "SudokuArena_03"]); break;
+            case "G4_4_2": _tileNames.Add("Sinkhole_Quarter_BridgeDown_01"); break;
             case "G1_15": _tileNames.Add("ArenaBottom_01"); break;
             case "G2_3": _tileNames.UnionWith(["CliffBorderOuter_Transition", "GatesSubcanyonTracks_Long_1"]); break;
             case "G3_3": _tileNames.UnionWith(["RuinedThinwall_End_02", "RuinedThinwall_Tri_06", "RuinedThinwall_End_03_feature"]); break;
@@ -72,10 +91,16 @@ public sealed partial class CampaignGuide
             case "G3_4": _tileNames.Add("Machinarium_Entrance_01"); break;
             case "G3_2_2": _tileNames.UnionWith(["EntranceBog_02", "WaterWays_to_CarverBog"]); break;
             case "G3_5": _tileNames.UnionWith(["ChimeralJungle_to_ChaosTemple", "JungleWall_Cv_01"]); break;
-            case "G5_11": _tileNames.UnionWith(["GrandStaircase_Lower_01", "GrandStaircase_Upper_01"]); break;
+            case "G5_11":
+                _tileNames.UnionWith(["GrandStaircase_Lower_01", "GrandStaircase_Upper_01"]);
+                _tileNames.UnionWith(EstateSearchTiles);
+                break;
             case "G5_4": _tileNames.Add("Den_PleasureDaddy_02"); break;
             case "G5_8_2": _tileNames.Add("BlightCore01"); break;
             case "G6_town": _tileNames.Add("G6_Town_Main_01"); break;
+            case "G6_4": _tileNames.Add(DreamDeckLadder); break;
+            case "G6_5": _tileNames.Add(OrianaTreeRoom); break;
+            case "G6_6_2": _tileNames.UnionWith(NexusApproaches.Select(p => p.Tile)); break;
             case "G1_town": _tileNames.Add("Encampment_01"); break;
             case "G2_town": _tileNames.UnionWith(["caravan_front_01", "GarukhanShrine"]); break;
             case "G3_town":
@@ -159,6 +184,14 @@ public sealed partial class CampaignGuide
             _anchors.Values.Count(a => a.Name == "MultiplexPortal") == 1 &&
             _anchors.Values.Any(a => a.Name == "MultiplexPortal" && Vec.Distance(player, a.Grid) <= Near))
             _legs.UnionWith(["arrived", "viaPortal"]);
+        if (_area.EndsWith("_town", StringComparison.Ordinal) && _legs.Contains("viaPortal") && _localWaypoint is { } pad)
+            foreach (var portal in _anchors.Values)
+                if (portal.Name == "MultiplexPortal" && Vec.Distance(player, portal.Grid) <= Near)
+                {
+                    // This is an estimate from the observed landing and waypoint.
+                    _townWaypointSeconds[_area[1]] = Math.Clamp(Vec.Distance(portal.Grid, pad.Grid) / 30, 1, 25);
+                    break;
+                }
     }
 
     private bool CoreWaypoint => _area == "G3_town" && (Known("VaalSoulGem") || _passed.Contains("core"))
@@ -235,7 +268,7 @@ public sealed partial class CampaignGuide
             if (portal is not { } p) return null;
             if (Vec.Distance(player, p.Grid) > 23) _legs.Add("returning");
             return _legs.Contains("returning")
-                ? Point(p, "returnPortal", "Проверить портал → " + destination) : null;
+                ? Point(p, "returnPortal", (_area == "G5_town" ? "Вернитесь через портал → " : "Проверить портал → ") + destination) : null;
         }
 
         Goal? SouthExit(string tile)
@@ -280,24 +313,36 @@ public sealed partial class CampaignGuide
         if (CoreWaypoint)
             return Point(Find("WaypointTimePresent") ?? Find("Waypoint"), "ruinsWaypoint", CoreWaypointHint);
 
+        // Arastas is already tracked during the optional Eye detour. Keep the
+        // observed arrival portal while the player sells loot in Kingsmarch.
+        if (_area == "G4_town" && _step?.Key == "toArastas" && _origin is "G4_4_1" or "G4_4_2" &&
+            !Known("G4_4_3") && _legs.Contains("viaPortal") &&
+            _anchors.Values.Count(a => a.Name == "MultiplexPortal") == 1)
+            return Point(Find("MultiplexPortal"), "returnPortal",
+                _origin == "G4_4_1" ? "Вернитесь через портал → Око Хинекоры" : "Вернитесь через портал → Залы мёртвых");
+
+        if (_area == "G5_town" && VeronicaWaypoint() is { } veronicaStop &&
+            Point(Find("Waypoint"), "veronicaWaypoint", "Путевая точка → " + VeronicaWaypointName(veronicaStop)) is { } veronicaRoute)
+            return veronicaRoute;
+        if (_area == "G5_town" && _origin == "G5_6" && VeronicaBookReceived &&
+            ArenaOnwardWaypoint() is { } onward)
+            return Point(Find("Waypoint"), "afterVeronicaWaypoint", "Путевая точка → " + ArenaOnwardName(onward));
+
         if (ResumeFromTown && _step?.Key is not ("toMawdun" or "toHalani" or "townRisu" or "townAsala" or "toTraitor" or "exitTraitor" or "toDeshar" or "toDreadnought" or "toArastas" or "toNgakanu" or "toOriath"))
         {
             var destination = ReturnWaypoint(_origin);
-            var reminder = _area == "G5_town" ? Hideaway() : null;
-            var prefix = reminder == null ? "" : reminder + " · ";
             // A return portal goes straight to the departure position. A waypoint
             // in that same zone is the shortest alternative by zone transitions.
             if (_legs.Contains("viaPortal") && Find("MultiplexPortal") != null)
             {
-                var back = Portal(destination ?? _origin);
-                return back == null ? null : back with { Rule = back.Rule with { Hint = prefix + back.Rule.Hint } };
+                return Portal(destination ?? _origin);
             }
             if (destination != null)
             {
                 var waypoint = Find("Waypoint") ?? (_origin is "G3_14" or "G3_16" or "G3_17"
                     ? Find("WaypointTimePast") ?? Find("WaypointTimePresent")
                     : Find("WaypointTimePresent") ?? Find("WaypointTimePast"));
-                return Point(waypoint, "resumeWaypoint", prefix + "Путевая точка → " + destination);
+                return Point(waypoint, "resumeWaypoint", "Путевая точка → " + destination);
             }
         }
 
@@ -503,6 +548,7 @@ public sealed partial class CampaignGuide
                     : Find("LilyRothsCrewBrawnTownCaptain", ship.Center, 138) ?? Find("BoatCaptainFemale", ship.Center, 138);
                 var voyage = _step?.Key is "introMakoru" or "mapMakoru" ? "Поговорите с Макору"
                     : _step?.Key == "talkRhodri" ? "Поговорите с Родри"
+                    : _step?.Key == "toNgakanu" ? "Поговорите с Родри → Нгакану"
                     : "Поговорите с Макору → " + IslandDestination().Name;
                 return Point(captain, "captain", voyage)
                     ?? Mark("KalguurShip_Town_01_ghost", "ship", "К причалу · " + voyage);
@@ -534,18 +580,57 @@ public sealed partial class CampaignGuide
             case "G4_1_2":
                 return Known("GoblinGiantBoss") ? null : Mark("GoblinCaveArena_01", "goblinArena", "Победите Крутога");
             case "G4_4_3":
-                return Point(Find("NavaliHallsOfTheDead"), "navaliTrial", "Навали → применить книгу +2");
+                return Point(Find("NavaliHallsOfTheDead"), "navaliTrial", "Навали → применить татуировку +2");
+            case "G4_10":
+                if (!_passed.Contains("benedictus")) return null;
+                if (Find("HoodedMentorDigsite") is { } mentorDig)
+                    return Point(mentorDig, "excavatedSite", ForgeHint);
+                if (Tile("BossArena_Forge_PCR_01")?.ForgeRoom is { } room)
+                    return new(new(_area, _area, TravelStage, [], "excavatedSite", "entity", "", ForgeHint),
+                        "forge:room", room);
+                return Point(Find("PrecursorEntranceDoor"), "excavatedSite", ForgeHint);
             case "G4_4_1":
-                return Known("G4_4_3") ? Point(Find("BoatCaptainFemale"), "islandCaptain", "Капитан · " + Kingsmarch()) : null;
-            case "G4_8a":
-                return Point(Find("ClericArastas"), "arastasCleric", "Служитель Арастаса · проверить три компонента", 23)
-                    ?? Point(Find("ChurchFrontDoor"), "churchDoor", "Передняя дверь Арастаса");
+                return Known("G4_4_3") ? Point(Find("BoatCaptainFemale"), "islandCaptain",
+                    "Поговорите с Макору → " + IslandDestination().Name) : null;
 
+            case "G5_2" or "G5_3_1" or "G5_6" when _step == null:
+            {
+                var stages = Stages[_area];
+                var initial = _area switch
+                {
+                    "G5_3_1" => Known("vial") || Known("cisternWheelCleared") ? "findPlaza" : "nests",
+                    "G5_6" => "findThrax",
+                    _ => "findCistern"
+                };
+                return OriathFallback(stages.First(s => s.Key == initial),marks);
+            }
+            case "G5_4" when RewardObserved("armando") || Known("DwarvenPipeBossSkillBook"):
+                return OriathPoint("denReturn","Вернитесь в Подполье",marks);
             case "G5_4" when !RewardObserved("armando") && !Known("armando") && !Known("DwarvenPipeBossSkillBook") && !_legs.Contains("local/bossDown"):
                 return Mark("Den_PleasureDaddy_02", "armandoRoom", "Арена Армандо → книга +2");
             case "G5_8_2" when !Known("blight") && !Known("SpiritDraught3") && !_legs.Contains("local/bossDown"):
                 return Mark("BlightCore01", "blightCore", "Сердце склепа → босс");
             case "G5_11":
+                if (_step?.Key == "searchBusts")
+                {
+                    // Count pickups from the quest inventory. Opening a display or reaching a checkpoint is not a pickup.
+                    bool upperPair = _items.Contains("DominusBust1") && _items.Contains("DominusBust2");
+                    bool lowerPair = _items.Contains("DominusBust3") && _items.Contains("DominusBust4");
+                    if (EstateStairs(marks) is { } estate)
+                    {
+                        bool upstairs = OnUpperEstateFloor(player, estate);
+                        if (upstairs) _legs.Add("estate/upperVisited");
+                        if (upstairs && upperPair && !lowerPair &&
+                            OriathPoint("local/downstairs", "Спуститесь по центральной лестнице за бюстами", marks) is { } down)
+                            return down;
+                        if (!upstairs && !upperPair && (lowerPair || !_legs.Contains("estate/upperVisited")) &&
+                            OriathPoint("local/upstairs", "Поднимитесь по центральной лестнице за бюстами", marks) is { } up)
+                            return up;
+                    }
+                    if (!(upperPair && lowerPair))
+                        SearchAreas = EstateBustSearch(player, marks);
+                    return null;
+                }
                 // The recording crosses levels via two separate transitions.
                 // Use a nearby observed transition at the grand staircase during a floor change.
                 if (Tile("GrandStaircase_Lower_01") is { } lower && Tile("GrandStaircase_Upper_01") is { } upper)
@@ -571,26 +656,26 @@ public sealed partial class CampaignGuide
             case "G5_town":
                 // Reward legs have priority in NextGoal, and still require their own evidence.
                 if (_origin is "G5_13" or "G5_16")
-                {
-                    var back = Portal(_origin == "G5_13" ? "Колыбель девяти" : "площадь Спасителя");
-                    return back == null || Hideaway() is not { } reminder ? back
-                        : back with { Rule = back.Rule with { Hint = reminder + " · " + back.Rule.Hint } };
-                }
+                    return Portal(_origin == "G5_13" ? "Колыбель Девяти" : "Сквер Спасителя");
                 return _origin == "G5_8_2" && Known("G5_8_1") ? Point(Find("Waypoint"), "tombsWaypoint") : null;
             case "G6_town":
                 if (Known("G6_6_1"))
                     return _origin == "G6_6_1" && _legs.Contains("viaPortal")
                         ? Portal("владения Зверя") : Point(Find("Waypoint"), "beastWaypoint");
                 var mentor = Find("HoodedMentorAct6TownStart");
-                var expanse = Point(mentor, "dreamMentor", "Незнакомец → Corrupted Expanse", 17)
-                    ?? Point(Find("AreaTransition_Animate"), "expanse");
-                if (expanse != null || !_legs.Contains("dreamMentor") || mentor == null ||
-                    Tile("G6_Town_Main_01") is not { } center) return expanse;
-                if (Vec.Dot(center.Center - player, center.Center - mentor.Value.Grid) <= 0 ||
-                    Vec.Distance(center.Center, player) <= Near)
-                    _legs.Add("local/townCenter");
-                return _legs.Contains("local/townCenter") ? null
-                    : Mark("G6_Town_Main_01", "townCenter", "Через центр к выходу в Corrupted Expanse");
+                if (Point(mentor, "dreamMentor", "Поговорите со Скрытным", 17) is { } introduction)
+                    return introduction;
+                const string expanseHint = "Войдите в Искажённые просторы";
+                if (Tile("G6_Town_Main_01") is not { } town)
+                    return Point(Find("AreaTransition_Animate"), "expanse", expanseHint);
+                // The gate streams in after the town centre. The recorded town
+                // template puts its approach below this landmark.
+                var approach = town.Center + new Vec(12.5f, 307.5f);
+                return Point(Find("AreaTransition_Animate", approach, 69), "expanse", expanseHint)
+                    ?? (_legs.Contains("dreamMentor")
+                        ? new Goal(new(_area, "G6_1", TravelStage, [], "expanse", "entity", "AreaTransition_Animate", expanseHint),
+                            "expanse:" + town.Key, approach)
+                        : null);
             case "G6_6_2" when _passed.Contains("beast"):
                 return Point(Find("DoryaniEndgameTransition"), "epilogueDoryani", "Дориани → убежище Зиккурата", 17)
                     ?? Point(Find("AreaTransitionEndgameTown"), "epilogueExit", "Убежище Зиккурата → книга +2");

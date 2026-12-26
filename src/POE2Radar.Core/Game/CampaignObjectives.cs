@@ -14,6 +14,18 @@ public sealed partial class CampaignGuide
     private Goal? TownHandIn(Vec player, IReadOnlyList<Poe2Live.EntityDot> entities)
     {
         if (!_townBagRead || _held.Count == 0) return null;
+        // Act4Totem was already active on entering Kingsmarch, before talking
+        // to Kaimana. A real fin in the current bag takes priority over that flag.
+        if (_area == "G4_town" && _passed.Contains("tribe") && _held.Contains("GreatWhiteOneDrop") &&
+            !_held.Contains("KaomTotem"))
+        {
+            var fin = _rules.Single(r => r.Key == "kaimana");
+            foreach (var npc in _anchors.Values)
+                if (npc.Name == fin.Match)
+                    return new(fin, "e:" + npc.Id, npc.Grid, npc.Id);
+            // Recorded Kingsmarch position, until the NPC streams in from the docks.
+            return new(fin, "town/kaimana", new Vec(786.5f,1406.5f));
+        }
         Goal? best = null;
         float distance = float.PositiveInfinity;
         foreach (var rule in _rules)
@@ -46,6 +58,8 @@ public sealed partial class CampaignGuide
             _passed.Add("rust");
         if (_items.Contains("ZigguratDoorKey")) _passed.Add("queen");
         if (_items.Contains("Verisium") || _items.Contains("VerisiumSpikes")) _passed.Add("CaptainRothBoss");
+        if (_items.Contains("Tattoo1") && _items.Contains("Tattoo2") && _items.Contains("Tattoo3"))
+            _passed.Add("totems");
         if (_items.Contains("BlankTattoo4"))
         {
             _passed.Add("totems");
@@ -61,6 +75,10 @@ public sealed partial class CampaignGuide
         int before = HeldCores();
         _held.Clear();
         _held.UnionWith(items);
+        // History survives an update between receiving the reward and using it.
+        // Only a complete inventory read can confirm that it has left the bag.
+        if (_items.Contains("Tattoo4") && !_held.Contains("Tattoo4"))
+            _passed.Add("usedTattoo4");
         if (_area is "G3_6_1" or "G3_6_2")
         {
             foreach (var item in _held) _coreDrops.Remove(item);
@@ -69,6 +87,7 @@ public sealed partial class CampaignGuide
         }
         _townBagRead = _area.EndsWith("_town", StringComparison.Ordinal);
         if (previous != null && !_held.Contains(previous)) ObserveItemChange(previous);
+        if (_area == "G4_4_2") ObserveTrialPickup();
         _items.UnionWith(_held);
         RestoreBossProgress();
         if (Boss is { } boss && _passed.Contains(boss.Key)) _fighting = false;
@@ -85,16 +104,6 @@ public sealed partial class CampaignGuide
         }
         // Only a change between complete bag snapshots in this zone can show consumption.
         else if (hadSpikes) _passed.Add("tree");
-        // Preserve the last complete island snapshot through a restart in transit.
-        if (_area == "G4_11_1b")
-        {
-            if (_held.Contains("GreatWhiteOneDrop")) _legs.Add("islandFinHeld");
-            else _legs.Remove("islandFinHeld");
-        }
-        // Reaching Kaimana on the island does not prove a hand-in. An actual fin in
-        // Kingsmarch reopens this leg once per visit, including after a saved approach.
-        if (_area == "G4_town" && _held.Contains("GreatWhiteOneDrop") && _legs.Add("local/fin"))
-            _reached.Remove("kaimana");
         // The heart can leave the bag before the dagger appears. Retire only
         // the direction after seeing both items and then neither, never grant +2.
         if (_area == "G3_16" && _items.Contains("SacrificialHeart") && _items.Contains("AggoratDagger"))
@@ -142,14 +151,15 @@ public sealed partial class CampaignGuide
         string? use = null;
         foreach (var item in _held)
         {
-            if (CoveredByPassive(item)) continue;
+            if (item != "KaomTotem" && CoveredByPassive(item)) continue;
             use = item switch
             {
                 "ManorGargoyleDrop" => "Применить награду +20 HP",
                 "CroneDrop" => "Применить награду · +10% холода",
                 "SoulCoreConsumable" => "Применить награду · +10% огня",
                 "SerpentClanCasterBossDrop" or "CrowbellSkillBook" or
-                "QuadrillaSkillBook" or "BlindBeastSkillBook" or "DwarvenPipeBossSkillBook" => "Использовать книгу +2",
+                "FinalLetterSkillBook" or "QuadrillaSkillBook" or "BlindBeastSkillBook" or "DwarvenPipeBossSkillBook" or
+                "CyclopsBossSkillBook" or "BeastKilledSkillBook" => "Использовать книгу +2",
                 "SnakeLadyPotionConsumable" => "Выпить снадобье Серви",
                 "SpiritDraught1" or "SpiritDraught2" => "Разбить череп +30 духа",
                 "SpiritDraught3" => "Разбить череп +40 духа",
@@ -159,6 +169,37 @@ public sealed partial class CampaignGuide
             if (use != null) break;
         }
         return use == null ? hint : hint == null ? use : use + " · " + hint;
+    }
+
+    public string LandmarkLabel(Poe2Live.Landmark mark)
+    {
+        if (OriathFeature(_area, mark.Name) == "grandArena") return "Вход в Великую арену · Вероника";
+        if (OriathFeature(_area, mark.Name) == "thrax") return "Тракс · Великая арена";
+        if (!string.IsNullOrWhiteSpace(mark.CuratedName) && mark.CuratedName != mark.Name &&
+            !mark.CuratedName.StartsWith("Metadata/", StringComparison.OrdinalIgnoreCase)) return mark.CuratedName;
+        var rule = _rules.FirstOrDefault(r => TileMatches(r, mark));
+        if (rule?.Hint is { Length: > 0 } hint) return hint;
+        if (rule != null)
+        {
+            string? label = rule.Key switch
+            {
+                "hallowed" => "Освящённый погост",
+                "gardens" => "Сады Сесилии",
+                "estates" => "Павшие усадьбы",
+                "templar" => "Особняк Верховного жреца",
+                "dining" => "Столовая",
+                "cradle" => "Колыбель Девяти",
+                "procession" => "Шественная зала",
+                "terraces" => "Террасы знати",
+                "square" => "Сквер Спасителя",
+                _ => null
+            };
+            if (label != null) return label;
+            if (rule.Destination != rule.Area && ZoneGuide.Shared.Area(rule.Destination) is { Name.Length: > 0 } destination)
+                return destination.Name;
+        }
+        return mark.Name.Contains("Transition", StringComparison.OrdinalIgnoreCase) ||
+            mark.Name.Contains("Exit", StringComparison.OrdinalIgnoreCase) ? "Переход" : "Ориентир";
     }
 
     private const string KopecAscent = "Поднимитесь на следующий этаж";
@@ -202,6 +243,7 @@ public sealed partial class CampaignGuide
         "G2_1" when CanBoard => "Взойдите на караван Ардура",
         "G2_1" when AfterRath => "Вернитесь через портал к Зарке",
         "G2_1" => "Победите Бурголома",
+        "G2_town" when Known("G3_1") && !LetterRewardPending => null,
         "G2_town" => Caravan(),
         "G2_3a" when Known("risuTalked") => "Вернитесь в караван → " + PassageName,
         "G2_3a" when Known("risuReady") => "Вернитесь в караван → Рису",
@@ -222,7 +264,7 @@ public sealed partial class CampaignGuide
         "G2_4_1" => "Взять реликвию Кабалы → Затерянный город",
         "G2_6" when !RewardObserved("relics") && _legs.Contains("local/choose") && key != "grotto" => "Проверить выбор бонуса на алтаре → печати",
         "G2_6" when !Known("relics") => "Печати · обе реликвии на алтарь",
-        "G2_8" when key == "mourning" || RequirementKnown("SuicideNote") => "Путь скорби",
+        "G2_8" when key == "mourning" || !FindLetter => "Путь скорби",
         "G2_8" => "Найдите тело солдата в Дешаре",
         "G2_12" when _passed.Contains("jamanra") => "Вернитесь в караван к Скрытному",
         "G2_9_2" when _passed.Contains("torgul") => "Вернитесь к Асале",
@@ -264,11 +306,14 @@ public sealed partial class CampaignGuide
         "G4_4_2" when Known("BlankTattoo4") => "Испытание предков → Навали",
         "G4_4_2" when CoveredByPassive("totems") => "Яма → испытание предков",
         "G4_4_2" => "Три татуировки → Яма → испытание предков",
-        "G4_4_3" => "Завершить испытание → применить книгу +2",
+        "G4_4_3" => "Завершить испытание → применить татуировку +2",
         "G4_5_1" when !RewardObserved("chapel") && _legs.Contains("local/unlocked") && !_legs.Contains("local/statue") =>
             "Проверить статую Богини правосудия · +30%",
         "G4_5_1" or "G4_5_2" when !Known("PrisonKey") && !Known("chapel") => "Ключ от часовни → Богиня правосудия +30%",
-        "G4_8a" => "Три компонента → открыть проход Арастас",
+        "G4_8a" => "Поговорите с Лорандисом",
+        "G4_8b" => Known("arastas") ? "Отправляйтесь на Раскопки" : "Победите Торвиана",
+        "G4_10" => _passed.Contains("benedictus") ? ForgeHint : "Победите Бенедиктуса",
+        "G5_1" when key == "odyg" => "Победите Одига",
         "G5_town" => Hideaway(),
         "G5_2" => "Пройти трущобы к цистернам",
         "G5_3_1" when !RewardObserved("vial") => "Уничтожить гнёзда на колесе → Elwynian · +5% HP",
@@ -277,20 +322,28 @@ public sealed partial class CampaignGuide
         "G5_6" => "Тракс → забрать Веронику для Cedrus",
         "G5_8_2" when !RewardObserved("blight") => "Сердце → босс → разбить череп +40 духа",
         "G5_4" when !RewardObserved("armando") => "Армандо → использовать книгу +2",
+        "G5_12" when key == "cradle" => "Войдите в Колыбель Девяти",
+        "G5_9" when key == "estates" => "Войдите в Павшие усадьбы",
         "G5_11" when key == "dining" => "Установить четыре бюста → Сиро",
         "G5_11" when key == null => "Найти бюсты · осталось " + Enumerable.Range(1,4).Count(i => !Known("bust" + i)),
         "G6_town" when Known("G6_6_1") => "Вернуться к Зверю через портал или путевую точку",
         "G6_town" when _legs.Contains("dreamMentor") => "Выход в Corrupted Expanse",
         "G6_town" => "Незнакомец → Corrupted Expanse",
-        "G6_1" when key == "oriana" => "Незнакомец → сон Орианы",
+        "G6_1" when key == "asala" => "Войдите в сон Асалы",
+        "G6_1" when key == "thaumaturge" => "Войдите в сон Дориани",
+        "G6_1" when key == "tavakai" => "Войдите в сон Тавакая",
+        "G6_1" when key == "oriana" => "Войдите в сон Орианы",
+        "G6_2" when key == "sekhema" => "Найдите Асалу",
+        "G6_3" when key == "dream" => "Найдите Дориани",
+        "G6_4" when key == "chieftain" => "Найдите Тавакая",
         "G6_2" or "G6_3" or "G6_4" when key == null || _legs.Contains(Defeated) => "Открыть кокон → поговорить → вернуться",
         "G6_2" or "G6_3" or "G6_4" when key?.StartsWith("cocoon") == true => "Победить босса → открыть кокон → поговорить",
         "G6_5" when _passed.Contains("fractured") => "Ориана · проверить награду +2 перед выходом",
         "G6_5" => "Ориана · проверить бой и книгу +2",
         "G6_6_1" when _origin == "G6_5" => "Проверить +2 за Ориану → к Зверю",
-        "G6_6_2" when !RewardObserved("finalBook") && _passed.Contains("beast") => "Убежище Зиккурата → Дориани · книга +2",
-        "G6_6_2" when !RewardObserved("finalBook") && Known("beast") => "После Зверя → убежище Зиккурата → Дориани",
-        "G_Endgame_Town" when Known("G6_6_2") && !Known("finalBook") && !RewardObserved("finalBook") => "Дориани · взять и использовать книгу +2",
+        "G6_6_2" when FinalBookPending && _passed.Contains("beast") => "Убежище Зиккурата → Дориани · книга +2",
+        "G6_6_2" when FinalBookPending && Known("beast") => "После Зверя → убежище Зиккурата → Дориани",
+        "G_Endgame_Town" when Known("G6_6_2") && FinalBookPending => "Дориани · взять и использовать книгу +2",
         _ => null
     };
 
@@ -331,6 +384,7 @@ public sealed partial class CampaignGuide
 
     private string? Hideaway()
     {
+        if (ResumeFromTown && _legs.Contains("viaPortal")) return null;
         // A recording may start beyond the missing Cisterns and Grand Arena segment.
         // Remind on a natural return, without claiming either reward or targeting an NPC.
         bool late = _visited.Overlaps(["G5_7", "G5_8_1", "G5_8_2", "G5_9", "G5_10", "G5_11",

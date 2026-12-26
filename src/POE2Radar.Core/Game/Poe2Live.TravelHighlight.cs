@@ -98,6 +98,19 @@ public sealed partial class Poe2Live
         return scale is > 0 and <= 1 && top >= height / 2f && top <= height ? top : null;
     }
 
+    private nint TownPortalButton(nint root)
+    {
+        var hud = VisibleUiChild(root, "HUD", 103);
+        var right = VisibleUiChild(hud, "HUDRight", 10);
+        return VisibleUiChild(right, "create_portal_button", 8);
+    }
+
+    public bool CanCreateTownPortal(nint state)
+    {
+        var button = TownPortalButton(Ptr(state + Poe2.InGameState.UiRoot));
+        return button != 0 && _reader.TryReadStruct<uint>(button + Ui.Flags, out var flags) && (flags & Interactive) != 0;
+    }
+
     public TravelHighlight? ReadTravelHighlight(nint state, CampaignCue cue, int width, int height, CampaignGuide? guide = null)
     {
         var root = Ptr(state + Poe2.InGameState.UiRoot);
@@ -129,9 +142,7 @@ public sealed partial class Poe2Live
         if (panel == 0)
         {
             if (cue.Area != null || string.IsNullOrEmpty(cue.Label)) return null;
-            var hud = VisibleUiChild(root, "HUD", 103);
-            var right = VisibleUiChild(hud, "HUDRight", 10);
-            var button = VisibleUiChild(right, "create_portal_button", 8);
+            var button = TownPortalButton(root);
             // The button class changed while the visible, named HUD chain
             // and its bounds stayed intact. Named checks ownership on each hop.
             return button != 0 ? Bounds(button, false) : null;
@@ -145,7 +156,16 @@ public sealed partial class Poe2Live
         bool travelMap = title != 0 && VisibleUiChild(header, "act_buttons_layout", -1) == 0 &&
             ReadStdWString(title + Ui.Text).Trim() is "Travel" or "Путешествие";
         bool expedition = cue.Expedition && travelMap;
+        // Only sailing may use the other phase of the same island. A waypoint
+        // must always match the exact area, even when both names are identical.
+        string? alternate = expedition ? cue.Area switch
+        {
+            "G4_8a" => "G4_8b", "G4_8b" => "G4_8a",
+            "G4_11_1b" => "G4_11_1a", "G4_11_1a" => "G4_11_1b",
+            _ => null
+        } : null;
         TravelHighlight? selected = null;
+        bool exact = false, ambiguous = false;
         foreach (var canvas in VisibleUiChildren(control))
         {
             // Canvas and marker classes can move together. Follow the visible owned
@@ -159,13 +179,20 @@ public sealed partial class Poe2Live
                 if (row == 0) continue;
                 var area = _reader.ReadStringUtf16(Ptr(row + Poe2.AreaInfo.Code), 64);
                 if (!travelMap && unlocked == 1 && !string.IsNullOrEmpty(area)) guide?.ObserveAvailableWaypoint(area);
-                if (cue.Area == null || area != cue.Area) continue;
+                if (cue.Area == null || string.IsNullOrEmpty(area)) continue;
+                bool match = area == cue.Area;
+                if (!match && (exact || area != alternate)) continue;
                 // Waypoint marker positions are already absolute, unlike the nested HUD button.
                 if (Bounds(marker, true) is not { } box) continue;
-                if (selected != null && selected != box) return null;
+                if (match && !exact)
+                {
+                    exact = true;
+                    ambiguous = false;
+                }
+                else if (selected != null && selected != box) ambiguous = true;
                 selected = box;
             }
         }
-        return selected;
+        return ambiguous ? null : selected;
     }
 }

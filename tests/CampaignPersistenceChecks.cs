@@ -55,6 +55,34 @@ static class CampaignPersistenceChecks
                 check(fresh.ObjectiveText != hint && fresh.Next(here, [], [later]) == "e:601",
                     "combat: new instance does not inherit the previous fight " + enemy);
             }
+            var forgeGuide = Forest("G4_10", 75, "DigsiteFight");
+            var forgeMark = new Poe2Live.Landmark("BossArena_Forge_PCR_01","forge.tdt",new(1320,2518),540,"Boss")
+                { ForgeRoom = new(1863,2518) };
+            var herald = Dot("TwilightOrderOverlord@52",453,1368) with {Grid=new(1368,2518), HpCur=181540,HpMax=181540};
+            var forgeDoor = Dot("PrecursorEntranceDoor",457,1441) with {Grid=new(1441,2517)};
+            var digStart = new V(1058,2476);
+            check(forgeGuide.WantsEntity(herald.Metadata) && forgeGuide.WantsEntity(forgeDoor.Metadata) &&
+                forgeGuide.Next(digStart,[forgeMark],[forgeDoor])=="t:"+forgeMark.Key &&
+                forgeGuide.Next(forgeMark.Center,[forgeMark],[forgeDoor])=="t:"+forgeMark.Key,
+                "Digsite: neither the arena centre nor a preloaded door completes Benedictus");
+            check(forgeGuide.Next(digStart,[forgeMark],[forgeDoor,herald])=="e:453" &&
+                forgeGuide.Next(forgeMark.Center,[forgeMark],[herald,forgeDoor])=="e:453" &&
+                forgeGuide.ObjectiveKey=="fight/benedictus" &&
+                forgeGuide.Next(forgeMark.Center,[forgeMark],[forgeDoor])=="last/fight/benedictus",
+                "Digsite: live herald replaces the approach and survives a missing frame");
+            check(forgeGuide.Next(forgeMark.Center,[forgeMark],[herald with {HpCur=0}])=="forge:room" &&
+                forgeGuide.ObjectiveKey=="excavatedSite" &&
+                forgeGuide.StaticTarget("forge:room")==forgeMark.ForgeRoom &&
+                Forest("G4_10",75,"DigsiteFight").Next(forgeMark.Center,[forgeMark],[forgeDoor])=="forge:room",
+                "Digsite: after death and restart the goal is beyond the door");
+            var digMentor = Dot("HoodedMentorDigsite",487,1863) with {Grid=new(1863,2518)};
+            forgeGuide.ObserveQuestStep("The Search","Enter the Excavated Site");
+            check(forgeGuide.Next(forgeDoor.Grid,[forgeMark],[])=="forge:room" &&
+                forgeGuide.Next(new V(1637,2517),[forgeMark],[digMentor,forgeDoor])=="e:487" &&
+                forgeGuide.Next(digMentor.Grid,[forgeMark],[])=="e:487","Digsite: track mentor after streaming past door");
+            forgeGuide.ObserveQuestStep("The Search","Return to Kingsmarch");
+            check(forgeGuide.Next(digMentor.Grid,[forgeMark],[digMentor])==null && forgeGuide.ObjectiveKey=="leaveSite",
+                "Digsite: leave after the room");
             // Vastiri recording: three Rathbreaker bodies, then the portal
             // lands in G2_1, beside Zarka and the initially locked caravan.
             var outskirts = Forest("G2_1", 71, "Vastiri");
@@ -243,11 +271,71 @@ static class CampaignPersistenceChecks
             coinHall.ObserveItems(["BlankTattoo3"]);
             check(coinHall.Next(here, [yamaMark], []) == "t:" + yamaMark.Key &&
                 coinHall.Next(here, [yamaMark], [silverCoin]) == "e:61", "Yama: third tattoo is not the silver coin");
+            var ancestor = Dot("AncestorPortal",94,240);
+            var beforeCoin = Forest("G4_4_2",116,"BeforeCoin");
+            check(beforeCoin.Next(here,[yamaMark],[silverCoin,ancestor]) == "e:61", "Yama: pickup before portal");
             coinHall.ObserveItems(["BlankTattoo4"]);
             var trialMarks = new[] { 200, 300, 400 }.Select(x => Tile("trial", x) with { CuratedName = "3 Test Areas" }).ToArray();
+            Forest("G4_4_2",23,"LegacyTrials").ObserveItems(["BlankTattoo1","BlankTattoo2"]);
+            var oldTrialsPath = Directory.GetFiles(Path.Combine(temporary,"forest"),"*.json")
+                .Single(file => System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!["character"]!.GetValue<string>()=="LegacyTrials");
+            var oldTrials = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(oldTrialsPath))!;
+            oldTrials["reached"] = new System.Text.Json.Nodes.JsonArray("totems","totems/23/0","totems/23/1","totems/23/2");
+            oldTrials["pending"] = "yama";
+            File.WriteAllText(oldTrialsPath,oldTrials.ToJsonString());
+            var restoredTrials = Forest("G4_4_2",23,"LegacyTrials");
+            check(restoredTrials.Next(here,[..trialMarks,yamaMark],[Dot("ArenaTotem",49,170)])=="e:49",
+                "IV old three visits with two tattoos reopen current arena");
+            restoredTrials = Forest("G4_4_2",23,"LegacyTrials");
+            check(restoredTrials.Next(new V(398,100),[..trialMarks,yamaMark],[])=="t:"+trialMarks[0].Key,
+                "IV restart retains unfinished trial without stale entity ID");
+            restoredTrials.ObserveItems(["BlankTattoo3"]);
+            restoredTrials = Forest("G4_4_2",23,"LegacyTrials");
+            check(restoredTrials.Next(new V(398,100),[..trialMarks,yamaMark],[Dot("ArenaTotem",73,170)])=="e:73" &&
+                restoredTrials.ObjectiveKey=="tattooHandIn","IV restart retains the last totem for exchange");
+            restoredTrials.ObserveItems(["Tattoo1","Tattoo2","Tattoo3"]);
+            check(Forest("G4_4_2",25,"LegacyTrials").Next(here,[..trialMarks,yamaMark],[])=="t:"+yamaMark.Key,
+                "IV all three tattoos persist across instances");
+            for (int i=1; i<=3; i++)
+            {
+                var name = "BlankTattoo" + i;
+                var tattooHall = Forest("G4_4_2", 114, name);
+                var tattoo = silverCoin with { Metadata = "Metadata/Items/QuestItems/Gallows/Act4/" + name };
+                tattooHall.Next(here,trialMarks,[]);
+                check(tattooHall.WantsEntity(tattoo.Metadata) &&
+                    tattooHall.Next(here,trialMarks,[tattoo]) == "e:61" &&
+                    tattooHall.ObjectiveKey == "pickup/" + name &&
+                    tattooHall.ObjectiveText == "Подобрать татуировку", "Trial drop interrupts navigation " + name);
+                tattooHall.ObserveItems([name]);
+                check(tattooHall.Next(here,trialMarks,[tattoo])?.StartsWith("t:") == true,
+                    "Trial resumes after pickup " + name);
+            }
             check(coinHall.Next(here, [yamaMark], []) == null && coinHall.ObjectiveText!.Contains("Навали") &&
                 Forest("G4_4_2", 115, "SilverCoin").Next(here, [.. trialMarks, yamaMark], []) == null,
                 "Yama: coin retires fight and trials across instances");
+            var bridge = Tile("Sinkhole_Quarter_BridgeDown_01",200) with { Footprint = new(180,90,40,20) };
+            var hallFloor = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,300*200).ToArray(),300,200);
+            check(coinHall.Next(here,[bridge],[],hallFloor)?.StartsWith("passage:") == true &&
+                coinHall.Next(here,[bridge],[ancestor],hallFloor) == "e:94" &&
+                coinHall.ObjectiveKey == "ancestorPortal" && coinHall.Next(here,[],[]) == "e:94",
+                "AncestorPortal: bridge approach then cached portal after silver coin");
+            var navaliReward = Forest("G4_4_3",117,"TrialReward");
+            var navaliNpc = Dot("NavaliHallsOfTheDead",95,200);
+            navaliReward.ObserveItems(["BlankTattoo4","Tattoo1","Tattoo2","Tattoo3"]);
+            navaliReward.ObserveItems([]);
+            check(navaliReward.Next(here,[],[navaliNpc])=="e:95" && !navaliReward.CanReturnToShip,
+                "Navali: coin and first three tattoos cannot finish the island");
+            navaliReward.ObserveItems(["Tattoo4"]);
+            check(navaliReward.Next(here,[],[navaliNpc])==null && !navaliReward.CanReturnToShip &&
+                navaliReward.ObjectiveText=="Примените татуировку +2","Navali: use the held reward before returning");
+            navaliReward = Forest("G4_4_3",117,"TrialReward");
+            check(!navaliReward.CanReturnToShip,"Navali: wait for full bag after restart");
+            navaliReward.ObserveItems([]);
+            check(navaliReward.Next(here,[],[navaliNpc])==null && navaliReward.CanReturnToShip &&
+                navaliReward.ObjectiveText=="Вернитесь на корабль","Navali: recover consumption across update");
+            navaliReward = Forest("G4_4_3",117,"TrialReward");
+            check(navaliReward.Next(here,[],[navaliNpc,Dot("BoatCaptainFemale",96,140)])=="e:96" &&
+                navaliReward.ObjectiveKey=="islandCaptain" && !navaliReward.CanReturnToShip,"Navali: Makoru takes over on ship");
 
             var countGuide = Forest("G1_7", 70, "Signet");
             check(countGuide.WantsTile(huntingExit.Path) && countGuide.WantsEntity(lach.Metadata) &&
@@ -553,6 +641,8 @@ static class CampaignPersistenceChecks
             handin.Enter("G4_3_1", 1);
             handin.ObserveItems(["GreatWhiteOneDrop"]);
             handin.ObserveItems([]);
+            handin.Enter("G4_11_2", 7);
+            handin.ObserveQuestStep("The Search","Return to Kingsmarch");
             var handinRestart = new CampaignGuide(directory);
             handinRestart.SelectCharacter("Fin", "League");
             handinRestart.Enter("G4_town", 2);
@@ -823,11 +913,94 @@ static class CampaignPersistenceChecks
             check(trialEnd.Next(new V(200,100), [], [arrival]) == null && trialEnd.ObjectiveKey != "returnPortal",
                 "town: finished ascension does not send the player back to the trial");
             var church = Forest("G4_8a", 12, "Church");
-            church.Next(here, [], [Dot("ClericArastas", 44, 99), Dot("ChurchFrontDoor", 46, 140)]);
+            var lorandis = Dot("ClericArastas", 44, 99);
+            var frontDoor = Dot("ChurchFrontDoor", 46, 140);
+            var rearDoor = Dot("ChurchBackDoor", 47, 374) with { Grid = new(374,1045) };
+            check(church.Next(here,[],[rearDoor])=="church:approach" &&
+                church.StaticTarget("church:approach")==new V(370,863),"Arastas: recorded approach from the ship");
+            church.ObserveQuestStep("The Search","Ask someone about the Weapon");
+            check(church.Next(here,[],[lorandis,frontDoor])=="e:44" &&
+                church.Next(here,[],[frontDoor])=="e:44" && church.ObjectiveKey=="arastasCleric",
+                "Arastas: reaching the cleric cannot skip his dialogue");
+            church.ObserveQuestStep("Поиски","Следуйте за проповедником");
+            check(church.Next(here,[],[lorandis,frontDoor])=="church:inside" && church.ObjectiveKey=="churchDoor",
+                "Arastas: church after dialogue");
             var afterChurch = Forest("G4_town", 13, "Church");
             afterChurch.Next(here, [], [arrival]);
             check(afterChurch.Next(new V(200,100), [], [arrival]) == null && afterChurch.ObjectiveKey != "returnPortal",
                 "town: Arastas keeps its onward leg when restarted before town entry");
+            var churchBattle = Forest("G4_8b",14,"Church");
+            var arenaTorvian = Tile("TwilightArena",500) with { CuratedName="Boss" };
+            var arastasMarks = new[]{arenaTorvian,Tile("TwilightExit_03",700)};
+            var fieldDoor = Dot("ChurchForceFieldDoor",48,155);
+            var segment = Dot("TwilightOrderBarrierSegment@52",49,180) with { CanTarget=true };
+            var attacker = Dot("TwilightOrderOfficer_ChurchAmbush@52",50,185) with { HpCur=25,HpMax=30 };
+            check(churchBattle.WantsEntity(segment.Metadata) && churchBattle.WantsEntity(attacker.Metadata) &&
+                churchBattle.Next(here,arastasMarks,[Dot("TwilightOrderIsland",51,240),frontDoor])=="church:inside",
+                "Arastas: enter church before arena after town");
+            churchBattle.ObserveQuestStep("The Search","Investigate the commotion outside the church.");
+            check(churchBattle.Next(here,arastasMarks,[frontDoor,fieldDoor])=="e:48" && churchBattle.ObjectiveKey=="churchOutside",
+                "Arastas: investigate outside");
+            churchBattle.ObserveQuestStep("Поиски","Уничтожьте силовое поле");
+            check(churchBattle.Next(here,arastasMarks,[attacker,segment])=="e:49" && churchBattle.ObjectiveKey=="churchField",
+                "Arastas: break the barrier before ambush");
+            churchBattle.ObserveQuestStep("The Search","Survive the ambush");
+            churchBattle = Forest("G4_8b",14,"Church");
+            check(churchBattle.Next(here,arastasMarks,[attacker,segment])=="e:50" &&
+                churchBattle.Next(here,arastasMarks,[])==null && churchBattle.ObjectiveText=="Отбейте засаду",
+                "Arastas: restart and blank frame keep ambush");
+            churchBattle.ObserveQuestStep("Поиски","Найдите способ перековать Оружие");
+            check(churchBattle.Next(here,arastasMarks,[])=="t:"+arenaTorvian.Key &&
+                churchBattle.Next(arenaTorvian.Center,arastasMarks,[])=="t:"+arenaTorvian.Key,
+                "Arastas: reaching Torvian does not prove death");
+            churchBattle.ObserveQuestStep("The Search","Enter the Excavation");
+            check(churchBattle.Next(here,arastasMarks,[])=="t:"+arastasMarks[1].Key,"Arastas: exit after Torvian");
+            var digTile = Tile("TwilightExit_03",2093) with {Center=new(2093,1265)};
+            var torvianGate = Dot("AreaTransition_Animate",71,2087) with {Grid=new(2087,1124)};
+            var digGate = torvianGate with {Id=72,Grid=new(2097,1300)};
+            var priorGate = torvianGate with {Id=73,Grid=new(2070,931)};
+            var torvianStart = new V(2103,1025);
+            check(churchBattle.WantsEntity(digGate.Metadata) &&
+                churchBattle.Next(torvianStart,[digTile],[priorGate,torvianGate])=="t:"+digTile.Key &&
+                churchBattle.Next(torvianStart,[digTile],[torvianGate,digGate,priorGate])=="e:72" &&
+                churchBattle.Next(torvianStart,[digTile],[])=="e:72" &&
+                churchBattle.StaticTarget("e:72")==digGate.Grid,"Arastas: recorded excavation gate beats both arena transitions");
+            var tileGuide = Forest("G5_9",101,"TileExit");
+            var estatesTile = Tile("EstatesEntrance_01",320) with {Footprint=new(280,70,100,65)};
+            var estatesExit = Dot("AreaTransition_Animate",77,356);
+            check(tileGuide.Next(here,[estatesTile],[Dot("AreaTransition_Animate",76,265)])=="t:"+estatesTile.Key &&
+                tileGuide.Next(here,[estatesTile],[estatesExit])=="e:77" &&
+                tileGuide.Next(here,[estatesTile],[])=="e:77","tile approach: refine only within destination footprint");
+            var noTracker = Forest("G4_8b",15,"NoChurchTracker");
+            check(noTracker.Next(here,arastasMarks,[segment,attacker])=="e:49" &&
+                noTracker.Next(here,arastasMarks,[attacker])=="e:50" &&
+                noTracker.Next(here,arastasMarks,[])==null &&
+                noTracker.Next(here,arastasMarks,[attacker with {HpCur=0}])=="t:"+arenaTorvian.Key &&
+                noTracker.Next(here,arastasMarks,[attacker])=="e:50","Arastas: without tracker another wave resumes combat");
+            var torvian = Dot("TwilightOrderGuardBoss@52",52,120) with {HpCur=50,HpMax=100};
+            check(noTracker.Next(here,arastasMarks,[torvian])=="e:52" &&
+                noTracker.Next(here,arastasMarks,[torvian with {HpCur=0}])=="t:"+arastasMarks[1].Key,
+                "Arastas: Torvian death exposes excavation without tracker");
+            var nave = Forest("G4_8b",16,"ChurchNave");
+            var priest = Dot("TwilightOrderIsland",61,382) with {Grid=new(382,1131), CanTarget=true};
+            var entrance = frontDoor with {Grid=new(370,1139)};
+            var rear = rearDoor with {Grid=new(374,1321)};
+            var gate = fieldDoor with {Grid=new(375,1123)};
+            var churchGuard = attacker with {Grid=new(408,1080)};
+            var shield = segment with {Grid=new(391,1107)};
+            check(nave.Next(priest.Grid,[],[priest,entrance,rear,gate])=="e:61" &&
+                nave.Next(priest.Grid,[],[priest with {CanTarget=false},entrance,rear,gate])=="church:inside" &&
+                nave.StaticTarget("church:inside") is {Y: >1240 and <1300} && nave.ObjectiveText=="Войдите в церковь",
+                "Arastas: dialogue directs through the threshold into the nave");
+            check(nave.Next(new V(367,1155),[],[])=="church:inside" &&
+                nave.Next(new V(349,1255),[],[churchGuard,shield])=="church:outside" &&
+                nave.StaticTarget("church:outside")==gate.Grid && nave.ObjectiveText=="Выйдите из церкви" &&
+                nave.Next(new V(363,1192),[],[])=="church:outside",
+                "Arastas: guards reverse the route before combat even on missing frames");
+            check(nave.Next(new V(378,1124),[],[churchGuard,shield])=="e:49" &&
+                nave.Next(new V(381,1109),[],[churchGuard])=="e:50","Arastas: barrier and guards outside");
+            nave.ObserveQuestStep("The Search","Destroy the forcefield");
+            check(nave.Next(new V(378,1124),[],[churchGuard,shield])=="e:49","Arastas: field tracker overrides stale ambush");
             var town = new CampaignGuide(temporary);
             town.SelectCharacter("Town", "League");
             town.Enter("G1_5", 1);
@@ -911,6 +1084,9 @@ static class CampaignPersistenceChecks
             check(tracked.Next(una.Grid, [], [una with { Id = 28 }, smith]) == "e:12", "tracker: tools return to Renly");
             tracked.Enter("G4_town", 3);
             tracked.ObserveQuestStep("Tribal Medicine", "Find a use for the Shark Fin");
+            check(tracked.Next(here, [], [Person("KaruiMedicineWomanKingsmarch", 29, 300)]) != "e:29",
+                "tracker: fin alone cannot unlock the Kingsmarch exchange");
+            tracked.SetProgress("tribe",true);
             check(tracked.Next(here, [], [Person("KaruiMedicineWomanKingsmarch", 29, 300)]) == "e:29",
                 "tracker: fin return to Kaimana");
 
@@ -1025,7 +1201,8 @@ static class CampaignPersistenceChecks
                 ("G1_town", "Lute", "una"), ("G1_11", "CrowbellSkillBook", "crowbell"),
                 ("G2_4_1", "SerpentClanCasterBossDrop", "kabala"), ("G3_3", "QuadrillaSkillBook", "silver"),
                 ("G3_16", "AggoratDagger", "sacrifice"), ("G4_town", "BlindBeastSkillBook", "tujen"),
-                ("G5_4", "DwarvenPipeBossSkillBook", "armando")
+                ("G5_4", "DwarvenPipeBossSkillBook", "armando"),
+                ("G2_town", "FinalLetterSkillBook", "shambrin")
             })
             {
                 reward.Enter(area, 5);
@@ -1049,6 +1226,14 @@ static class CampaignPersistenceChecks
             Append("");
             Append(Line("Doryani: Let us speak. There is no time to waste.", 42) + pair);
             check(reward.RewardObserved("finalBook"), "VI: final dialogue and paired grant");
+            reward = new CampaignGuide();
+            reward.Enter("G_Endgame_Town", 7);
+            evidence.Reset(reward);
+            Append("");
+            reward.ObserveItems(["BeastKilledSkillBook"]);
+            reward.ObserveItems([]);
+            Append(pair);
+            check(reward.RewardObserved("finalBook"), "VI: final book consumption with paired grant");
             check(!Directory.EnumerateFiles(temporary, "*.tmp", SearchOption.AllDirectories).Any(),
                 "persistence: atomic writes leave no temporary files");
         }

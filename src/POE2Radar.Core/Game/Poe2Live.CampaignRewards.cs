@@ -51,9 +51,10 @@ public sealed partial class Poe2Live
 
     // The parent closes, but the campaign widgets retain their own visible bit.
     // The second passive panel has no materialized graph. Never read a cached address.
-    public IReadOnlyDictionary<ushort, bool>? ReadCampaignRewards(nint state, out bool open)
+    public IReadOnlyDictionary<ushort, bool>? ReadCampaignRewards(nint state, out bool open, out int? weaponSetTotal)
     {
         open = false;
+        weaponSetTotal = null;
         long now = Environment.TickCount64;
         if (now < _nextPassiveRead) return null;
         _nextPassiveRead = now + 2000;
@@ -66,9 +67,11 @@ public sealed partial class Poe2Live
             foreach (var canvas in VisibleUiChildren(panel))
             {
                 if (!ChildSpan(canvas, out var groups, out var total) || total < 1000) continue;
-                if (VisibleUiChild(panel, "top_points_layout", 5) == 0 &&
-                    VisibleUiChild(panel, "top_points_layout_kbm", 5) == 0) break;
+                var budget = VisibleUiChild(panel, "top_points_layout", 5);
+                if (budget == 0) budget = VisibleUiChild(panel, "top_points_layout_kbm", 5);
+                if (budget == 0) break;
                 open = IsVisible(panel);
+                weaponSetTotal = ReadWeaponSetTotal(budget);
                 var rows = new List<(ushort, string, bool)>();
                 // These singleton groups are near the tail. Their order and coordinates can vary.
                 for (int j = (int)total - 1; j >= 0; --j)
@@ -92,5 +95,26 @@ public sealed partial class Poe2Live
             }
         }
         return null;
+    }
+
+    private int? ReadWeaponSetTotal(nint layout)
+    {
+        if (VisibleUiChildren(layout).Take(3).ToArray() is not [_, var first, var second])
+            return null;
+        var one = ReadRow(first);
+        return one is { } total && total == ReadRow(second) ? total : null;
+
+        int? ReadRow(nint row)
+        {
+            if (VisibleUiChildren(row).Take(5).ToArray() is not [_, _, var values, _] ||
+                VisibleUiChildren(values).Take(3).ToArray() is not [var available, var totalLabel])
+                return null;
+            var text = ReadStdWString(totalLabel + Ui.Text).Trim();
+            if (text.Length < 3 || text[0] != '(' || text[^1] != ')' ||
+                !int.TryParse(text.AsSpan(1, text.Length - 2), out int total) ||
+                !int.TryParse(ReadStdWString(available + Ui.Text).Trim(), out int remaining) ||
+                remaining < 0 || remaining > total) return null;
+            return total;
+        }
     }
 }

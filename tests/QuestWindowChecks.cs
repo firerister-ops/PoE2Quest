@@ -16,7 +16,6 @@ internal static class QuestWindowChecks
     private sealed class TestSession : IQuestSession
     {
         public QuestSettings Settings { get; set; } = new();
-        public string? Manual { get; set; }
         public Action<QuestView>? Publish;
         public Action? ToggleRoute, ToggleFlasks;
         public bool Fail;
@@ -32,8 +31,7 @@ internal static class QuestWindowChecks
             ToggleRoute = toggleRoute;
             ToggleFlasks = toggleFlasks;
             Publish = update;
-            update(new("Тестовый герой", "Cemetery of the Eternals", "Asinia",
-                [Choice.Automatic, new("t:one", "Asinia"), new("t:two", "Mausoleum")]));
+            update(new("Тестовый герой", "Cemetery of the Eternals", "Asinia"));
             stop.WaitHandle.WaitOne();
         }
     }
@@ -103,6 +101,57 @@ internal static class QuestWindowChecks
     private static async Task Run(string directory, string? output)
     {
         var diagnostic = new QuestDiagnostics(directory);
+        Check(QuestIcons.Resolve("tattooHandIn",null)==QuestIcon.Talk &&
+            QuestIcons.Resolve("totems/23/0",null)==QuestIcon.Totem,"totem trial and exchange icons");
+        Check(Enumerable.Range(1,3).All(i => QuestIcons.Resolve("pickup/BlankTattoo"+i,null)==QuestIcon.Item)
+            && QuestIcons.Resolve("pickup/BlankTattoo4",null)==QuestIcon.Coin, "trial tattoos and silver coin use distinct icons");
+        Check(QuestIcons.Resolve("pastDoryani","Дориани → портал времени") == QuestIcon.Talk &&
+            QuestIcons.Resolve("navali",null) == QuestIcon.Quest &&
+            QuestIcons.Resolve("navaliTrial",null) == QuestIcon.Talk &&
+            QuestIcons.Resolve("caravanMap",null) == QuestIcon.Map &&
+            QuestIcons.Resolve("local/bust/23",null) == QuestIcon.Checkpoint, "dynamic travel action icons");
+        Check(QuestIcons.Resolve("freeCedrus",null)==QuestIcon.Rescue &&
+            QuestIcons.Resolve("talkCedrus",null)==QuestIcon.Talk &&
+            QuestIcons.Resolve("fightOdyg",null)==QuestIcon.Boss &&
+            QuestIcons.Resolve("reachHideaway",null)==QuestIcon.Boss &&
+            QuestIcons.Resolve("afterOdyg",null)==QuestIcon.Exit &&
+            QuestIcons.Resolve("enterHideaway",null)==QuestIcon.Exit, "Oriath Harbour rescue, talk, boss and entry icons");
+        foreach (var mentorKey in new[] { "afterJamanra", "caravanShrine", "caravanMentor", "islandTalk",
+            "excavatedSite", "finalMentor", "cradleMentor", "introMentor", "dreamMentor" })
+            Check(QuestIcons.Resolve(mentorKey, null) == QuestIcon.Talk, "Hooded One dialogue " + mentorKey);
+        Check(QuestIcons.Resolve("fight/benedictus", null) == QuestIcon.Boss &&
+            QuestIcons.Resolve("excavatedSite", "Пройдите по мосту в дальнюю комнату") == QuestIcon.Talk &&
+            QuestIcons.Resolve(null, "Скрытный") == QuestIcon.Talk &&
+            QuestIcons.Resolve(null, "The Hooded One") == QuestIcon.Talk &&
+            QuestIcons.Resolve("leaveSite", "Вернитесь в Кингсмарш") == QuestIcon.Exit,
+            "Digsite icons: Benedictus, bridge to the Hooded One, return to Kingsmarch");
+        var arena = new Poe2Live.Landmark("PrisonerArena01","arena",new(2645,2001),169)
+            { Footprint = new(2507,1863,299,299) };
+        var prisonerGoal = new Objective("t:arena",arena.Name,arena.Center,arena);
+        var prisonDoor = new Poe2Live.EntityDot { Id=12, Grid=new(2656.5f,1853.5f), Metadata="Objects/PrisonBossDoor" };
+        var middleDoor = prisonDoor with { Id=11, Grid=new(2656.5f,1724.5f) };
+        var outerDoor = prisonDoor with { Id=10, Grid=new(2656.5f,1596) };
+        Poe2Live.EntityDot[] doors = [prisonDoor, outerDoor, middleDoor];
+        Check(QuestSession.PrisonApproach(prisonerGoal,new(2656,1500),doors).Grid == outerDoor.Grid &&
+            QuestSession.PrisonApproach(prisonerGoal,new(2667,1709),doors).Grid == middleDoor.Grid &&
+            QuestSession.PrisonApproach(prisonerGoal,new(2656,1789),doors).Grid == prisonDoor.Grid &&
+            QuestSession.PrisonApproach(prisonerGoal,new(2658,1859),doors) == prisonerGoal, "three prison doors delivered out of order");
+        var hall = new Poe2Live.TerrainData([1,1,0,1,1,0,1,1,0,1],10,1);
+        var paths = new POE2Radar.Core.Pathfinding.PathPlanner();
+        Check(paths.Plan(hall,(0,0),(9,0)).Count == 0 &&
+            paths.Plan(hall,(0,0),(9,0),allowPartial:true)[^1] == (1,0) &&
+            paths.Plan(hall,(3,0),(9,0),allowPartial:true)[^1] == (4,0) &&
+            paths.Plan(hall,(6,0),(9,0),allowPartial:true)[^1] == (7,0), "unloaded prison gates stop path on near side");
+        Check(QuestSession.PrisonApproach(prisonerGoal,new(284,537),[prisonDoor]).Grid == prisonDoor.Grid &&
+            QuestSession.PrisonApproach(prisonerGoal,new(2656,1910),[prisonDoor]) == prisonerGoal &&
+            QuestSession.PrisonApproach(prisonerGoal,new(284,537),[]) == prisonerGoal, "route to prison door until inside");
+        Check(QuestIcons.Resolve(null,"Armoury") == QuestIcon.Chest &&
+            QuestIcons.Resolve(null,"Dungeon entrance down") == QuestIcon.Down &&
+            QuestIcons.Resolve("prison",null) == QuestIcon.Down &&
+            QuestIcons.Resolve("justice",null) == QuestIcon.Altar &&
+            QuestIcons.Resolve("heart",null) == QuestIcon.Exit &&
+            QuestIcons.Resolve("pickup/SacrificialHeart",null) == QuestIcon.Heart &&
+            QuestIcons.Resolve(null,"unclassified") == QuestIcon.Quest, "prison, heart and fallback icons");
         Check(QuestUpdater.IsUpgrade("0.1.0-beta.9","0.1.0-beta.10") &&
             !QuestUpdater.IsUpgrade("0.1.0-beta.10","0.1.0-beta.9") &&
             QuestUpdater.IsUpgrade("0.1.0-beta.3.dev.1","0.1.0-beta.3") &&
@@ -232,17 +281,22 @@ internal static class QuestWindowChecks
         void Toggle(string name) => ((IToggleProvider)new CheckBoxAutomationPeer(Control<CheckBox>(name))).Toggle();
         foreach (var name in flags) Toggle(name);
         Check(fake.Settings == new QuestSettings(false,false,false,false), "toggles apply without a game");
-        Check(Control<ComboBox>("Navigation").SelectedIndex == 0 && Control<Slider>("NavigationSize").Value == 100,
+        Check(Control<ComboBox>("Navigation").SelectedIndex == 0 && Control<Slider>("RouteLineSize").Value == 100 &&
+            Control<Slider>("RouteCompassSize").Value == 100 && Control<Slider>("RouteIconSize").Value == 100,
             "navigation defaults to compass at 100 percent");
         Control<ComboBox>("Navigation").SelectedIndex = 2;
-        Control<Slider>("NavigationSize").Value = 120;
-        Check(fake.Settings.Navigation == NavigationMode.Trail && fake.Settings.NavigationSize == 120,
+        Control<Slider>("RouteLineSize").Value = 120;
+        Control<Slider>("RouteCompassSize").Value = 85;
+        Control<Slider>("RouteIconSize").Value = 145;
+        Check(fake.Settings.Navigation == NavigationMode.Trail && fake.Settings.LineSize == 120 &&
+            fake.Settings.CompassSize == 85 && fake.Settings.IconSize == 145,
             "trail and size apply to running settings");
         window.Close();
         window = new QuestWindow(directory, fake) { ShowActivated = false, ShowInTaskbar = false };
         window.Show();
         Check(flags.All(n => Control<CheckBox>(n).IsChecked == false), "all four settings survive restart");
-        Check(Control<ComboBox>("Navigation").SelectedIndex == 2 && Control<Slider>("NavigationSize").Value == 120,
+        Check(Control<ComboBox>("Navigation").SelectedIndex == 2 && Control<Slider>("RouteLineSize").Value == 120 &&
+            Control<Slider>("RouteCompassSize").Value == 85 && Control<Slider>("RouteIconSize").Value == 145,
             "navigation mode and size survive restart");
         Toggle("Route");
         Toggle("Quests");
@@ -263,8 +317,18 @@ internal static class QuestWindowChecks
         clients.SelectedIndex = 2;
         clients.IsDropDownOpen = false;
         Click();
-        var target = Control<ComboBox>("Target");
-        await Until(() => target.Items.Count == 3);
+        await Until(() => Control<TextBlock>("Objective").Text == "Asinia");
+        Check(window.FindName("Target") == null, "automatic objectives have no manual dropdown");
+        var languages = Control<ComboBox>("InterfaceLanguage");
+        Check(languages.Items.Count == 10 && QuestText.Languages.All(locale =>
+            locale.Code == "ru" || QuestText.Text("Путевая точка", locale.Code) != "Путевая точка"),
+            "all offered languages localize campaign instructions");
+        languages.SelectedItem = languages.Items.OfType<Choice>().Single(x => x.Id == "en");
+        Check(fake.Settings.Language == "en" && start.Content.ToString() == "Stop" &&
+            QuestText.Text("Клиент PID 23388 закрыт. Выберите другой клиент.", "en") ==
+                "Game client 23388 has closed. Select another client.",
+            "switching the overlay language keeps variables and changes running controls");
+        languages.SelectedItem = languages.Items.OfType<Choice>().Single(x => x.Id == "ru");
         Check(start.Content.ToString() == "Стоп" && Control<TextBlock>("Objective").Text == "Asinia", "connected quest view");
         Check(fake.LastClient == secondClient && !clients.IsEnabled, "start binds only the selected PID until stop");
         var key = new RouteHotkey();
@@ -288,18 +352,11 @@ internal static class QuestWindowChecks
         await Until(() => fake.Settings.Route);
         Check(fake.Settings == original && Control<CheckBox>("Route").IsChecked == true,
             "hotkey: second press restores the line");
-        target.IsDropDownOpen = true;
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        Check(((FrameworkElement)target.ItemContainerGenerator.ContainerFromIndex(2)).IsVisible, "manual target dropdown opens");
-        target.SelectedIndex = 2;
-        target.IsDropDownOpen = false;
-        Check(fake.Manual == "t:two", "manual target passed to session");
-        fake.Publish!(new("Тестовый герой","Cemetery of the Eternals","Mausoleum", (Choice[])target.ItemsSource));
+        fake.Publish!(new("Тестовый герой", "Cemetery of the Eternals", "Mausoleum"));
         await Until(() => Control<TextBlock>("Objective").Text == "Mausoleum");
         Shot("active");
-        fake.Publish!(new("Тестовый герой", "The Grelwood", "The Red Vale", [Choice.Automatic]));
-        await Until(() => target.Items.Count == 1);
-        Check(fake.Manual is null && target.SelectedIndex == 0, "new zone releases manual target");
+        fake.Publish!(new("Тестовый герой", "The Grelwood", "The Red Vale"));
+        await Until(() => Control<TextBlock>("Objective").Text == QuestText.Text("The Red Vale", "ru"));
         Click();
         await Until(() => start.Content.ToString() == "Старт");
         Check(Control<TextBlock>("Character").Text == "—", "stop clears session");
@@ -323,7 +380,7 @@ internal static class QuestWindowChecks
         clients.SelectedIndex = 1;
         clients.IsDropDownOpen = false;
         Click();
-        await Until(() => target.Items.Count == 3);
+        await Until(() => Control<TextBlock>("Objective").Text == "Asinia");
         window.Close();
         await Until(() => !window.IsVisible);
         Check(true, "closing cancels active session");
@@ -333,7 +390,7 @@ internal static class QuestWindowChecks
         saved.Activated += (_, _) => activated = true;
         saved.RestoreMinimized(secondClient.Pid);
         saved.Show();
-        await Until(() => saved.Target.Items.Count == 3);
+        await Until(() => saved.Objective.Text == "Asinia");
         Check(!saved.Client.IsEnabled && saved.Start.Content.ToString() == "Стоп" &&
             fake.LastClient?.Pid == secondClient.Pid, "restart: resume the same PID without invoking a UI button");
         var handle = new System.Windows.Interop.WindowInteropHelper(saved).Handle;
@@ -365,6 +422,56 @@ internal static class QuestWindowChecks
         var tile = new Poe2Live.Landmark("Arena","Area/Arena.tdt",new Vec(52,42),1,"Arena");
         var objective = QuestSession.Resolve("t:"+tile.Key, [tile], []);
         Check(objective?.Grid == tile.Center && QuestSession.Resolve("t:stale",[tile],[]) is null, "zone-local landmark identity");
+        var lighthouse = new Poe2Live.Landmark("TwilightLighthouse","TwilightLighthouse.tdt",new(1500,1600),25,"Bell - Currency")
+            { Footprint = new(1449,1541,138,138) };
+        var forgeRoom = new Poe2Live.Landmark("BossArena_Forge_PCR_01","forge.tdt",new(1575.5f,2507),540,"Boss")
+            { Footprint = new(1173,2346,828,345) };
+        var fightRoom = QuestSession.DigsiteArena([forgeRoom],null,new(720,410))[0];
+        Check(fightRoom.Center==new Vec(1320,2518.5f) && fightRoom.ForgeRoom==new Vec(1863,2518.5f) &&
+            QuestSession.Resolve("t:"+fightRoom.Key,[fightRoom],[])?.Grid==fightRoom.Center,
+            "Digsite: recorded arena between entrance and forge door");
+        foreach (bool vertical in new[]{true,false})
+        foreach (bool reverse in new[]{true,false})
+        {
+            int w = vertical ? 345 : 828, h = vertical ? 828 : 345;
+            var mask = new Poe2Live.TerrainData(new byte[(w+2)*(h+2)],w+2,h+2);
+            for(int i=0;i<2;++i)
+            {
+                int along = reverse ? 829-i : i;
+                mask.Walkable[vertical ? along*mask.Width+173 : 173*mask.Width+along]=1;
+            }
+            var rotated = forgeRoom with {Footprint=new(1,1,w,h)};
+            var approach = QuestSession.DigsiteArena([rotated],mask,reverse ? new(2,2) : new(w,h))[0];
+            Check((vertical ? approach.Center.Y : approach.Center.X)==(reverse ? 682 : 148) &&
+                approach.ForgeRoom is { } farRoom && (vertical ? farRoom.Y : farRoom.X)==(reverse ? 139 : 691),
+                $"Digsite: connected entrance wins over player side {vertical} {reverse}");
+        }
+        var bridgeMask = new Poe2Live.TerrainData(new byte[128*25],128,25);
+        Array.Fill(bridgeMask.Walkable,(byte)1,12*128+99,28);
+        for(int n=1;n<=3;n++)
+        {
+            Array.Fill(bridgeMask.Walkable,(byte)1,12*128,33*n);
+            var end = QuestSession.BridgeEnd(bridgeMask,new(1,12),new(120,12),new(2,12));
+            Check(n==3 ? end==null : end==new Vec(n*33-1,12),"Digsite bridge segment "+n);
+        }
+        var rewardsBell = new Poe2Live.Landmark("bell_feature_01","bell_feature_01.tdt",new(850,1550),9,"Bell (Rewards)");
+        Poe2Live.Landmark[] bells = [rewardsBell,lighthouse];
+        var currency = new LighthouseBell();
+        currency.Reset("G4_8b",bells);
+        var bellId = "t:" + lighthouse.Key;
+        const string bellPath = "Metadata/Terrain/Gallows/Act4/4_8b/Objects/Bell";
+        var regal = new Poe2Live.EntityDot(51,0,new(862,1552),default,default,bellPath+"Regal",0,0,true,0,default,false);
+        var exalted = regal with { Id=52, Grid=new(1541,1610), Metadata=bellPath+"Exalted" };
+        Check(!currency.NeedsScan(false, 0) && currency.NeedsScan(true, 0) &&
+            ReferenceEquals(currency.Refine(bells,[regal]),bells) &&
+            !currency.NeedsScan(true, 499) && currency.NeedsScan(true, 500), "currency bell ignores other rewards");
+        var corrected = currency.Refine(bells,[regal,exalted]);
+        var selectedBell = QuestSession.Resolve(bellId,bells,[]);
+        Check(corrected[0]==rewardsBell && corrected[1].Center==exalted.Grid && bells[1]==lighthouse &&
+            currency.Refine(selectedBell)?.Grid==exalted.Grid && !currency.NeedsScan(true, 1500),
+            "currency bell marker and manual endpoint use the same observed position");
+        currency.Reset("G4_8b",bells);
+        Check(currency.Refine(selectedBell)?.Grid==lighthouse.Center,"currency bell coordinates reset between visits");
         using var route = new QuestRoute();
         var grid = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,64*64).ToArray(),64,64);
         PlannerRegressionChecks.Run(Check);
@@ -376,6 +483,28 @@ internal static class QuestWindowChecks
             "distinguish missing terrain");
         await Until(() => route.Advance(player,objective,grid).Count > 0);
         Check(route.State == "ready" && route.EndGap == 0, "route result includes exact endpoint");
+        var excavationTile = new Poe2Live.Landmark("TwilightExit_03","TwilightExit_03.tdt",new(150,10),30);
+        var excavationGoal = QuestSession.Resolve("t:"+excavationTile.Key,[excavationTile],[]);
+        var cliff = new Poe2Live.TerrainData(new byte[180*24],180,24);
+        for(int y=0;y<24;y++) Array.Fill(cliff.Walkable,(byte)1,y*180,100);
+        route.BeginVisit();
+        await Until(() => route.Advance(player,excavationGoal,cliff).Count>0);
+        Check(route.State=="ready" && route.EndGap>=51,"excavation: walk to accessible edge of blocked goal window");
+        route.BeginVisit();
+        var digGate = new Objective("e:72","Раскопки",new(90,10));
+        await Until(() => route.Advance(player,digGate,cliff).Count>0);
+        Check(route.EndGap==0,"excavation: switch from approach to exact gate");
+        var estates = new Poe2Live.Landmark("EstatesEntrance_01","EstatesEntrance_01.tdt",new(150,10),20)
+            { Footprint = new(99,0,102,24) };
+        route.BeginVisit();
+        var estatesGoal = QuestSession.Resolve("t:"+estates.Key,[estates],[]);
+        await Until(() => route.Advance(player,estatesGoal,cliff).Count>0);
+        Check(route.EndGap==51,"tile approach: reachable point beyond the old window");
+        var island = new Poe2Live.TerrainData((byte[])cliff.Walkable.Clone(),180,24);
+        island.Walkable[10*180+150]=1;
+        route.BeginVisit();
+        await Until(() => route.Advance(player,estatesGoal,island).Count>0);
+        Check(route.EndGap==51,"tile approach: ignore disconnected centre and stay on reachable side");
         route.Reset();
         var blocked = new Poe2Live.TerrainData(new byte[64*64], 64, 64);
         await Until(() => { route.Advance(player, objective, blocked); return route.State == "no-path"; });

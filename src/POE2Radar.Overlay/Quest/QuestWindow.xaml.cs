@@ -19,22 +19,28 @@ public sealed record QuestSettings(
     string Mode = "Health", int LifePct = 65, int ShieldPct = 50, int ManaPct = 30,
     ushort LifeKey = '1', ushort ManaKey = '2', int LifeMs = 2500, int ManaMs = 2000,
     NavigationMode Navigation = NavigationMode.Compass, int NavigationSize = 100,
-    string? UpdateTrack = null, bool AutomaticUpdates = true);
-
-public sealed record Choice(string? Id, string Label)
+    string? UpdateTrack = null, bool AutomaticUpdates = true,
+    int? LineSize = null, int? CompassSize = null, int? IconSize = null, string Language = "ru")
 {
-    public static readonly Choice Automatic = new(null, "По квесту");
+    [JsonIgnore] public int EffectiveLineSize => Math.Clamp(LineSize ?? NavigationSize, 50, 150);
+    [JsonIgnore] public int EffectiveCompassSize => Math.Clamp(CompassSize ?? NavigationSize, 50, 150);
+    [JsonIgnore] public int EffectiveIconSize => Math.Clamp(IconSize ?? NavigationSize, 50, 150);
 }
 
-public sealed record QuestView(string Character, string Zone, string Objective, Choice[] Choices)
+public sealed record Choice(string? Id, string Title, bool Localize = true)
 {
-    public static readonly QuestView Empty = new("—", "—", "—", [Choice.Automatic]);
+    public string Label => Localize ? QuestText.Text(Title, QuestLanguage.Current.Code) : Title;
+}
+
+public sealed record QuestView(string Character, string Zone, string Objective)
+{
+    public static readonly QuestView Empty = new("—", "—", "—");
 }
 
 public sealed record QuestClient(int Pid, string Name, DateTime Started)
 {
     public static readonly QuestClient Automatic = new(0, "", default);
-    public string Label => Pid == 0 ? "Авто" : $"PID {Pid} · {Name}";
+    public string Label => Pid == 0 ? QuestText.Text("Авто", QuestLanguage.Current.Code) : $"PID {Pid} · {Name}";
 
     internal void VerifyStart(DateTime? started)
     {
@@ -48,7 +54,6 @@ public interface IQuestSession
     QuestClient[] Clients();
     void Run(QuestClient client, CancellationToken stop, Action<QuestView> update, Action toggleRoute, Action toggleFlasks);
     QuestSettings Settings { set; }
-    string? Manual { set; }
 }
 
 public partial class QuestWindow : Window
@@ -56,8 +61,9 @@ public partial class QuestWindow : Window
     private readonly string _file;
     private readonly IQuestSession _session;
     private CancellationTokenSource? _running;
-    private bool _closing;
-    private Choice[]? _choices;
+    private bool _closing, _refreshingLanguage;
+    private QuestView _view = QuestView.Empty;
+    private string _error = "";
 
     [STAThread]
     public static void Main()
@@ -138,7 +144,12 @@ public partial class QuestWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         { ShowError(ex.Message); }
 
+        settings = settings with { Language = QuestText.Normalize(settings.Language) };
         _session.Settings = _saved = settings;
+        QuestLanguage.Current.Select(settings.Language);
+        InterfaceLanguage.ItemsSource = QuestText.Languages.Select(l => new Choice(l.Code, l.Name, false)).ToArray();
+        InterfaceLanguage.SelectedItem = InterfaceLanguage.Items.OfType<Choice>().Single(c => c.Id == settings.Language);
+        InterfaceLanguage.SelectionChanged += ChangeLanguage;
         BuildLabel.Text = "PoE2Quest " + QuestUpdater.Version;
         UpdateChannel.ItemsSource = new Choice[] { new("Beta","Beta"), new("Stable","Stable") };
         UpdateChannel.SelectedIndex = (settings.UpdateTrack ?? QuestUpdater.Channel) == "Beta" ? 0 : 1;
@@ -151,9 +162,12 @@ public partial class QuestWindow : Window
         Route.IsChecked = settings.Route;
         Navigation.ItemsSource = new Choice[] { new(null, "Компас"), new(null, "Линия"), new(null, "След") };
         Navigation.SelectedIndex = Enum.IsDefined(settings.Navigation) ? (int)settings.Navigation : 0;
-        NavigationSize.Value = settings.NavigationSize;
+        RouteLineSize.Value = settings.EffectiveLineSize;
+        RouteCompassSize.Value = settings.EffectiveCompassSize;
+        RouteIconSize.Value = settings.EffectiveIconSize;
         Navigation.SelectionChanged += SaveSettings;
-        NavigationSize.ValueChanged += SaveSettings;
+        foreach (var slider in new[] { RouteLineSize, RouteCompassSize, RouteIconSize })
+            slider.ValueChanged += SaveSettings;
         Tiles.IsChecked = settings.Tiles;
         Reveal.IsChecked = settings.Reveal;
         Flasks.IsChecked = settings.Flasks;
@@ -173,7 +187,6 @@ public partial class QuestWindow : Window
         }
         Client.ItemsSource = new[] { QuestClient.Automatic };
         Client.SelectedIndex = 0;
-        Target.SelectionChanged += (_, _) => _session.Manual = (Target.SelectedItem as Choice)?.Id;
         UpdateView(QuestView.Empty);
     }
 
@@ -206,17 +219,23 @@ public partial class QuestWindow : Window
 
     private void SaveSettings(object sender, RoutedEventArgs e)
     {
+        if (_refreshingLanguage) return;
         static int Number(string text, int old, int max = int.MaxValue) =>
             int.TryParse(text, out int n) && n >= 0 && n <= max ? n : old;
         static ushort KeyCode(string text, ushort old) =>
             text.Length == 1 && char.IsAsciiLetterOrDigit(text[0]) ? char.ToUpperInvariant(text[0]) : old;
+        static int? Size(int value, int effective, int? saved) => value == effective ? saved : value;
         var settings = new QuestSettings(Quests.IsChecked == true, Route.IsChecked == true,
             Tiles.IsChecked == true, Reveal.IsChecked == true, Flasks.IsChecked == true,
             Mode.SelectedIndex switch { 1 => "EnergyShield", 2 => "Either", _ => "Health" },
             Number(LifePct.Text, _saved.LifePct, 100), Number(ShieldPct.Text, _saved.ShieldPct, 100),
             Number(ManaPct.Text, _saved.ManaPct, 100), KeyCode(LifeKey.Text, _saved.LifeKey),
             KeyCode(ManaKey.Text, _saved.ManaKey), Number(LifeMs.Text, _saved.LifeMs), Number(ManaMs.Text, _saved.ManaMs),
-            (NavigationMode)Navigation.SelectedIndex, (int)NavigationSize.Value, _saved.UpdateTrack, _saved.AutomaticUpdates);
+            (NavigationMode)Navigation.SelectedIndex, _saved.NavigationSize, _saved.UpdateTrack, _saved.AutomaticUpdates,
+            Size((int)RouteLineSize.Value, _saved.EffectiveLineSize, _saved.LineSize),
+            Size((int)RouteCompassSize.Value, _saved.EffectiveCompassSize, _saved.CompassSize),
+            Size((int)RouteIconSize.Value, _saved.EffectiveIconSize, _saved.IconSize),
+            (InterfaceLanguage.SelectedItem as Choice)?.Id ?? _saved.Language);
         if (_saved == settings) return;
         _session.Settings = _saved = settings;
         try
@@ -229,20 +248,42 @@ public partial class QuestWindow : Window
         { ShowError(ex.Message); }
     }
 
+    private string L(string? message) => QuestText.Text(message, _saved.Language);
+
+    private void ChangeLanguage(object sender, RoutedEventArgs e)
+    {
+        if (InterfaceLanguage.SelectedItem is not Choice { Id: { } code } || code == _saved.Language) return;
+        SaveSettings(sender, e);
+        QuestLanguage.Current.Select(_saved.Language);
+        _refreshingLanguage = true;
+        try
+        {
+            foreach (var list in new[] { Navigation, Mode, Client })
+            {
+                var selected = list.SelectedItem;
+                list.Items.Refresh();
+                list.SelectedItem = selected;
+            }
+        }
+        finally { _refreshingLanguage = false; }
+        Start.Content = L(_running is null ? "Старт" : "Стоп");
+        UpdateView(_view);
+        ShowError(_error);
+        SetUpdateStatus(_updateMessage);
+    }
+
     private void UpdateView(QuestView view)
     {
+        _view = view;
         Character.Text = view.Character;
-        Zone.Text = view.Zone;
-        Objective.Text = view.Objective;
-        if (_choices == view.Choices) return;
-        _choices = view.Choices;
-        Target.ItemsSource = _choices;
-        Target.SelectedIndex = 0;
+        Zone.Text = L(view.Zone);
+        Objective.Text = L(view.Objective);
     }
 
     private void ShowError(string message)
     {
-        Error.Text = message;
+        _error = message;
+        Error.Text = L(message);
         Error.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -257,7 +298,7 @@ public partial class QuestWindow : Window
         Client.IsEnabled = false;
         using var owner = new CancellationTokenSource();
         _running = owner;
-        Start.Content = "Стоп";
+        Start.Content = L("Стоп");
         ShowError("");
         try
         {
@@ -275,7 +316,7 @@ public partial class QuestWindow : Window
         {
             _running = null;
             Client.IsEnabled = true;
-            Start.Content = "Старт";
+            Start.Content = L("Старт");
             UpdateView(QuestView.Empty);
             if (_closing) Close();
         }

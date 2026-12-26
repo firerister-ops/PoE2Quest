@@ -23,13 +23,14 @@ public sealed class BackgroundReplanner : IDisposable
     /// snapshotted (immutable) terrain grid.</summary>
     public readonly record struct Request(
         string TargetId, Poe2Live.TerrainData Terrain, (int x, int y) Start, (int x, int y) Goal,
-        IReadOnlyList<CampaignCheckpoint>? Checkpoints = null);
+        IReadOnlyList<CampaignCheckpoint>? Checkpoints = null, bool PrisonApproach = false, int TileRadius = 0,
+        JourneyOptions? Journey = null);
 
     /// <summary>A finished route: the smoothed waypoints for <paramref name="TargetId"/> toward
     /// <paramref name="Goal"/>.</summary>
     public readonly record struct Result(
         string TargetId, (float x, float y) Goal, IReadOnlyList<(int x, int y)> Waypoints, Exception? Failure = null, string? NoPathReason = null,
-        CheckpointShortcut? Shortcut = null);
+        CheckpointShortcut? Shortcut = null, JourneyLeg Leg = JourneyLeg.Direct);
 
     // Only the worker thread ever touches this planner → its A* buffers are never used concurrently.
     private readonly PathPlanner _planner = new();
@@ -100,11 +101,21 @@ public sealed class BackgroundReplanner : IDisposable
 
                 try
                 {
-                    var (waypoints, shortcut, failure) = CheckpointPath.Plan(_planner, req.Terrain, req.Start,
-                        req.Goal, req.Checkpoints);
-                    var destination = shortcut is { } warp ? (warp.From.ApproachX, warp.From.ApproachY) : req.Goal;
-                    _results.Enqueue(new Result(req.TargetId, (destination.Item1, destination.Item2), waypoints,
-                        NoPathReason: failure, Shortcut: shortcut));
+                    if (req.Journey is { } options)
+                    {
+                        var (waypoints, shortcut, failure, leg) = CheckpointPath.PlanJourney(_planner, req.Terrain,
+                            req.Start, req.Goal, req.Checkpoints, options, req.TileRadius);
+                        var target = leg == JourneyLeg.Waypoint && options.Waypoint is { } wp ? wp : req.Goal;
+                        var end = shortcut is { } warp ? (warp.From.ApproachX, warp.From.ApproachY) : target;
+                        _results.Enqueue(new(req.TargetId, end, waypoints, NoPathReason: failure, Shortcut: shortcut, Leg: leg));
+                    }
+                    else
+                    {
+                        var (waypoints, shortcut, failure) = CheckpointPath.Plan(_planner, req.Terrain, req.Start,
+                            req.Goal, req.Checkpoints, req.PrisonApproach, req.TileRadius);
+                        var end = shortcut is { } warp ? (warp.From.ApproachX, warp.From.ApproachY) : req.Goal;
+                        _results.Enqueue(new(req.TargetId, end, waypoints, NoPathReason: failure, Shortcut: shortcut));
+                    }
                 }
                 catch (Exception ex)
                 {

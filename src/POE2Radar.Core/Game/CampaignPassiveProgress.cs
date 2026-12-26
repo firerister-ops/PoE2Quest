@@ -25,6 +25,17 @@ public sealed partial class CampaignGuide
         [57906] = "medved",
     };
 
+    private bool CampaignStoryFinished => _passed.Contains("beast") && Known("G_Endgame_Town");
+    public bool CampaignFinished => CampaignStoryFinished && RewardObserved("campaignWeaponSetPoints");
+    public bool NeedsCampaignCompletionCheck => CampaignStoryFinished && !CampaignFinished;
+
+    public void ObserveWeaponSetTotal(int total)
+    {
+        if (total is < 24 or > 25 || !NeedsCampaignCompletionCheck) return;
+        RecordReward("campaignWeaponSetPoints");
+        SaveProgress();
+    }
+
     // Save positive observations in the existing character/league profile.
     // A reward is neither a physical inventory entry nor proof of a later dialogue.
     public void ObserveCampaignRewards(IReadOnlyDictionary<ushort, bool>? snapshot)

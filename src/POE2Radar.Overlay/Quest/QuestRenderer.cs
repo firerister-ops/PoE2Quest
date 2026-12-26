@@ -9,7 +9,7 @@ using Vec = System.Numerics.Vector2;
 namespace POE2Radar.Overlay;
 
 internal readonly record struct RenderContext(POE2Radar.Core.Game.Vector3? PlayerWorld, float[]? CameraMatrix,
-    IReadOnlyList<(int x, int y)> Points, NavigationMode Mode, float Size, QuestIcon Icon);
+    IReadOnlyList<(int x, int y)> Points, NavigationMode Mode, float LineSize, float CompassSize, float IconSize, QuestIcon Icon);
 
 public sealed partial class OverlayRenderer : IDisposable
 {
@@ -19,7 +19,8 @@ public sealed partial class OverlayRenderer : IDisposable
     private IDWriteTextLayout? _objectiveLayout;
     private (string? Title, string? Hint, string? Item) _banner;
     private float _objectiveWidth;
-    private readonly IDWriteTextFormat _font;
+    private IDWriteTextFormat _font;
+    private string _language = "ru";
     private readonly TerrainBitmap _terrain;
     private bool _visible;
 
@@ -31,10 +32,12 @@ public sealed partial class OverlayRenderer : IDisposable
         _text = rt.CreateSolidColorBrush(new Color4(1f, 1f, 1f, 1f));
         _gold = rt.CreateSolidColorBrush(new Color4(1f, 0.79f, 0.32f, 1));
         _caption = rt.CreateSolidColorBrush(new Color4(0.08f, 0.06f, 0.04f, 1));
-        _font = window.DWriteFactory.CreateTextFormat("Segoe UI", null, FontWeight.SemiBold,
-            FontStyle.Normal, FontStretch.Normal, 13f, "ru-ru");
+        _font = CreateFont(_language);
         _terrain = new TerrainBitmap(rt);
     }
+
+    private IDWriteTextFormat CreateFont(string language) => _window.DWriteFactory.CreateTextFormat(
+        "Segoe UI", null, FontWeight.SemiBold, FontStyle.Normal, FontStretch.Normal, 13f, language);
 
     public void Clear()
     {
@@ -62,17 +65,29 @@ public sealed partial class OverlayRenderer : IDisposable
         POE2Radar.Core.Game.Vector3? world, float[]? camera, Poe2Live.TravelHighlight? highlight = null,
         string? hint = null, string? objective = null, float? experienceBarTop = null,
         CheckpointShortcut? checkpoint = null, string? itemHint = null, IReadOnlyList<CampaignSearchArea>? searches = null,
-        NavigationMode navigation = NavigationMode.Compass, int navigationSize = 100,
-        string? objectiveKey = null, Vec? compassTarget = null)
+        NavigationMode navigation = NavigationMode.Compass, int lineSize = 100, int compassSize = 100, int iconSize = 100,
+        string? objectiveKey = null, Vec? compassTarget = null, Vec? actorTarget = null, string language = "ru")
     {
         DrawnSegments = 0;
         CornerSegments = 0;
-        float size = Math.Clamp(navigationSize, 50, 150) / 100f;
-        var banner = BannerLines(objective, hint, itemHint);
-        var bannerIcon = QuestIcons.Resolve(objectiveKey, banner.Title);
+        static float Scale(int percent) => Math.Clamp(percent, 50, 150) / 100f;
+        float glyphScale = Scale(iconSize);
+        if (_language != language)
+        {
+            var next = CreateFont(language);
+            _font.Dispose();
+            _font = next;
+            _language = language;
+            _objectiveLayout?.Dispose();
+            _objectiveLayout = null;
+        }
+        string L(string? text) => QuestText.Text(text, language);
+        var rawBanner = BannerLines(objective, hint, itemHint);
+        var bannerIcon = QuestIcons.Resolve(objectiveKey, rawBanner.Title);
+        var banner = BannerLines(L(objective), L(hint), L(itemHint));
         var icon = checkpoint != null && (map.IsVisible || navigation != NavigationMode.Compass)
             ? QuestIcon.Checkpoint : bannerIcon;
-        var ctx = new RenderContext(world, camera, points, navigation, size, icon);
+        var ctx = new RenderContext(world, camera, points, navigation, Scale(lineSize), Scale(compassSize), glyphScale, icon);
         CompassDirection = null;
         var rt = _window.RenderTarget;
         rt.BeginDraw();
@@ -101,11 +116,40 @@ public sealed partial class OverlayRenderer : IDisposable
                 }
                 foreach (var mark in marks)
                 {
-                    var p = Project(mark.Center, player, center, scale);
+                    bool cedrus = objectiveKey is "freeCedrus" or "talkCedrus";
+                    if (cedrus && mark.Name == "Boss_Arena_01") continue;
+                    if (!cedrus && mark.Name == "CedrusLedgeFeature_01" && objectiveKey != null) continue;
+                    bool hideaway = mark.CuratedName == "Одиг" && objectiveKey is "afterOdyg" or "enterHideaway";
+                    if (hideaway && actorTarget == null) continue;
+                    if (mark.Name == "DomesOverlook_Arena" && objectiveKey is "sicarius" or "magnusApproach" or "fight/magnus"
+                        or "fightMagnus" or "findSeaGate" or "seaGate" or "openSeaGate" or "enterSquare" or "square") continue;
+                    bool current = mark.Name switch
+                    {
+                        "Temples_Exit_01" => objectiveKey is "enterTombs" or "hallowed",
+                        "Crypt_Transition_01" => objectiveKey == "crypt",
+                        "GardenEntrance_01" => objectiveKey == "gardens",
+                        "EstatesEntrance_01" => objectiveKey == "estates",
+                        "EstatesDominusEntrance_01" => objectiveKey is "templar" or "enterEstate" or "estatesApproach",
+                        "DiningArena" => objectiveKey is "dining" or "meetDining" or "placeBusts" or "fightSiro" or "undercroft",
+                        "Tunnel_to_Den_Transition_01" => objectiveKey == "den",
+                        "Den_PleasureDaddy_02" => objectiveKey is "armando" or "armandoRoom",
+                        "Tunnels_CradleTransition_02" => objectiveKey == "cradle",
+                        "ThickWall_BossEntrance_01" => objectiveKey is "toProcession" or "procession",
+                        "AbyssWalkway_Boss_01" => objectiveKey is "nero" or "fight/nero" or "fightNero",
+                        "Procession_Exit_01" => objectiveKey is "terraces" or "afterNero" or "enterTerraces",
+                        "AltGT_DomesLookoutTower_01" => objectiveKey is "sicarius" or "magnusApproach" or "fight/magnus"
+                            or "fightMagnus" or "findSeaGate" or "seaGate" or "openSeaGate" or "enterSquare" or "square",
+                        "OriathSquare_Arena" => objectiveKey is "lumerius" or "squareApproach" or "fightLumerius",
+                        _ => false
+                    };
+                    var position = current || mark.Name is "ArenaCombined_01" or "CedrusLedgeFeature_01" || mark.CuratedName == "Одиг"
+                        ? actorTarget ?? mark.Center : mark.Center;
+                    var p = Project(position, player, center, scale);
                     if (p.X < -270 || p.Y < -16 || p.X > _window.Width+16 || p.Y > _window.Height+16) continue;
-                    var name = mark.CuratedName ?? mark.Name;
-                    _art.Icon(QuestIcons.Resolve(null, name), p, 16*size);
-                    rt.DrawText(name, _font, new Rect(p.X+10*size,p.Y-9,250,20),
+                    var name = hideaway ? "Укрытие Седруса" : mark.CuratedName ?? mark.Name;
+                    var key = hideaway || current ? objectiveKey : name == "Седрус" ? objectiveKey ?? "freeCedrus" : name == "Одиг" ? "odyg" : null;
+                    _art.Icon(QuestIcons.Resolve(key, name), p, 16*glyphScale);
+                    rt.DrawText(L(name), _font, new Rect(p.X+10*glyphScale,p.Y-9,250,20),
                         _text, DrawTextOptions.Clip);
                 }
                 if (searches != null)
@@ -120,13 +164,13 @@ public sealed partial class OverlayRenderer : IDisposable
                             return Project(search.Center + delta, player, center, scale);
                         }
                         for (int i = 0; i < 64; i += 2) rt.DrawLine(Edge(i), Edge(i + 1), _gold, 2f);
-                        _art.Icon(QuestIcon.Search, p - new Vec(0, 22*size), 22*size);
-                        using var label = _window.DWriteFactory.CreateTextLayout(search.Label, _font, _window.Width, 24);
+                        _art.Icon(QuestIcon.Search, p - new Vec(0, 22*glyphScale), 22*glyphScale);
+                        using var label = _window.DWriteFactory.CreateTextLayout(L(search.Label), _font, _window.Width, 24);
                         rt.DrawTextLayout(p - new Vec(label.Metrics.Width / 2, label.Metrics.Height / 2), label, _gold);
                     }
-                DrawPaths(rt, ctx, player, center, scale);
-                if (highlight == null && checkpoint is { } warp &&
-                    Vec.DistanceSquared(player, new(warp.From.X, warp.From.Y)) <= 23 * 23)
+                var rewardTarget = objectiveKey is "finalBook" or "shambrin" ? actorTarget : null;
+                DrawPaths(rt, ctx, player, center, scale, rewardTarget);
+                if (highlight == null && checkpoint is { } warp)
                     highlight = CheckpointHighlight(warp.To, player, center, scale, _window.Width, _window.Height);
             }
             else
@@ -139,7 +183,7 @@ public sealed partial class OverlayRenderer : IDisposable
             {
                 var p = h.TopLeft;
                 rt.DrawRectangle(new Rect(p.X-3, p.Y-3, h.Size.X+6, h.Size.Y+6), _gold, 2f);
-                using var layout = _window.DWriteFactory.CreateTextLayout(h.Label, _font, _window.Width, 24);
+                using var layout = _window.DWriteFactory.CreateTextLayout(L(h.Label), _font, _window.Width, 24);
                 float width = Math.Min(_window.Width, MathF.Ceiling(layout.Metrics.Width) + 16);
                 float left = Math.Clamp(p.X + (h.Size.X-width)/2, 0, _window.Width-width);
                 var (tip, tail, top) = TravelArrow(h, Environment.TickCount64);
@@ -166,14 +210,15 @@ public sealed partial class OverlayRenderer : IDisposable
                     _objectiveWidth = available;
                 }
                 var label = _objectiveLayout;
-                float height = Math.Max(35, MathF.Ceiling(label.Metrics.Height) + 18);
+                float iconDiameter = 22 * glyphScale;
+                float height = MathF.Max(MathF.Max(35, iconDiameter + 12), MathF.Ceiling(label.Metrics.Height) + 18);
                 float inset = QuestArt.BannerInset(height);
-                float width = MathF.Ceiling(label.Metrics.Width) + 2*inset + 35;
+                float width = MathF.Ceiling(label.Metrics.Width) + 2*inset + iconDiameter + 13;
                 float left = (_window.Width - width) / 2;
                 float top = ObjectiveCaptionTop(_window.Height, experienceBarTop, height);
                 _art.Banner(left, top, width, height);
-                _art.Icon(bannerIcon, new Vec(left + inset + 11, top + height/2), 22);
-                rt.DrawTextLayout(new Vec(left + inset + 30, top + (height-label.Metrics.Height)/2), label, _gold, DrawTextOptions.Clip);
+                _art.Icon(bannerIcon, new Vec(left + inset + iconDiameter/2, top + height/2), iconDiameter);
+                rt.DrawTextLayout(new Vec(left + inset + iconDiameter + 8, top + (height-label.Metrics.Height)/2), label, _gold, DrawTextOptions.Clip);
             }
         }
         finally { rt.EndDraw(); }

@@ -17,7 +17,7 @@ G2_2,G2_2,balbala,!SanctumKeyQuest,label,Prison of the Disgraced (Djinn Barya),�
 G2_4_1,G2_4_1,kabala,!SerpentClanCasterBossDrop,label,Kabala (+2 Passive),Кабала · книга +2
 G2_6,G2_6,relics,MedallionHyenaClan MedallionSerpentClan,label,Medallion,Вставить обе реликвии · слот талисмана
 G2_town,G2_town,shambrin,SuicideNote,handin,MarakethTrader,Шамбрин · отдать прощальное письмо → книга +2
-G2_8,G2_8,letter,!SuicideNote,entity,SpireCorpseChest,Осмотрите тело солдата · прощальное письмо для Шамбрин
+G2_8,G2_8,letter,,entity,SpireCorpseChest,Осмотрите тело солдата · прощальное письмо для Шамбрин
 G2_9_2,G2_9_2,sisters,,label,Sisters of Garukhan (10% Lightning Res),Сёстры Гарухан · +10% молнии
 G3_3,G3_3,waterControl,sanctum !G3_2_2,entity,WaterwaysUnlockControl,Вставить большое ядро → каналы Матлана
 G3_3,G3_3,silver,!QuadrillaSkillBook,entity,QuadrillaBoss,Silverfist · использовать книгу +2
@@ -36,11 +36,10 @@ G4_2_1,G4_2_2,journey,!G4_2_2,label,Journey's end,Journey’s End · Dark Mists
 G4_2_2,G4_2_2,darkMists,,entity,JourneyEndAfflictionDemonBoss,Dark Mists · победить Омнифобию
 G4_town,G4_town,tujen,G4_2_2 !BlindBeastSkillBook,entity,Tujen,Туджен · забрать и применить книгу +2
 G4_3_1,G4_3_1,shark,!GreatWhiteOneDrop,label,Boss - Shark,Белая акула · забрать плавник
-G4_11_1b,G4_11_1b,kaimana,GreatWhiteOneDrop !KaomTotem,entity,KaruiMedicineWomanLiving,Каймана · обменять плавник на урок
 G4_town,G4_town,pearlRog,SirenPearl,handin,Rog|RogKingsmarchIntro,Рог · отдать жемчужину
 G4_town,G4_town,mapDannig,MapFragment1|MapFragment2|MapFragment3|MapFragment4,handin,Dannig,Данниг · отдать фрагменты карты
 G4_town,G4_town,runeDannig,GreaterRuneBlankQuest,handin,Dannig,Данниг · обменять заготовку большой руны
-G4_town,G4_town,kaimana,GreatWhiteOneDrop !KaomTotem,handin,KaruiMedicineWomanKingsmarch,Каймана · обменять плавник на урок
+G4_town,G4_town,kaimana,GreatWhiteOneDrop tribe !KaomTotem,handin,KaruiMedicineWomanKingsmarch,Каймана · обменять плавник на урок
 G4_4_1,G4_4_1,navali,,entity,NavaliCorpse,Дар Навали · +5% максимума маны
 G4_4_1,G4_4_2,halls,!G4_4_2,label,Hall of the dead,Залы мёртвых · три испытания
 G4_4_2,G4_4_2,totems,,label,3 Test Areas,Пройти три испытания · выбрать татуировки

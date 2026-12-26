@@ -38,7 +38,9 @@ internal static class TrackerChecks
                 var g = Load(id, area);
                 var tile = Tile(old);
                 g.ObserveQuestStep("Unrelated", objective);
-                check(g.Next(here, [tile], []) == "t:" + tile.Key, id + " wrong title ignored");
+                var before = g.Next(here, [tile], []);
+                check(area == "G5_1" ? before == null && g.ObjectiveKey=="freeCedrus" : before == "t:" + tile.Key,
+                    id + " wrong title ignored");
                 g.ObserveQuestStep(quest, objective);
                 check(g.Next(here, [tile], []) == null && g.ObjectiveKey == key && g.ObjectiveText?.Length > 0,
                     id + " tracker retires arena without seeing death");
@@ -93,7 +95,260 @@ internal static class TrackerChecks
                 (7753, "QuestFlagRewardPassiveLogbookQuestRune3Used", false),
                 (57906, "QuestFlagRewardPassiveLogbookQuestRune4Used__", false),
             ];
+            var harbour = Load("harbour-landing","G5_1");
+            var ledge = Tile("CedrusLedgeFeature_01",2542) with { Footprint = new(2484,966,138,138) };
+            var odygArena = Tile("Boss_Arena_01",920) with { Center=new(920,2058.5f) };
+            var stranded = Dot("Cedrus@54",1489) with { Metadata="Metadata/Monsters/NPC/Cedrus/Cedrus@54", Grid=new(2685,908) };
+            check(harbour.UsesEntities && harbour.WantsEntity(stranded.Metadata) && harbour.WantsTile(ledge.Path) &&
+                harbour.Next(here,[odygArena,ledge],[]) is { } shore && harbour.StaticTarget(shore)==new V(2685.5f,908.5f) &&
+                harbour.ObjectiveText=="Освободите Седруса", "V harbour landing routes to Cedrus before Odyg");
+            harbour.ObserveQuestStep(siege,"Free the Stranded Man");
+            check(harbour.Next(here,[odygArena,ledge],[stranded])=="e:1489" &&
+                harbour.Next(stranded.Grid,[odygArena],[])=="e:1489" && harbour.ObjectiveKey=="freeCedrus",
+                "V Cedrus approach is not a rescue and survives missing frames");
+            harbour.ObserveQuestStep("Осада Ориата","Поговорите с Седрусом");
+            check(harbour.Next(here,[odygArena],[])=="e:1489" && harbour.ObjectiveText=="Поговорите с Седрусом",
+                "V talk to Cedrus after rescue");
+            harbour = Load("harbour-landing","G5_1",2);
+            check(harbour.Next(here,[odygArena,ledge],[stranded with {Id=567}])=="e:567" &&
+                harbour.ObjectiveKey=="talkCedrus","V Cedrus relog binds a fresh NPC");
+            harbour.ObserveQuestStep(siege,"Reach Cedrus' Hideaway");
+            check(harbour.Next(here,[odygArena,ledge],[stranded])=="t:"+odygArena.Key &&
+                harbour.ObjectiveKey=="reachHideaway","V approach hideaway only after Cedrus");
+            harbour.ObserveQuestStep(siege,"Defeat Odyg, the Watch Sergeant");
+            check(harbour.Next(here,[odygArena],[stranded])=="t:"+odygArena.Key &&
+                harbour.ObjectiveText=="Победите Одига","V Odyg has an action instead of a tile name");
+            var odyg = Dot("HarbourGuardBoss@54",54) with { HpMax=256998, HpCur=800, Grid=new(851.5f,2019.5f) };
+            var lowerExit = Tile("Town_Exit_Lower_02") with { Footprint = new(966,2277,276,414) };
+            var hideawayDoor = Dot("AreaTransition_Animate",64) with { Grid=new(1007,2525), CanTarget=true };
+            check(harbour.WantsEntity(odyg.Metadata) && harbour.WantsTile(lowerExit.Path) &&
+                harbour.Next(here,[odygArena,lowerExit],[odyg,hideawayDoor])=="e:54" &&
+                harbour.Next(here,[odygArena],[odyg with {Grid=new(833,1999)}])=="e:54" &&
+                harbour.Next(here,[odygArena],[])=="e:54" && harbour.StaticTarget("e:54")==new V(833,1999),
+                "V follow moving Odyg across missing frames before the exit");
+            harbour.ObserveQuestStep("Осада Ориата","Доберитесь до Укрытия Седруса");
+            check(harbour.Next(here,[odygArena,lowerExit],[])=="e:64" && harbour.ObjectiveKey=="afterOdyg",
+                "V repeated hideaway tracker after Odyg resumes navigation");
+            harbour = Load("harbour-landing","G5_1",3);
+            check(harbour.Next(here,[odygArena,lowerExit],[])=="harbour/hideaway" &&
+                harbour.StaticTarget("harbour/hideaway")==new V(1006.5f,2525.5f),"V hideaway approach on relog");
+            harbour.ObserveQuestStep(siege,"Enter the Hideaway");
+            check(harbour.Next(here,[odygArena],[stranded])==null && harbour.ObjectiveKey=="enterHideaway",
+                "V hideaway supersedes Odyg and Cedrus");
+            check(harbour.Next(here,[odygArena],[hideawayDoor])=="e:64","V actual hideaway transition on entry step");
+            var harbourKill = Load("harbour-kill","G5_1");
+            harbourKill.ObserveQuestStep(siege,"Reach Cedrus' Hideaway");
+            check(harbourKill.Next(here,[odygArena],[odyg])=="e:54" &&
+                harbourKill.Next(here,[odygArena,lowerExit],[odyg with { HpCur=0 }])=="harbour/hideaway" &&
+                harbourKill.Next(here,[odygArena,lowerExit],[hideawayDoor])=="e:64","V Odyg death leads directly to hideaway");
+            var oriath = Load("oriath-route","G5_town");
+            var intro = Dot("CedrusTownIntro",29) with {Grid=new(379.5f,304.5f)};
+            var mentorIntro = Dot("HoodedMentorTownIntro",30) with {Grid=new(377.5f,285.5f)};
+            var upperTown = Tile("Town_GateHouse_Upper_Right_01") with { Footprint = new(322,207,414,552) };
+            oriath.ObserveQuestStep(siege,"Speak to Cedrus");
+            check(oriath.WantsEntity(intro.Metadata) && oriath.Next(here,[upperTown],[Dot("CedrusTown"),intro])=="e:29" &&
+                oriath.Next(here,[upperTown],[])=="e:29","V Oriath introduction selects the correct Cedrus");
+            oriath.ObserveQuestStep("Осада Ориата","Поговорите со Скрытным");
+            check(oriath.Next(here,[upperTown],[intro,mentorIntro])=="e:30","V Oriath mentor after Cedrus");
+            oriath.ObserveQuestStep(siege,"Enter the Slums of Theopolis");
+            check(oriath.Next(here,[upperTown],[])=="oriath/slums" && oriath.StaticTarget("oriath/slums")==new V(607.5f,591.5f) &&
+                oriath.Next(here,[upperTown],[hideawayDoor with {Grid=new(609,592)}])=="e:64","V Oriath slums gate before and after streaming");
+            oriath.Enter("G5_2",2);
+            oriath.ObserveQuestStep(siege,"Find the entrance to the Cisterns");
+            var cisternGate = Tile("Cistern_Transition_01") with {Footprint=new(100,300,230,230)};
+            var nextDoor = hideawayDoor with {Grid=new(200,460)};
+            check(oriath.WantsTile(cisternGate.Path) && oriath.Next(here,[cisternGate],[nextDoor,hideawayDoor with {Id=65}])=="e:64",
+                "V Oriath Cisterns ignores unrelated door");
+            oriath.Enter("G5_3_1",3);
+            oriath.ObserveQuestStep(siege,"Find the entrance to the Plaza of Patrons");
+            var rat = Dot("RatKing@54",71) with {HpCur=50,HpMax=100};
+            var plazaGate = cisternGate with {Name="Plaza_Exit",Path="Plaza_Exit.tdt"};
+            check(oriath.Next(here,[plazaGate],[rat,nextDoor])=="e:71" &&
+                oriath.Next(here,[plazaGate],[rat with {HpCur=0},nextDoor])=="e:64","V Oriath Vermin Lord before Plaza");
+            oriath.Enter("G5_5",4);
+            oriath.ObserveQuestStep(siege,"Find the entrance to the Eternal Pantheon");
+            var plazaSummon = Dot("SummonAlly",73) with { CanTarget=true };
+            check(oriath.Next(here,[],[plazaSummon])=="e:73" && oriath.ObjectiveKey=="plazaSummon",
+                "V the live summon for Veronica comes before the Pantheon");
+            oriath.ObserveQuestStep("Дорогая Вероника","Найдите Великую арену");
+            oriath.ObserveQuestStep(siege,"Find the entrance to the Eternal Pantheon");
+            var arenaGate = cisternGate with {Name="Arena_Entrance",Path="Arena_Entrance.tdt"};
+            check(oriath.Next(here,[arenaGate],[nextDoor])=="e:64" &&
+                !oriath.OriathAuxiliary(arenaGate.Name) && oriath.LandmarkLabel(arenaGate).Contains("Вероника"),
+                "V Oriath arena before Pantheon and readable map entry");
+            oriath.Enter("G5_6",5);
+            oriath.ObserveQuestStep("Dear Veronica","Locate Thrax, Cyclops of Trarthus");
+            var thraxPit = Tile("ArenaArena_01") with { Footprint = new(1127,460,207,345) };
+            check(oriath.Next(here,[thraxPit,Tile("ArenaLobby_02"),Tile("ArenaWall_Cnr_02")],[])=="oriath/findThrax" &&
+                oriath.StaticTarget("oriath/findThrax")==new V(1196.5f,632.5f),
+                "V Grand Arena selects the Thrax arena amid similarly named tiles");
+            oriath.ObserveQuestStep("Dear Veronica","Defeat Thrax, Cyclops of Trarthus");
+            var thrax = rat with { Metadata="Metadata/Monsters/CyclopsMiniBoss/CyclopsBoss_@57" };
+            check(oriath.Next(here,[],[thrax])=="e:71" && oriath.Next(here,[],[thrax with {HpCur=0}])==null &&
+                oriath.ObjectiveKey=="takeVeronica","V Oriath Thrax to Veronica");
+            oriath.Enter("G5_5",12);
+            oriath.Next(here,[],[]);
+            check(oriath.ObjectiveKey=="grandArena","V an arena visit without Veronica does not skip the quest");
+            var arenaReward = Load("veronica-way-back","G5_6");
+            var arenaWaypoint = Dot("Waypoint",84) with { Grid = new(321.5f,682.5f) };
+            arenaReward.ObserveQuestStep("Dear Veronica","Pick up Veronica");
+            check(arenaReward.Next(here,[],[arenaWaypoint])==null && arenaReward.ObjectiveKey=="takeVeronica",
+                "V Thrax pickup stays active until the dagger is in the inventory");
+            arenaReward.ObserveItems(["CyclopsBossDrop"]);
+            var arenaLobby = Tile("ArenaLobby_03") with { Footprint = new(69,391,552,483) };
+            var arenaExit = Dot("AreaTransition_Animate",85) with { Grid = new(283.5f,634.5f) };
+            check(arenaReward.Next(here,[arenaLobby],[arenaWaypoint,arenaExit])=="e:85" && arenaReward.TravelCue()==null,
+                "V first Arena visit without onward waypoints uses the exit to the Plaza");
+            arenaReward.ObserveAvailableWaypoint("G5_5");
+            check(arenaReward.Next(here,[arenaLobby],[arenaWaypoint])=="e:84" && arenaReward.TravelCue()?.Area=="G5_5",
+                "V the unlocked Plaza waypoint continues the early story after Veronica");
+            arenaReward.ObserveAvailableWaypoint("G5_16");
+            check(arenaReward.Next(here,[arenaLobby],[arenaWaypoint])=="e:84" &&
+                arenaReward.TravelCue()?.Area=="G5_16" && arenaReward.ObjectiveText=="Путевая точка → Сквер Спасителя",
+                "V late Arena detour resumes at the final boss waypoint instead of sending Veronica to town");
+            arenaReward.Enter("G5_town",2);
+            arenaReward.ObserveItems(["CyclopsBossDrop"]);
+            check(arenaReward.Next(here,[],[Dot("CedrusTown",86),arenaWaypoint])=="e:86" && arenaReward.ObjectiveKey=="veronica",
+                "V carrying Veronica still prioritizes the hand-in once in the Hideaway");
+            var arenaTransit = Load("veronica-transit","G5_6");
+            arenaTransit.ObserveItems(["CyclopsBossDrop"]);
+            arenaTransit.ObserveAvailableWaypoint("G5_16");
+            var split = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,100*50).ToArray(),100,50);
+            for (int y=0;y<split.Height;y++) split.Walkable[y*split.Width+45]=0;
+            var transitWaypoint = arenaWaypoint with { Grid=new(20,20) };
+            check(arenaTransit.Next(new V(70,20),[],[transitWaypoint],split)=="e:84" &&
+                arenaTransit.Journey(true,4) is { Destination:"G5_16" },
+                "V the arena offers the real waypoint and final destination to the shared planner");
+            arenaTransit.ObserveJourneyChoice("G5_16");
+            arenaTransit.Enter("G5_town",2);
+            arenaTransit.ObserveItems(["CyclopsBossDrop"]);
+            check(arenaTransit.Next(here,[],[Dot("CedrusTown",86),transitWaypoint])=="e:84" &&
+                arenaTransit.TravelCue()?.Area=="G5_16","V transit preserves the final destination through town");
+            arenaReward.ObserveItems(["CyclopsBossSkillBook"]);
+            check(arenaReward.Next(here,[],[Dot("CedrusTown",86),arenaWaypoint,Dot("MultiplexPortal",85)])=="e:84" &&
+                arenaReward.TravelCue()?.Area=="G5_16" && arenaReward.ObjectiveText?.Contains("книгу +2")==true &&
+                !arenaReward.RewardObserved("veronica"),
+                "V receiving the book retires the Arena return without assuming skill points were granted");
+            oriath.ObserveItems(["CyclopsBossDrop"]);
+            oriath.Next(here,[],[]);
+            check(oriath.ObjectiveKey=="findPantheon","V picking up Veronica restores the route to the Pantheon");
+            var veronicaTravel = Load("veronica-waypoint","G5_2");
+            veronicaTravel.Enter("G5_town",2);
+            veronicaTravel.ObserveAvailableWaypoint("G5_5");
+            check(veronicaTravel.Next(here,[],[Dot("Waypoint",82)])=="e:82" &&
+                veronicaTravel.ObjectiveKey=="veronicaWaypoint" && veronicaTravel.TravelCue()?.Area=="G5_5",
+                "V highlight the unlocked Plaza when the previous area has no waypoint");
+            veronicaTravel.ObserveAvailableWaypoint("G5_6");
+            check(veronicaTravel.TravelCue()?.Area=="G5_6","V highlight the arena when its waypoint has been unlocked");
+            oriath.Enter("G5_7",6);
+            oriath.ObserveQuestStep(siege,"Enter the Hallowed Tombs");
+            var temples = Tile("Temples_Exit_01") with {Footprint=new(1794,2691,207,207)};
+            check(oriath.Next(here,[temples],[])=="oriath/enterTombs" &&
+                oriath.StaticTarget("oriath/enterTombs")==new V(1896.5f,2839.5f),"V Oriath Tombs use recorded exit offset");
+            oriath.Enter("G5_10",7);
+            oriath.ObserveQuestStep(siege,"Speak to Cedrus");
+            check(oriath.Next(here,[],[Dot("CedrusEstates",77)])=="e:77","V Oriath Estates conversation");
+            oriath.ObserveQuestStep(siege,"Enter the Estate of the High Templar");
+            var estatesGate = Tile("EstatesDominusEntrance_01") with {Footprint=new(1173,2346,345,345)};
+            check(oriath.Next(here,[estatesGate],[])=="oriath/enterEstate" &&
+                oriath.StaticTarget("oriath/enterEstate")==new V(1452.5f,2518.5f),"V Oriath Estate exit offset");
+            oriath.Enter("G5_11",8);
+            oriath.ObserveQuestStep(siege,"Place the Busts on the Plinths");
+            var siro = rat with
+            {
+                Metadata="Metadata/Monsters/GemlingPetMiniboss/GemlingBoss@58",
+                Grid=new(838.5f,724.5f), HpCur=100, CanTarget=true
+            };
+            var siroHall = Tile("DiningArena") with {Footprint=new(759,667,161,207)};
+            var under = nextDoor with {Grid=new(839,787)};
+            var dormantSiro = siro with { CanTarget=false };
+            check(oriath.Next(here,[siroHall],[dormantSiro,Dot("KeySocket4",73) with {CanTarget=true}])=="e:73" &&
+                oriath.ObjectiveKey=="placeBusts","V dormant Siro keeps the plinth objective");
+            check(oriath.Next(here,[siroHall],[dormantSiro,siro,under])=="e:71" && oriath.ObjectiveKey=="fightSiro" &&
+                oriath.Next(here,[siroHall],[siro with {HpCur=0},under])=="e:64",
+                "V targetable Siro at full life starts the fight objective before damage, then leads to Undercroft");
+            oriath.Enter("G5_13",9);
+            oriath.ObserveQuestStep(siege,"Witness the Choosing Ceremony");
+            var cradleFloors = new[] {
+                Tile("Cradle_boss_upper_01") with { Footprint = new(1288,598,345,506) },
+                Tile("Cradle_boss_lower_01") with { Footprint = new(2116,1702,345,506) }
+            };
+            var ceremonyDescent = Dot("AreaTransition_Arena",72) with { Grid = new(1483.5f,913.5f) };
+            check(oriath.Next(new V(1480,885),cradleFloors,[ceremonyDescent])=="e:72" &&
+                oriath.ObjectiveText=="Спуститесь в зал церемонии" &&
+                oriath.Next(new V(2313,2075),cradleFloors,[])==null && oriath.ObjectiveKey=="ceremony",
+                "V ceremony still routes to the descent on the upper floor and waits only downstairs");
+            oriath.ObserveQuestStep(siege,"Enter the Procession Hall");
+            check(oriath.Next(here,[],[nextDoor,Dot("AreaTransition_Arena",72)])=="e:64","V Oriath Procession Hall exit");
+            oriath.Enter("G5_14",10);
+            oriath.ObserveQuestStep(siege,"Defeat Nero, Pontifex of Utopia");
+            var neroActor = rat with {Metadata="Metadata/Monsters/TwilightOrderHighPriestBoss"};
+            var terraces = Tile("Procession_Exit_01") with {Footprint=new(3243,138,276,138)};
+            check(oriath.Next(here,[terraces],[neroActor])=="e:71" &&
+                oriath.Next(here,[terraces],[neroActor with {HpCur=0}])=="oriath/afterNero","V Oriath Nero then Terraces");
+            oriath.Enter("G5_15",11);
+            oriath.ObserveQuestStep(siege,"Find the Sea Gate");
+            var tower = Tile("AltGT_DomesLookoutTower_01") with {Footprint=new(2070,966,207,207)};
+            check(oriath.Next(here,[tower,Tile("DomesOverlook_Arena")],[])=="oriath/findSeaGate" &&
+                oriath.StaticTarget("oriath/findSeaGate")==new V(2202.5f,1035.5f),"V Oriath Magnus near lookout");
+            oriath.Enter("G5_16",12);
+            oriath.ObserveQuestStep(siege,"Speak to the Hooded One");
+            check(oriath.Next(here,[],[Dot("HoodedMentorSquare",81)])=="e:81","V Oriath Square mentor");
+            oriath.ObserveQuestStep(siege,"Defeat Lumerius, the Saviour");
+            var saviour = rat with {Metadata="Metadata/Monsters/LumeriusBoss@54"};
+            check(oriath.Next(here,[],[saviour])=="e:71" && oriath.Next(here,[],[saviour with {HpCur=0}])==null &&
+                oriath.ObjectiveKey=="witnessOriana","V Oriath Lumerius then scene");
             var passives = CampaignPassiveRewards.Collect(observed)!;
+            var finTown = Load("fin-with-totem-flag","G4_town");
+            var totemFlag = passives.ToDictionary(x=>x.Key,x=>x.Key==61963 || x.Value);
+            var healerTown = Dot("KaruiMedicineWomanKingsmarch",77,786) with {Grid=new(786,1406)};
+            var finCaptain = Dot("BoatCaptainFemaleTavakaiDefeated",41,1035) with {Grid=new(1035,1402)};
+            finTown.SetProgress("tribe",true);
+            finTown.ObserveQuestStep("The Search","Speak to the Hooded One");
+            finTown.ObserveItems(["GreatWhiteOneDrop"]);
+            finTown.ObserveCampaignRewards(totemFlag);
+            check(finTown.Next(here,[],[finCaptain]) is { } finId &&
+                finTown.StaticTarget(finId)==new V(786.5f,1406.5f) &&
+                finTown.ObjectiveKey=="kaimana" && finTown.TravelCue()==null,
+                "IV held fin overrides active 61963 and mentor before Kaimana streams");
+            check(finTown.Next(here,[],[finCaptain,healerTown])=="e:77" &&
+                finTown.Next(healerTown.Grid,[],[finCaptain])=="e:77",
+                "IV real Kaimana replaces recorded position and survives a missing frame");
+            finTown = Load("fin-with-totem-flag","G4_town");
+            finTown.ObserveItems(["GreatWhiteOneDrop"]);
+            check(finTown.RewardObserved("kaimana") && finTown.Next(here,[],[healerTown])=="e:77",
+                "IV saved 61963 cannot hide a held fin on relog");
+            finTown.ObserveItems([]);
+            finTown.Next(here,[],[healerTown]);
+            check(finTown.ObjectiveKey!="kaimana","IV Kaimana clears once the fin leaves the bag");
+            var giftGuide = Load("navali-gift","G4_4_1");
+            var chase = Load("tavakai-chase","G4_11_2",31);
+            var hallBoss = Dot("KaruiCaptainBoss@53",900,205) with { HpCur=145588, HpMax=304036 };
+            var retreatBoss = Dot("KaruiCaptainBoss_2",901,672) with { HpCur=202391, HpMax=202391 };
+            var combinedArena = Tile("ArenaCombined_01",414) with { Footprint = new(0,0,828,414), CuratedName="Boss" };
+            chase.Next(here,[combinedArena],[hallBoss,retreatBoss]);
+            chase = Load("tavakai-chase","G4_11_2",31);
+            check(chase.Next(here,[combinedArena],[hallBoss]) is { } farId &&
+                chase.StaticTarget(farId)==new V(672,207), "Tavakai restart keeps the retreat despite stale hall form");
+            chase.Enter("G4_11_2",32);
+            check(chase.Next(here,[combinedArena],[hallBoss])=="e:900", "Tavakai fresh instance starts in the hall");
+            var silentHall = Tile("SudokuArena_03",390) with { CuratedName="Pay respects at end" };
+            var hallExit = Tile("Hall of the dead",500);
+            giftGuide.ObserveCampaignRewards(passives);
+            check(giftGuide.WantsTile(silentHall.Path) &&
+                giftGuide.Next(here,[hallExit,silentHall],[]) is { } giftId &&
+                giftGuide.StaticTarget(giftId)==silentHall.Center && giftGuide.ObjectiveKey=="navali",
+                "IV Navali gift precedes Halls before corpse loads");
+            giftGuide.SetProgress("G4_4_3",true);
+            giftGuide.Enter("G4_4_1",2);
+            check(giftGuide.Next(here,[silentHall,hallExit],[Dot("NavaliCorpse",77,250)])=="e:77" &&
+                giftGuide.Next(new(250,100),[silentHall,hallExit],[])=="e:77" &&
+                !giftGuide.RewardObserved("navali"), "IV Navali return after tattoos waits for actual reward");
+            giftGuide.ObserveCampaignRewards(passives.ToDictionary(x=>x.Key,x=>x.Key==9654 || x.Value));
+            giftGuide = Load("navali-gift","G4_4_1",2);
+            check(giftGuide.RewardObserved("navali") &&
+                giftGuide.Next(here,[silentHall,hallExit],[Dot("NavaliCorpse",77,250)])!="e:77" &&
+                giftGuide.ObjectiveKey!="navali", "IV Navali mana reward persists independently of tattoos");
             check(passives.Count == 19 && passives.Count(x => x.Value) == 5 && !passives[48343],
                 "I-VI open and retained closed tree, five active plus fourteen hidden");
             check(CampaignPassiveRewards.Collect(observed.Skip(1)) == null &&
@@ -292,6 +547,7 @@ internal static class TrackerChecks
             {
                 var owner = "return" + item;
                 var delivery = Load(owner, zone);
+                if (key == "kaimana") delivery.SetProgress("tribe",true);
                 var recipient = Dot(name, 990, 260);
                 var prefix = item.Contains("RuneBlank") ? "SoulCores/" : "Gallows/Act" + zone[1] + "/";
                 check(CampaignGuide.IsCampaignItem("Metadata/Items/QuestItems/" + prefix + item) &&
@@ -746,12 +1002,16 @@ internal static class TrackerChecks
             vial = Load("Q130", "G5_town", 3);
             vial.Next(here, [], []);
             check(vial.ObjectiveKey == "drinkVial", "Q130 restart before drinking");
-            vial.ObserveQuestStep(supply, "Quest Complete");
+            vial.ObserveItems(["WaterWheelVial"]);
+            check(vial.Next(here, [], []) == null && vial.ObjectiveKey == "drinkVial", "Q130 held vial still needs use");
+            vial.ObserveItems([]);
+            check(vial.Next(here, [], []) == null && vial.ObjectiveKey == "drinkVial", "Q130 empty inventory cannot grant the life passive");
+            vial.ObserveCampaignRewards(passives.ToDictionary(x => x.Key, x => x.Key == 48343 || x.Value));
             vial = Load("Q130", "G5_town", 4);
             vial.ObserveQuestStep(supply, "Drink the Mysterious Vial");
             vial.Next(here, [], []);
             check(vial.ObjectiveKey is not ("drinkVial" or "vial") && vial.ObjectiveText?.Contains("флакон") != true,
-                "Q130 completion retires reminder even on stale drink text");
+                "Q130 active life passive retires stale drink text after restart");
             const string blighted="The Blighted", speak="Speak to Elwynian";
             var crypt=Load("skull","G5_8_2");
             var core=Tile("BlightCore01");
@@ -785,11 +1045,12 @@ internal static class TrackerChecks
             check(crypt.ObjectiveKey=="useSkull" && crypt.TravelCue()==null,"V restart before skull consumption");
             crypt.ObserveItems([]);
             crypt.ObserveQuestStep("Заражённые","Поговорите с Эльвиниен");
-            check(crypt.Next(here,[],[])==null && crypt.ObjectiveKey=="cryptReturn" &&
-                crypt.TravelCue() is {Area:null},"V late Elwynian dialogue allows portal");
+            var returnCryptEntrance = Tile("CryptEntrance_01") with { Footprint = new(2116,1495,276,207) };
+            check(crypt.Next(here,[returnCryptEntrance],[])=="oriath/cryptReturn" && crypt.ObjectiveKey=="cryptReturn" &&
+                crypt.TravelCue()==null,"V crypt returns to local entrance without a town portal");
             crypt=Load("skull","G5_8_2",4);
             crypt.Next(here,[],[]);
-            check(crypt.ObjectiveKey=="cryptReturn" && crypt.TravelCue() is {Area:null},
+            check(crypt.ObjectiveKey=="cryptReturn" && crypt.TravelCue()==null,
                 "V restart after late Elwynian dialogue");
             var legacyCryptDir=Directory.CreateDirectory(Path.Combine(folder.FullName,"oldCrypt"));
             var oldCrypt=new CampaignGuide(legacyCryptDir.FullName);
@@ -808,6 +1069,29 @@ internal static class TrackerChecks
             check(recovered.Next(here,[core],[])=="t:"+core.Key && recovered.TravelCue()==null,
                 "V dev.28 premature portal does not suppress crypt after restart");
             var dining = Load("Q138", "G5_11");
+            dining.ObserveQuestStep(siege, "Speak to Elwynian");
+            dining.ObserveQuestStep(siege, "Search the Estate for Busts (0/4)");
+            var estateStairs = new[] {
+                Tile("GrandStaircase_Lower_01") with { Center=new(840,448), Footprint=new(759,414,161,69) },
+                Tile("GrandStaircase_Upper_01") with { Center=new(840,1552), Footprint=new(759,1518,161,69) },
+                Tile("ThinWall_Door_01") with { Center=new(370,1630) },
+                Tile("ThickWall_StBookshelf_01") with { Center=new(1220,1730) },
+                Tile("ThinWall_Door_02") with { Center=new(420,640) }
+            };
+            var topFloor = new V(849,1604);
+            var otherFloorBust = Dot("KeyBustDispenser4", 40) with { Grid = new(1301, 756) };
+            check(dining.Next(topFloor, estateStairs, [otherFloorBust]) == null && dining.SearchAreas.Count == 2 &&
+                dining.SearchAreas.All(s => s.Center.Y > 1000),
+                "V bust search ignores a loaded bust on the other floor and marks the current floor");
+            var actualBust = Dot("KeyBustDispenser1", 19) with { Grid = new(1270, 1700) };
+            check(dining.Next(topFloor, estateStairs, [otherFloorBust, actualBust]) == "e:19" &&
+                dining.StaticTarget("e:19") == actualBust.Grid && dining.SearchAreas.Count == 0,
+                "V counted bust search routes to the observed bust on the current floor");
+            dining.ObserveItems(["DominusBust1", "DominusBust2"]);
+            check(dining.Next(topFloor, estateStairs, [otherFloorBust]) == "oriath/local/downstairs" &&
+                dining.StaticTarget("oriath/local/downstairs") == new V(839.5f,1563.5f) &&
+                dining.Next(new V(840,448), estateStairs, [otherFloorBust]) == "e:40",
+                "V two inventory busts route to the central stairs and then to a bust downstairs");
             dining.ObserveQuestStep("Осада Ориата", "Поместите бюсты на постаменты");
             var socket = Dot("KeySocket2") with {CanTarget=true};
             check(dining.Next(here, [Tile("DiningArena")], [Dot("KeyBustDispenser1"), socket with {Id=8}]) == "e:8",
@@ -821,35 +1105,160 @@ internal static class TrackerChecks
             dream.ObserveQuestStep(edge, "Defeat Oriana, the Fractured");
             for (int i=0; i<2; ++i)
                 check(dream.Next(here, [arena,door], []) == "t:" + arena.Key, "Q150 no domain on approach");
+            var orianaEntity = Dot("CountessDreamBoss", 70) with { HpMax = 100, HpCur = 0 };
+            dream.ObserveQuestStep(edge, "Listen to Oriana");
+            check(dream.Next(here,[arena,door],[orianaEntity]) == "t:" + arena.Key && dream.ObjectiveKey=="listenOriana",
+                "VI Oriana's interlude follows the first fight and does not unlock the exit");
+            dream.ObserveQuestStep(edge, "Defeat Oriana, the Fractured");
+            check(dream.Next(here,[arena,door],[orianaEntity with { HpCur=45 }]) == "e:70" && dream.ObjectiveKey=="fightOriana",
+                "VI the resumed Oriana fight follows the active boss");
             dream = Load("Q150", "G6_5", 2);
             dream.ObserveQuestStep(edge, "Enter the Domain of the Beast");
             dream.ObserveQuestStep(edge, "Listen to Oriana");
             check(dream.Next(here, [arena,door], []) == "t:" + door.Key, "Q150 explicit domain, ignore older text");
 
+            var splitDream = Load("OrianaDisconnectedArena","G6_5");
+            var oriPathTerrain = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,240*120).ToArray(),240,120);
+            for (int y=0;y<oriPathTerrain.Height;y++) oriPathTerrain.Walkable[y*oriPathTerrain.Width+110]=0;
+            oriPathTerrain.Walkable[100*240+210]=0;
+            var oriTreeRoom = Tile("Countess_TreeRoom_01",75) with { Footprint=new(60,85,30,30) };
+            var oriArenaRoom = Tile("CountessTempleArena_03",160) with { Footprint=new(145,85,30,30) };
+            var oriExitRoom = Tile("CountessTempleArenaExit_01",210) with { Footprint=new(195,85,30,30) };
+            splitDream.ObserveQuestStep(edge,"Find Oriana");
+            check(splitDream.Next(here,[oriTreeRoom,oriArenaRoom],[],oriPathTerrain)=="oriana:" + oriTreeRoom.Key,
+                "VI find Oriana through the tree room on the entrance side of the disconnected arena");
+            splitDream.ObserveQuestStep(edge,"Defeat Oriana, the Fractured");
+            check(splitDream.Next(new V(130,100),[oriTreeRoom,oriArenaRoom],[],oriPathTerrain)=="oriana:" + oriArenaRoom.Key,
+                "VI route to the arena after changing floors");
+            splitDream.ObserveQuestStep(edge,"Enter the Domain of the Beast");
+            var oriExitGoal = splitDream.Next(new V(160,100),[oriArenaRoom,oriExitRoom],[],oriPathTerrain);
+            check(oriExitGoal=="oriana:" + oriExitRoom.Key && splitDream.StaticTarget(oriExitGoal) != oriExitRoom.Center,
+                "VI use a reachable approach to the exit when the tile centre is blocked");
             var arrival = Load("Q145","G6_town");
-            arrival.ObserveQuestStep(edge,"Enter the Corrupted Expanse");
+            arrival.ObserveQuestStep(edge,"Travel to Corrupted Expanse");
             arrival = Load("Q145","G6_town",2);
             check(arrival.Next(here,[],[Dot("HoodedMentorAct6TownStart"), Dot("AreaTransition_Animate",32)])=="e:32",
                 "Q145 no repeated introduction");
+            var exitWalk = Load("G6TownExit", "G6_town");
+            var town = Tile("G6_Town_Main_01") with { Center=new(322,552) };
+            exitWalk.ObserveQuestStep(edge,"Travel to Corrupted Expanse");
+            check(exitWalk.Next(town.Center,[town],[])=="expanse:" + town.Key &&
+                exitWalk.StaticTarget("expanse:" + town.Key)==new V(334.5f,859.5f),
+                "VI the exit approach continues past the town centre before the transition streams in");
+            var expanse = Load("G6ExpanseMentor","G6_1");
+            var expanseMentor = Dot("HoodedMentorCocoon", 73) with { Metadata = "Metadata/NPC/Four_Act6/HoodedMentorCocoon" };
+            expanse.ObserveQuestStep(edge,"Speak to the Hooded One");
+            check(expanse.Next(here,[],[])==null && expanse.ObjectiveKey=="expanseTalk" && expanse.WantsEntity(expanseMentor.Metadata),
+                "VI Expanse retains the dialogue objective until the local actor is loaded");
+            check(expanse.Next(here,[],[expanseMentor])=="e:73","VI Expanse introduction targets the Hooded One");
+            expanse.ObserveQuestStep(edge,"Find a way to access Oriana's Dream");
+            expanse.Next(here,[],[expanseMentor]);
+            check(expanse.ObjectiveKey!="expanseTalk","VI completed Expanse dialogue releases the dream routes");
+            expanse.SetProgress("asala",true);
+            expanse.SetProgress("thaumaturge",true);
+            expanse.SetProgress("tavakai",true);
+            expanse.ObserveQuestStep(edge,"Return to the Hooded One");
+            var centralRoom = Tile("CathedralHeart_01",230) with { Footprint = new(200,80,66,50) };
+            var expanseTerrain = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,320*220).ToArray(),320,220);
+            expanseTerrain.Walkable[100*320+230]=0;
+            var centerRoute = expanse.Next(here,[centralRoom],[],expanseTerrain);
+            check(centerRoute != null && expanse.ObjectiveKey=="expanseReturn" &&
+                expanse.StaticTarget(centerRoute) is { } mentorApproachPoint && mentorApproachPoint != centralRoom.Center &&
+                centerRoute.StartsWith("expanse/mentor:",StringComparison.Ordinal),
+                "VI approach the walkable central room before the Hooded One streams in");
+            expanse.ObserveQuestStep(edge,"Speak to the Hooded One");
+            check(expanse.Next(here,[],[expanseMentor])=="e:73" && expanse.ObjectiveKey=="expanseOriana",
+                "VI returning after three rescues targets the second dialogue");
             foreach (var (area,title,npc,who) in new[] {
                 ("G6_2","Saving the Sekhema","AsalaDreamRescue","Asala"),
                 ("G6_3","Saving the Thaumaturge","DoryaniDreamRescue","Doryani"),
                 ("G6_4","Saving the Chieftain","TavakaiDreamRescue","Tavakai") })
             {
                 var rescue = Load(npc,area);
+                var dreamMentor = Dot("HoodedMentorCocoon", 71);
+                rescue.ObserveQuestStep(title,"Speak to the Hooded One");
+                check(rescue.Next(here,[],[dreamMentor])=="e:71" && rescue.ObjectiveKey=="dreamMentor",
+                    "VI talk to the local Hooded One before routing to the arena " + area);
+                rescue.ObserveQuestStep(title,"Find a way to free " + who);
+                rescue.Next(here,[],[dreamMentor]);
+                check(rescue.ObjectiveKey!="dreamMentor","VI completed introduction releases the arena route " + area);
                 rescue.ObserveQuestStep(title,"Open the Cocoon");
                 rescue.ObserveQuestStep(title,"Speak to " + who);
                 var actor=Dot(npc);
                 rescue.Next(actor.Grid,[],[actor]);
                 rescue=Load(npc,area,2);
-                check(rescue.Next(actor.Grid,[],[actor])=="e:31","VI proximity does not override rescue tracker "+area);
+                var rescueTarget = rescue.Next(actor.Grid,[],[actor]);
+                check(area == "G6_4" ? rescueTarget == null && rescue.ObjectiveKey == "returnTavakai" :
+                    rescueTarget == "e:31", "VI resume the correct rescue stage after restart " + area);
                 rescue.ObserveQuestStep(title,"Quest Complete");
                 check(rescue.Next(actor.Grid,[],[actor])==null && rescue.ObjectiveKey=="rescued","VI rescue confirmed "+area);
+                var room = Tile(area switch { "G6_2" => "MeatChamber_01", "G6_3" => "Area_End_Transition", _ => "TavakaisDream_MeatChamber_01" })
+                    with { Footprint = new(0,0,320,320) };
+                var dreamExit = Dot("AreaTransition_Animate",72) with { Grid = new(150,160) };
+                check(rescue.Next(here,[room],[actor,dreamExit])=="e:72",
+                    "VI project the return route onto the actual exit after the rescue " + area);
             }
+            foreach (var (area,title,npc,who,tileName,nextTile) in new[] {
+                ("G6_2","Saving the Sekhema","AsalaDreamRescue","Asala","MeatChamber_01","Transition_FromRedRealm_01"),
+                ("G6_3","Saving the Thaumaturge","DoryaniDreamRescue","Doryani","Area_End_Transition","Transition_FromTrailOfWorship_01") })
+            {
+                var departing = Load("depart-" + area,area);
+                var chamber = Tile(tileName) with { Footprint = new(0,0,500,320) };
+                var npcInRoom = Dot(npc,76);
+                var transition = Dot("AreaTransition_Animate",77) with { CanTarget=true };
+                departing.ObserveQuestStep(title,"Speak to " + who);
+                check(departing.Next(here,[chamber],[npcInRoom,transition])=="e:76","VI talk while the rescue NPC is available " + area);
+                check(departing.Next(here,[chamber],[transition with { CanTarget=false }])=="t:" + chamber.Key &&
+                    departing.ObjectiveKey=="talkRescue","VI a closed exit cannot confirm the rescue " + area);
+                check(departing.Next(here,[chamber],[transition])=="e:77" && departing.ObjectiveKey=="rescued" &&
+                    departing.TravelCue()?.Area=="G6_1", "VI use the open chamber exit after the NPC leaves " + area);
+                departing.Enter("G6_1",2);
+                departing.ObserveQuestStep(edge,"Speak to the Hooded One");
+                var onward = Tile(nextTile,460);
+                check(departing.Next(here,[onward],[])=="t:" + onward.Key,"VI the open exit carries the rescue into the Expanse " + area);
+            }
+            var tavakaiReturn = Load("G6TavakaiReturn","G6_4");
+            tavakaiReturn.ObserveQuestStep("Saving the Chieftain","Open the Cocoon");
+            tavakaiReturn.ObserveQuestStep("Saving the Chieftain","Speak to Tavakai");
+            var tavakaiRoom = Tile("TavakaisDream_MeatChamber_01") with { Footprint = new(200,20,280,160) };
+            var expanseGate = Dot("AreaTransition_Animate",75) with { Grid = new(410,130) };
+            check(tavakaiReturn.Next(here,[tavakaiRoom],[expanseGate])=="e:75" && tavakaiReturn.TravelCue()?.Area=="G6_1",
+                "VI Tavakai's opened cocoon points to the Expanse without a conversation");
+            tavakaiReturn.Enter("G6_1",2);
+            tavakaiReturn.ObserveQuestStep(edge,"Speak to the Hooded One");
+            var completedDream = Tile("Transition_FromJadePalace_01",100);
+            var nextDream = Tile("Transition_FromRedRealm_01",400);
+            check(tavakaiReturn.Next(here,[completedDream,nextDream],[])=="t:" + nextDream.Key,
+                "VI route to an unfinished dream on return despite the stale initial dialogue");
             var domain = Load("Q151","G6_6_1");
             domain.ObserveQuestStep(edge,"Enter the Nexus of Nightmare");
             domain = Load("Q151","G6_6_1",2);
             check(domain.Next(here,[],[])==null && domain.ObjectiveKey=="enterNexus","Q151 no premature epilogue");
+            var splitNexus = Load("G6NexusPassages","G6_6_2");
+            var nexusTerrain = new Poe2Live.TerrainData(Enumerable.Repeat((byte)1,450*160).ToArray(),450,160);
+            for (int y=0;y<nexusTerrain.Height;y++)
+            {
+                nexusTerrain.Walkable[y*450+140]=0;
+                nexusTerrain.Walkable[y*450+320]=0;
+            }
+            var firstDrop = Tile("Nexus_ThickWall_CcTransitionDown_New_01",125) with { Footprint=new(110,80,30,40) };
+            var returnAscent = Tile("Nexus_ThickWall_CcTransitionUp_New_01",173) with { Footprint=new(160,80,30,40) };
+            var secondDrop = Tile("Nexus_ThickWall_CcTransitionDown_New_02",288) with { Footprint=new(270,80,40,40) };
+            var beastArena = Tile("Nexus_BeastArena_01",410) with { Footprint=new(390,80,40,40) };
+            var nexusMarks = new[] { firstDrop, returnAscent, secondDrop, beastArena };
+            var reversePortal = Dot("PortalTransition",520,173) with { CanTarget=true };
+            var forwardPortal = Dot("PortalTransition",521,304) with { CanTarget=true };
+            splitNexus.ObserveQuestStep(edge,"Locate the Beast");
+            check(splitNexus.Next(here,nexusMarks,[],nexusTerrain)=="nexus/approach:"+firstDrop.Key &&
+                splitNexus.ObjectiveKey=="nexusPassage","VI Nexus uses the departure on the reachable layer");
+            var secondLeg = splitNexus.Next(new V(174,100),nexusMarks,[reversePortal,forwardPortal],nexusTerrain);
+            check(secondLeg=="nexus/approach:"+secondDrop.Key && splitNexus.StaticTarget(secondLeg)==forwardPortal.Grid,
+                "VI Nexus follows the live forward descent instead of the nearer arrival ascent");
+            check(splitNexus.Next(new V(350,100),nexusMarks,[],nexusTerrain)=="nexus/approach:"+beastArena.Key &&
+                splitNexus.ObjectiveKey=="fightBeast","VI Nexus retargets the arena after crossing layers");
+            var nexus = Load("G6Refuge","G6_6_2");
+            nexus.ObserveQuestStep(edge,"Travel to the Ziggurat Refuge");
+            check(nexus.TravelCue()?.Area=="G_Endgame_Town","VI final quest highlights the Ziggurat Refuge on the world map");
             var temple = Load("Q099","G3_town");
             temple.ObserveQuestStep(vaal,"Open the door to the Temple of Kopec");
             check(temple.Next(here,[],[Dot("LowerDoorTransition")])=="e:31","Q099 key step directs to door");
@@ -864,6 +1273,20 @@ internal static class TrackerChecks
             check(island.Next(here,[],[Dot("HoodedMentorShrikeIslandSummon@50")])=="e:31","IV witness fragment");
             island.ObserveQuestStep("The Search","Explore the Islands");
             check(island.TravelCue() is {Area:null},"IV leave after scene");
+            var lastIsland = Load("ShrikeMentor","G4_7");
+            const string makoruReturn = "Speak to Makoru in Kingsmarch";
+            lastIsland.ObserveQuestStep("The Search",makoruReturn);
+            check(!lastIsland.CanReturnToShip && lastIsland.ObjectiveKey != "islandMakoru","IV global Makoru text cannot clear island");
+            lastIsland.ObserveQuestStep("The Search","Speak to the Hooded One");
+            check(lastIsland.Next(here,[],[Dot("HoodedMentorShrikeIslandSummon@50")])=="e:31" &&
+                !lastIsland.CanReturnToShip,"IV Shrike keeps mentor before talk");
+            lastIsland = Load("ShrikeMentor","G4_7");
+            lastIsland.ObserveQuestStep("The Search",makoruReturn);
+            check(lastIsland.Next(here,[],[Dot("HoodedMentorShrikeIslandSummon@50")])==null &&
+                lastIsland.CanReturnToShip && lastIsland.ObjectiveText=="Вернитесь на корабль","IV Makoru replaces saved mentor even while NPC remains");
+            lastIsland.ObserveQuestStep("The Search","Speak to the Hooded One");
+            check(lastIsland.Next(here,[],[Dot("BoatCaptainFemale",x:130)])=="e:31" &&
+                lastIsland.ObjectiveKey=="islandCaptain" && !lastIsland.CanReturnToShip,"IV captain takes over after return");
             var caravan = Load("caravan", "G2_town");
             var table = Dot("MapTable");
             var exit = Dot("ExitTransition", 32) with {CanTarget=true};
@@ -892,6 +1315,22 @@ internal static class TrackerChecks
             silent.Next(here,[bunker],[rudja with {HpCur=0},cage,risu]);
             silent.Enter("G2_town",2);
             var portal = Dot("MultiplexPortal",46,103);
+            var eyeSale = Load("EyeSale","G4_4_1");
+            eyeSale.Enter("G4_town",2);
+            eyeSale.ObserveQuestStep("The Search","Travel to Arastas");
+            var dock = new Poe2Live.Landmark("KalguurShip_Town_01_ghost","dock",new V(400,100),1);
+            var makoru = Dot("BoatCaptainFemale",68,400);
+            check(eyeSale.Next(here,[dock],[portal,makoru])=="e:46" && eyeSale.ObjectiveKey=="returnPortal" &&
+                eyeSale.TravelCue()==null,"IV Eye portal beats Arastas sailing on arrival");
+            eyeSale = Load("EyeSale","G4_town",2);
+            check(eyeSale.Next(new V(160,100),[dock],[portal,makoru])=="e:46" &&
+                eyeSale.ObjectiveText!.Contains("Око Хинекоры"),"IV Eye portal after sale and restart");
+            check(eyeSale.Next(new V(160,100),[dock],[])=="e:46","IV portal survives a blank loading frame");
+            check(eyeSale.Next(new V(160,100),[dock],[makoru,Dot("Waypoint",69)])=="e:68","IV missing Eye portal restores Makoru");
+            eyeSale.Enter("G4_4_3",3);
+            eyeSale.Enter("G4_town",4);
+            eyeSale.ObserveQuestStep("The Search","Travel to Arastas");
+            check(eyeSale.Next(here,[dock],[portal,makoru])=="e:68","IV completed Eye keeps Arastas voyage");
             silent.Next(here,[],[portal,table]); // arrive, then move away from our portal
             check(silent.Next(new V(150,100),[],[portal,table])=="e:46" && silent.ObjectiveKey=="returnPortal",
                 "II kill alone cannot skip the cage when leaving early");
@@ -1123,6 +1562,38 @@ internal static class TrackerChecks
             deshar = Load("deshar", "G2_8", 3);
             check(deshar.Next(here, [falseArena, mourning], [soldier, note]) == "t:"+mourning.Key && deshar.ItemHint == null,
                 "II no return to the corpse after hand-in or relog");
+            var corpseRefresh = Load("corpseRefresh", "G2_8");
+            var earlierCorpse = soldier with { Id = 474, Grid = new(1914.5f, 1772.5f) };
+            var activeCorpse = soldier with { Id = 475, Grid = new(2018.5f, 1772.5f), CanTarget = true, Poi = true };
+            var desharPlayer = new System.Numerics.Vector2(2004.72f, 1741.96f);
+            check(corpseRefresh.Next(desharPlayer, [mourning], [earlierCorpse]) == "e:474" &&
+                corpseRefresh.Next(desharPlayer, [mourning], [earlierCorpse with { CanTarget = false }, activeCorpse]) == "e:475" &&
+                corpseRefresh.StaticTarget("e:475") == activeCorpse.Grid, "II active Deshar corpse replaces a cached position");
+            var recovery = Load("letterRecovery", "G2_8");
+            recovery.ObserveItems(["SuicideNote"]);
+            recovery.SetProgress("jamanra", true);
+            recovery.Enter("G2_town", 2);
+            recovery.ObserveItems([]);
+            var caravanPad = Dot("Waypoint", 34) with { Grid = new(345.5f, 172.5f) };
+            var shambrin = Dot("MarakethTrader", 13) with { Grid = new(355.5f, 265.5f) };
+            check(recovery.Next(here, [], [caravanPad, shambrin]) == "e:34" && recovery.TravelCue()?.Area == "G2_8",
+                "II recovery routes to the Deshar waypoint despite stale letter history");
+            recovery.Enter("G2_8", 3);
+            recovery.ObserveItems([]);
+            check(recovery.Next(here, [mourning], [soldier]) == "e:701" &&
+                recovery.Next(here, [mourning], [soldier, note]) == "e:702", "II recover the letter at its current position");
+            recovery.ObserveItems(["SuicideNote"]);
+            check(recovery.Next(here, [mourning], [soldier, note]) == null &&
+                recovery.TravelCue()?.Area == "G2_town", "II recovered letter points back to the caravan");
+            recovery.Enter("G2_town", 4);
+            recovery.ObserveItems(["SuicideNote"]);
+            check(recovery.Next(shambrin.Grid, [], [caravanPad, shambrin]) == "e:13" &&
+                recovery.StaticTarget("e:13") == shambrin.Grid && recovery.TravelCue() == null,
+                "II return the recovered letter to Shambrin");
+            recovery.ObserveItems(["FinalLetterSkillBook"]);
+            check(recovery.Next(here, [], [caravanPad, shambrin]) == null &&
+                recovery.ObjectiveText?.Contains("Использовать книгу +2") == true && recovery.TravelCue() == null,
+                "II book in the bag suppresses the Deshar detour");
             var noteTracker = Load("noteTracker", "G2_8");
             noteTracker.ObserveQuestStep("Unrelated", "Return the letter to someone in the Ardura Caravan");
             check(noteTracker.Next(here, [mourning], [soldier]) == "e:701", "II letter tracker scoped to the quest");
@@ -1339,13 +1810,36 @@ internal static class TrackerChecks
             foreach (var (done, next, name) in new[]{
                 ("G4_2_2","G4_1_1","Остров Рода"), ("GoblinGiantBoss","G4_3_1","Вакапану"),
                 ("siren","G4_5_1","Тюрьма"), ("prisoner","G4_7","Остров Шрайк"),
-                ("shrike","G4_4_1","Око Хинекоры"), ("G4_4_3","G4_8a","Арастас")})
+                ("shrike","G4_4_1","Око Хинекоры"), ("G4_4_3","G4_8a","Арастас"),
+                ("G4_8a","G4_8b","Арастас"), ("benedictus","G4_11_1b","Нгакану")})
             {
                 islands.SetProgress(done,true);
                 islands.Next(here,[port],[Dot("BoatCaptainFemale",41,1010)]);
                 check(islands.TravelCue() is { Expedition:true } sailing && sailing.Area==next &&
                     islands.ObjectiveText?.Contains(name)==true, "IV recorded sailing and caption " + next);
             }
+            islands.ObserveQuestStep("The Search","Speak to Rhodri");
+            var rhodri = Dot("LilyRothsCrewBrawnTownCaptain",45,1010);
+            check(islands.Next(here,[port],[rhodri])=="e:45" && islands.ObjectiveText=="Поговорите с Родри" &&
+                islands.TravelCue() is { Area:"G4_11_1b", Expedition:true, Label:"Сюда · Нгакану" },
+                "IV Rhodri map opens while Speak to Rhodri is still pinned");
+            islands = Load("recorded-sailing","G4_town",2);
+            islands.Next(here,[port],[]);
+            check(islands.TravelCue() is {Area:"G4_11_1b", Expedition:true},
+                "IV restored Rhodri stage retains Ngakanu without captain in view");
+            islands.ObserveQuestStep("The Search","Speak to Rhodri to sail to Ngakanu");
+            islands.Next(here,[port],[rhodri]);
+            check(islands.ObjectiveText=="Поговорите с Родри → Нгакану" &&
+                islands.TravelCue() is {Area:"G4_11_1b", Expedition:true}, "IV Rhodri sailing caption and map agree");
+            var eyeShip = Load("eye-voyage","G4_4_3");
+            eyeShip.ObserveItems(["Tattoo4"]);
+            eyeShip.ObserveItems([]);
+            eyeShip.SetProgress("arastasOpen",true);
+            eyeShip.Enter("G4_4_1",2);
+            eyeShip.Next(here,[],[Dot("BoatCaptainFemale",41,104)]);
+            eyeShip.Next(here,[],[]);
+            check(eyeShip.ObjectiveText=="Поговорите с Макору → Арастас" &&
+                eyeShip.TravelCue() is {Area:"G4_8a",Expedition:true},"IV Eye ship retains Arastas cue during map");
             ship.ObserveQuestStep("The Search","Speak to Makoru");
             ship.Next(here,[port],[Dot("BoatCaptainFemale",41,1010)]);
             check(ship.TravelCue()==null && ship.ObjectiveText!.Contains("Макору"), "IV ambiguous Makoru is not a ticket to Oriath");

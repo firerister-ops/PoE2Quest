@@ -9,6 +9,14 @@ public partial class QuestWindow
     private readonly DispatcherTimer _timer = new();
     private CancellationTokenSource _updates = new();
     private bool _busy, _started;
+    private string _updateMessage = "";
+
+    private void SetUpdateStatus(string message)
+    {
+        _updateMessage = message;
+        UpdateStatus.Text = L(message);
+    }
+
     private string Track => UpdateChannel.SelectedIndex == 0 ? "Beta" : "Stable";
 
     private void UpdatePreferences(object sender, RoutedEventArgs e)
@@ -22,7 +30,7 @@ public partial class QuestWindow
         catch (Exception ex) { ShowError(ex.Message); return; }
         _updates.Cancel();
         _updates = new();
-        UpdateStatus.Text = "";
+        SetUpdateStatus("");
         if (_started) Schedule();
     }
 
@@ -30,7 +38,7 @@ public partial class QuestWindow
     {
         if (Track != "Stable" || !_saved.AutomaticUpdates) return false;
         try { return QuestUpdater.Begin(Track, null, false); }
-        catch (Exception e) { UpdateStatus.Text = e.Message; return false; }
+        catch (Exception e) { SetUpdateStatus(e.Message); return false; }
     }
 
     private void StartUpdates(string? ready)
@@ -42,8 +50,8 @@ public partial class QuestWindow
         _started = true;
         _ = QuestUpdater.CleanupWorker();
         _timer.Tick += (_,_) => _ = CheckUpdates(false);
-        try { if (QuestUpdater.LastError() is { } error) UpdateStatus.Text = error; }
-        catch (IOException ex) { UpdateStatus.Text = ex.Message; }
+        try { if (QuestUpdater.LastError() is { } error) SetUpdateStatus(error); }
+        catch (IOException ex) { SetUpdateStatus(ex.Message); }
         Schedule();
     }
 
@@ -63,25 +71,25 @@ public partial class QuestWindow
         var channel = Track;
         _busy = true;
         CheckUpdate.IsEnabled = false;
-        if (manual) UpdateStatus.Text = "Проверка…";
+        if (manual) SetUpdateStatus("Проверка…");
         try
         {
             var next = await Task.Run(() => QuestUpdater.Check(channel,
-                text => Dispatcher.InvokeAsync(() => { if (!token.IsCancellationRequested) UpdateStatus.Text = text; }), token), token);
+                text => Dispatcher.InvokeAsync(() => { if (!token.IsCancellationRequested) SetUpdateStatus(text); }), token), token);
             if (token.IsCancellationRequested) return;
-            if (next == null) { UpdateStatus.Text = "Актуальная"; return; }
-            UpdateStatus.Text = "Доступна " + next.Version;
+            if (next == null) { SetUpdateStatus("Актуальная"); return; }
+            SetUpdateStatus($"Доступна {next.Version}");
             if (!_saved.AutomaticUpdates) return;
             if (channel == "Stable")
             {
-                UpdateStatus.Text = next.Version + " · при следующем запуске";
+                SetUpdateStatus(next.Version + " · при следующем запуске");
                 return;
             }
             var client = (_session as QuestSession)?.Attached;
             if (_running != null && (client == null || _running.IsCancellationRequested)) return;
             if (QuestUpdater.Begin(channel, client, WindowState == WindowState.Minimized)) Close();
         }
-        catch (Exception e) { if (!token.IsCancellationRequested) UpdateStatus.Text = e.Message; }
+        catch (Exception e) { if (!token.IsCancellationRequested) SetUpdateStatus(e.Message); }
         finally
         {
             CheckUpdate.IsEnabled = true;

@@ -6,7 +6,7 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>PoE2Quest</AssemblyName>
     <Product>PoE2Quest</Product>
-    <Description>PoE2 Quest — бета квест-хелпера на основе POE2Radar от Sikaka</Description>
+    <Description>PoE2 Quest campaign navigation based on Sikaka's POE2Radar</Description>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -20,6 +20,7 @@
     <PackageReference Include="Vortice.Direct2D1" Version="3.9.0" />
     <Using Include="System.IO" />
     <EmbeddedResource Include="Quest/Art/*.png" LogicalName="QuestArt.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Quest/QuestLocales.json" LogicalName="QuestLocales.json" />
     <None Update="Quest\Send-QuestBugReport.ps1" Link="Send-QuestBugReport.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -12,6 +12,71 @@ static void Check(bool ok, string detail)
 
 TrackerChecks.Run(Check);
 {
+    var fight = new CampaignGuide();
+    fight.Enter("G4_11_2",1);
+    var arena = Tile("ArenaCombined_01",3243,"Boss") with
+        { Center = new(3243,897), Footprint = new(2829,690,828,414) };
+    var startHall = new V(2710,895);
+    var first = Npc("KaruiCaptainBoss@53",900) with { Grid=new(3034,897), HpCur=304036, HpMax=304036 };
+    var runner = Npc("KaruiCaptainBoss_2",901) with { Grid=new(3120,897), HpCur=202391, HpMax=202391 };
+    var lastForm = Npc("KaruiCaptainBoss_3",902) with { Grid=new(3501,875), HpCur=28948, HpMax=304036 };
+    Check(fight.UsesEntities && fight.WantsEntity(first.Metadata) && fight.WantsEntity(runner.Metadata) &&
+        fight.WantsEntity(lastForm.Metadata) && !fight.WantsEntity(first.Metadata.Replace("@53","GodTotem")),
+        "Tavakai reads three campaign forms and excludes totems");
+    Check(fight.Next(startHall,[arena],[]) is { } approach && fight.StaticTarget(approach)==first.Grid &&
+        fight.Next(startHall,[arena],[first])=="e:900" &&
+        fight.Next(first.Grid,[arena],[])=="last/tribe" && fight.StaticTarget("last/tribe")==first.Grid,
+        "Tavakai first form stays in the hall across missing frames");
+    Check(fight.Next(first.Grid,[arena],[runner,first])=="e:901" &&
+        fight.Next(first.Grid,[arena],[first,runner with {Grid=new(3491,895)}])=="e:901" &&
+        fight.Next(first.Grid,[arena],[first])=="last/tribe" && fight.StaticTarget("last/tribe")==new V(3491,895),
+        "Tavakai follows retreat to far end despite stale first form");
+    Check(fight.Next(first.Grid,[arena],[lastForm,runner,first])=="e:902" &&
+        fight.Next(first.Grid,[arena],[runner])=="last/tribe" && fight.StaticTarget("last/tribe")==lastForm.Grid &&
+        fight.TravelCue()==null, "Tavakai third form wins during overlap");
+    fight.Next(lastForm.Grid,[arena],[first,runner,lastForm with {HpCur=0}]);
+    Check(fight.TravelCue() is { Area:null, Label:"В город · Кингсмарш" }, "Tavakai only final death permits return");
+    foreach (bool vertical in new[]{false,true})
+    foreach (bool reverse in new[]{false,true})
+    {
+        var rotated = new CampaignGuide();
+        rotated.Enter("G4_11_2",2);
+        var room = arena with { Footprint = vertical ? new(0,0,414,828) : new(0,0,828,414) };
+        V At(int i) => vertical ? new(207,reverse ? 828-i : i) : new(reverse ? 828-i : i,207);
+        Check(rotated.Next(At(20),[room],[]) is { } nearHall && rotated.StaticTarget(nearHall)==At(205) &&
+            rotated.Next(At(205),[room],[first with {HpCur=0, Grid=At(205)}]) is { } retreat &&
+            rotated.StaticTarget(retreat)==At(672) && rotated.TravelCue()==null,
+            "Tavakai rotated hall and retreat " + vertical + reverse);
+    }
+}
+{
+    var eye = new CampaignGuide();
+    eye.Enter("G4_4_1", 42);
+    var entry = Tile("Sinkhole_Surface_QuarterWalkable_01",100,"Passageway") with { Footprint = new(70,80,80,60) };
+    var hall = Tile("halls",500,"Hall of the dead");
+    var marksEye = new[] {entry,hall};
+    var gridEye = new byte[600*150];
+    for (int x=10;x<560;x++) if(x!=200) gridEye[600*100+x]=1;
+    var landEye = new Poe2Live.TerrainData(gridEye,600,150);
+    var doorEye = new Poe2Live.EntityDot { Id=53,Grid=new(134,100),Metadata="Metadata/MiscellaneousObjects/AreaTransition_Animate",CanTarget=true };
+    Check(eye.WantsTile(entry.Path) && eye.WantsEntity(doorEye.Metadata),"Eye reads passage and surface");
+    Check(eye.Next(new(20,100),marksEye,[],landEye) is { } approachEye &&
+        eye.StaticTarget(approachEye)==entry.Center,"Eye approaches passage before transition loads");
+    Check(eye.Next(new(80,100),marksEye,[doorEye],landEye)=="e:53" &&
+        eye.ObjectiveText=="Войдите в проход","Eye targets actual Passageway");
+    Check(eye.Next(new(90,100),marksEye,[],landEye)=="e:53" && eye.StaticTarget("e:53")==doorEye.Grid,
+        "Eye keeps observed passage during entity gap");
+    Check(eye.Next(new(300,100),marksEye,[doorEye],landEye)=="t:"+hall.Key,
+        "Eye ignores old passage after same-area crossing");
+    var giftRoom = Tile("SudokuArena_03",400,"Pay respects at end") with
+        { Center = new(400,96), Footprint = new(370,80,60,40) };
+    var eyeRooms = new[] {entry,hall,giftRoom};
+    Check(eye.Next(new(20,100),eyeRooms,[doorEye],landEye)=="e:53" &&
+        eye.Next(new(300,100),eyeRooms,[doorEye],landEye) is { } roomId &&
+        eye.StaticTarget(roomId)==new V(400,100) && eye.ObjectiveKey=="navali",
+        "Eye passage before Navali, reachable room approach instead of blocked center");
+}
+{
     var mine = new CampaignGuide();
     mine.Enter("G4_1_2", 4);
     var cage = Npc("KaruiElderCage",77) with { Metadata="Metadata/Terrain/Gallows/Act4/4_1_2/Objects/KaruiElderCage",
@@ -197,7 +262,9 @@ fourth.Enter("G4_8b",1);
 var arastas=Tile("arastas",500,"Boss");
 var excavation=Tile("TwilightExit_03",100);
 Check(fourth.Next(here,[arastas,excavation],[])=="t:"+arastas.Key,"act IV keeps arena before excavation exit");
-Check(fourth.Next(arastas.Center,[arastas,excavation],[])=="t:"+excavation.Key,"act IV arena traversal exposes excavation exit");
+Check(fourth.Next(arastas.Center,[arastas,excavation],[])=="t:"+arastas.Key,"act IV arena traversal cannot defeat Torvian");
+fourth.ObserveQuestStep("The Search","Enter the Excavation");
+Check(fourth.Next(arastas.Center,[arastas,excavation],[])=="t:"+excavation.Key,"act IV quest progression exposes excavation exit");
 
 var fifth = new CampaignGuide();
 fifth.Enter("G5_11",1);
@@ -335,6 +402,9 @@ var shark=Tile("shark",145,"Boss - Shark");
 Check(bonuses.Next(here,[shark],[])=="t:"+shark.Key,"IV: Tribal Medicine");
 bonuses.ObserveItems(["GreatWhiteOneDrop"]);
 bonuses.Enter("G4_town",7);
+bonuses.ObserveItems(["GreatWhiteOneDrop"]);
+Check(bonuses.Next(here,[],[Npc("KaruiMedicineWomanKingsmarch")])!="e:10","IV: early fin waits for final boss");
+bonuses.SetProgress("tribe",true);
 Check(bonuses.Next(here,[],[Npc("KaruiMedicineWomanKingsmarch")])=="e:10","IV: fin at Kingsmarch");
 bonuses.ObserveItems(["KaomTotem"]);
 Check(bonuses.Next(here,[],[Npc("KaruiMedicineWomanKingsmarch")])==null && bonuses.ObjectiveText!.Contains("Каома"),"IV: lesson replaces exchange");
@@ -344,11 +414,30 @@ bonuses.Enter("G4_4_2",51);
 var trials = new[]{Tile("door",100,"3 Test Areas"),Tile("door",200,"3 Test Areas"),Tile("door",300,"3 Test Areas")};
 var yama = Tile("boss",350,"Boss - Yama");
 Check(bonuses.Next(here,[yama,..trials],[])=="t:"+trials[0].Key,"IV: first trial");
-Check(bonuses.Next(here,[yama,..trials],[])=="t:"+trials[1].Key,"IV: two trials remain");
+Check(bonuses.Next(here,[yama,..trials],[])=="t:"+trials[0].Key,"IV: entrance does not complete trial");
+var activeTotem = Npc("ArenaTotem",91,110);
+Check(bonuses.WantsEntity(activeTotem.Metadata) && bonuses.Next(here,[yama,..trials],[activeTotem])=="e:91",
+    "IV: hold actual arena totem during fight");
+Check(bonuses.Next(new(198,100),[yama,..trials],[])=="e:91" && bonuses.StaticTarget("e:91")==activeTotem.Grid,
+    "IV: movement and missing totem frame do not advance fight");
+var tattooDrop = Npc("drop",92,109) with { Metadata="Metadata/Items/QuestItems/Gallows/Act4/BlankTattoo2" };
+Check(bonuses.Next(here,[yama,..trials],[tattooDrop])=="e:92" &&
+    bonuses.Next(here,[yama,..trials],[])=="e:91","IV: dropped tattoo does not advance until collected");
+bonuses.ObserveItems(["BlankTattoo2"]);
+Check(bonuses.Next(here,[yama,..trials],[])=="t:"+trials[1].Key,"IV: two trials remain after first pickup");
 bonuses.Enter("",0);
 bonuses.Enter("G4_4_2",51);
 Check(bonuses.Next(here,[trials[2],trials[1],trials[0],yama],[])=="t:"+trials[1].Key,"IV: reordered clusters after relog");
+Check(bonuses.Next(trials[1].Center,[yama,..trials],[])=="t:"+trials[1].Key,"IV: hold second during combat");
+bonuses.ObserveItems(["BlankTattoo1"]);
 Check(bonuses.Next(trials[1].Center,[yama,..trials],[])=="t:"+trials[2].Key,"IV: third trial");
+Check(bonuses.Next(trials[2].Center,[yama,..trials],[])=="t:"+trials[2].Key,"IV: hold last before Yama");
+bonuses.ObserveItems(["BlankTattoo3"]);
+Check(bonuses.Next(trials[2].Center,[yama,..trials],[Npc("ArenaTotem",93,320)])=="e:93" &&
+    bonuses.ObjectiveKey=="tattooHandIn","IV: third pickup points back to last totem");
+bonuses.ObserveItems([]);
+Check(bonuses.Next(here,[yama,..trials],[])=="e:93","IV: blank bag alone does not finish exchange");
+bonuses.ObserveItems(["Tattoo1","Tattoo2","Tattoo3"]);
 Check(bonuses.Next(trials[2].Center,[yama,..trials],[])=="t:"+yama.Key,"IV: only then Yama");
 bonuses.Enter("G4_5_1",9);
 var chapel=Tile("chapel",140,"Flask buff - Need key");
@@ -382,9 +471,29 @@ bonuses.Next(here,[oriana],[]);
 Check(bonuses.ObjectiveText!.Contains("книгу +2"),"VI: first book");
 bonuses.Enter("G6_6_2",18);
 bonuses.Enter("G_Endgame_Town",19);
-Check(bonuses.Next(here,[],[Npc("DoryaniZigguratEntrance")])=="e:10" && bonuses.ObjectiveText!.Contains("+2"),"VI: epilogue book");
+var finalDoryani = Npc("DoryaniZigguratEntrance");
+Check(bonuses.Next(here, [], [finalDoryani]) == "e:10" &&
+    bonuses.Next(finalDoryani.Grid, [], [finalDoryani]) == "e:10" &&
+    bonuses.StaticTarget("e:10") == finalDoryani.Grid, "VI: keep the book marker at interaction range");
+bonuses.ObserveItems(["BeastKilledSkillBook"]);
+Check(bonuses.Next(here, [], [finalDoryani]) == null && bonuses.ObjectiveText == "Использовать книгу +2",
+    "VI: receiving the book switches to using it");
 bonuses.Enter("MapTest",20);
 Check(bonuses.Next(here,[],[])==null && bonuses.ObjectiveText==null,"no route outside the campaign");
+var completed = new CampaignGuide();
+completed.Enter("G6_6_2", 21);
+completed.SetProgress("beast", true);
+completed.Enter("G_Endgame_Town", 22);
+completed.ObserveWeaponSetTotal(22);
+Check(!completed.CampaignFinished && completed.Next(here, [], [finalDoryani]) == "e:10",
+    "a missing book still routes after the Beast");
+completed.Enter("HideoutShoreline", 23);
+completed.ObserveWeaponSetTotal(24);
+completed.Enter("G2_8", 25);
+completed.Enter("G2_town", 24);
+Check(completed.CampaignFinished && completed.Next(here, [], town) == null &&
+    completed.ObjectiveText == null && completed.ItemHint == null && completed.TravelCue() == null,
+    "all campaign points quiet old story, map, and reward hints on revisiting town");
 
 foreach (var (zone, npc, branch) in new[]{("G6_2","AsalaDreamRescue",0),("G6_3","DoryaniDreamRescue",2),("G6_4","TavakaiDreamRescue",1)})
 {
@@ -457,7 +566,7 @@ static void ReplayRegressions()
     g.Next(start,[halls],[]);
     Check(g.Next(start,[halls],[Npc("NavaliCorpse",18,180)])=="e:18","IV: Navali interrupts Halls entrance");
     Check(g.Next(start,[halls],[])=="e:18" && g.StaticTarget("e:18")==new V(180,100),"IV: keep observed corpse during gap");
-    Check(g.Next(new(160,100),[halls],[])=="t:"+halls.Key,"IV: continue after approaching Navali");
+    Check(g.Next(new(160,100),[halls],[])=="e:18","IV: approaching Navali does not grant the mana passive");
     g.Enter("G5_7",9);
     var boss = Tile("Boss_room_01",500);
     var onward = Tile("Temples_Exit_01",1200);
@@ -574,11 +683,12 @@ static void TravelChecks()
     Check(g.Next(start,[Tile("KalguurShip_Town_01_ghost",1000)],[])=="e:10",
         "IV: ship cannot displace Tujen during an observation gap");
     var portal = Npc("MultiplexPortal",11,100);
-    g.Enter("G5_13",7);
+    g.Enter("G5_15",7);
     g.Enter("G5_town",8);
-    g.Next(portal.Grid,[],[portal]);
-    Check(g.Next(new(300,100),[],[])=="e:11" && g.ObjectiveText!.Contains("+5% HP"),
-        "V: return portal keeps life reminder on partial history");
+    Check(g.Next(portal.Grid,[],[portal])==null && g.ObjectiveText==null,
+        "V: portal arrival does not suggest unfinished detours");
+    Check(g.Next(new(300,100),[],[])=="e:11" && g.ObjectiveText=="Вернитесь через портал → Noble Terraces",
+        "V: return portal caption only names the destination");
     g.Enter("G6_6_1",9);
     g.Enter("G6_town",10);
     Check(g.Next(portal.Grid,[],[portal,Npc("Waypoint",12,400)])==null &&
@@ -657,13 +767,25 @@ static void RecordedRouteChecks()
     g.Enter("G4_11_1b",11);
     g.ObserveItems(["GreatWhiteOneDrop"]);
     var healer = Npc("KaruiMedicineWomanLiving",12,400);
-    g.Next(start,[],[healer]);
-    Check(g.Next(new(200,100),[],[])=="e:12","IV: island Kaimana survives a missing frame");
-    g.Next(healer.Grid,[],[healer]);
+    var heartExit = Tile("heart",800,"Heart of the Tribe");
+    Check(!g.WantsEntity(healer.Metadata) && g.Next(start,[heartExit],[healer])=="t:"+heartExit.Key,
+        "IV: skip island Kaimana and go directly to Heart of the Tribe");
+    g.Enter("G4_11_2",111);
+    var tribalArena = Tile("tribal",500,"Boss");
+    var finalForm = Npc("KaruiCaptainBoss_3",44,500) with { HpCur=500, HpMax=500 };
+    g.Next(start,[tribalArena],[finalForm]);
+    Check(g.Next(tribalArena.Center,[tribalArena],[finalForm])=="e:44" &&
+        g.TravelCue()==null,"IV: arena proximity cannot complete the final fight");
+    g.Enter("G4_town",112);
+    g.ObserveItems(["GreatWhiteOneDrop"]);
+    Check(g.Next(start,[],[Npc("KaruiMedicineWomanKingsmarch",13,400)])!="e:13",
+        "IV: no fin exchange on a town visit during combat");
+    g.Enter("G4_11_2",113);
+    g.Next(start,[tribalArena],[finalForm with { HpCur=0 }]);
     g.Enter("G4_town",12);
     g.ObserveItems(["GreatWhiteOneDrop"]);
     Check(g.Next(start,[],[Npc("KaruiMedicineWomanKingsmarch",13,400)])=="e:13",
-        "IV: held fin reopens Kaimana in Kingsmarch");
+        "IV: final boss alone enables Kaimana in Kingsmarch without a rescue");
     g.ObserveItems(["KaomTotem"]);
     Check(g.Next(start,[],[])==null && g.ObjectiveText!.Contains("Каома"),"IV: use the actual reward");
 
@@ -699,8 +821,8 @@ static void RecordedRouteChecks()
 
     g.Enter("G6_town",19);
     var center = Tile("G6_Town_Main_01",150);
-    Check(g.Next(start,[center],[Npc("HoodedMentorAct6TownStart",21,50)])=="t:"+center.Key
-        && g.Next(new(200,100),[center],[])==null, "VI: use town center once, never point back");
+    Check(g.Next(start,[center],[Npc("HoodedMentorAct6TownStart",21,50)])=="expanse:"+center.Key
+        && g.Next(new(200,100),[center],[])=="expanse:"+center.Key, "VI: advance past the town centre until the gate loads");
     g.Enter("G6_1",20);
     var asala = Tile("Transition_FromTrailOfWorship_01",700);
     var tavakai = Tile("Transition_FromRedRealm_01",110);
