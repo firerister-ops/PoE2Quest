@@ -22,7 +22,7 @@ static class CampaignPersistenceChecks
                 new(id, 0, new V(x, 100), default, default, "Metadata/Misc/" + name, 0, 0, true, 0, default, false);
             foreach (var (areaId, enemy, expected) in new[]
             {
-                ("G1_2", "UrchinHagBoss", "beira"), ("G1_6", "FungusBehemoth", "druid"), ("G2_4_3", "ForsakenSon", "azarian"),
+                ("G1_2", "UrchinHagBoss", "beira"), ("G1_2", "UrchinHagBossCampaignSTANDALONE", "beira"), ("G1_6", "FungusBehemoth", "druid"), ("G2_4_3", "ForsakenSon", "azarian"),
                 ("G3_5", "ChimeraWetlandsBoss", "chimera"), ("G3_6_1", "BlackJaw", "blackjaw"),
                 ("G3_14", "ViperNapuatzi", "viper"),
                 ("G4_8b", "TwilightOrderGuardBoss", "torvian"), ("G5_13", "EssiePaulius_Paulius", "paulius"),

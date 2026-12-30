@@ -8,11 +8,16 @@ public sealed partial class CampaignGuide
     // Arena proximity is a navigation hint. Only a live, identified enemy can
     // take over the route, and a fight never awards an item or a rescue.
     private sealed record Encounter(string Name, string Key, string Hint, string? Arena = null,
-        string? Drop = null);
+        string? Drop = null, string? AlternateName = null)
+    {
+        public bool Matches(string metadata) =>
+            NameMatches(metadata, Name) || AlternateName != null && NameMatches(metadata, AlternateName);
+    }
 
     private static readonly Dictionary<string, Encounter> Encounters = new()
     {
-        ["G1_2"] = new("UrchinHagBoss", "fight/beira", "Победите Бейру", "beira", "CroneDrop"),
+        ["G1_2"] = new("UrchinHagBoss", "fight/beira", "Победите Бейру", "beira", "CroneDrop",
+            AlternateName: "UrchinHagBossCampaignSTANDALONE"),
         ["G1_6"] = new(Druid, "fight/druid", "Победите Гнилого друида"),
         ["G1_7"] = new("BitterGuyBoss", "fight/lachlann", "Победите Лахланна", "lachlann", "RingOfTheCount"),
         ["G1_13_2"] = new("GuillotineExecutioner", "fight/executioner", "Победите Палача"),
@@ -210,7 +215,7 @@ public sealed partial class CampaignGuide
     internal static bool IsLeitis(string metadata) => NameMatches(metadata, LeitisNpc);
 
     private bool WantsEncounter(string metadata) => _encounter is { } fight &&
-        (NameMatches(metadata, fight.Name)
+        (fight.Matches(metadata)
             || _area == "G5_13" && NameMatches(metadata, Rector));
 
     private void BeginFight()
@@ -241,7 +246,7 @@ public sealed partial class CampaignGuide
                 fight.Drop != null && IsCampaignItem(e.Metadata) && NameMatches(e.Metadata, fight.Drop))
                 advanced = true;
             if (!e.HasLife) continue;
-            if (!NameMatches(e.Metadata, fight.Name))
+            if (!fight.Matches(e.Metadata))
             {
                 if (_area == "G5_13" && e.HpCur > 0 && e.HpCur < e.HpMax && e.Grid != Vec.Zero &&
                     NameMatches(e.Metadata, Rector)) rector = e;
